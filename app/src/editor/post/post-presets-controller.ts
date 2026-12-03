@@ -1,4 +1,11 @@
-import type { PostProcessPreset, PostProcessSettings, PostProcessStore, PresetStore } from "@warble/editing";
+import type {
+  CustomStyleSettings,
+  PhotoEditStore,
+  PostProcessPreset,
+  PostProcessSettings,
+  PostProcessStore,
+  PresetStore,
+} from "@warble/editing";
 import type { Dialogs } from "@app/platform/desktop";
 
 export interface PostPresetsHost {
@@ -19,6 +26,8 @@ export class PostPresetsController {
     private readonly post: PostProcessStore,
     private readonly presetStore: PresetStore,
     private readonly dialogs: Pick<Dialogs, "ask">,
+    private readonly photoEdits?: PhotoEditStore,
+    private readonly target?: () => string | null,
   ) {}
 
   get presets(): readonly PostProcessPreset[] {
@@ -98,11 +107,15 @@ export class PostPresetsController {
 
   connect(): void {
     const update = () => this.host.requestUpdate();
-    this.stopListening = [this.presetStore.subscribe(update), this.post.subscribe(update)];
+    this.stopListening = [
+      this.presetStore.subscribe(update),
+      this.post.subscribe(update),
+      ...(this.photoEdits ? [this.photoEdits.subscribe(update)] : []),
+    ];
   }
 
   disconnect(): void {
-    this.post.clearPreview();
+    this.stopPreview();
     for (const stop of this.stopListening) stop();
     this.stopListening = [];
   }
@@ -128,19 +141,42 @@ export class PostPresetsController {
   }
 
   isActive(preset: PostProcessPreset): boolean {
-    return this.presetStore.matches(preset, this.post.committed);
+    return this.presetStore.matches(preset, this.committed());
   }
 
   preview(preset: PostProcessPreset): void {
-    this.post.preview(this.settingsOf(preset));
+    const path = this.customPath();
+    if (path && this.photoEdits) {
+      const current = this.committed() as CustomStyleSettings;
+      this.photoEdits.previewStyle(path, {
+        ...current,
+        ...this.settingsOf(preset),
+        disabledEffects: current.disabledEffects,
+      });
+    } else {
+      this.post.preview(this.settingsOf(preset));
+    }
   }
 
   stopPreview(): void {
+    const path = this.target?.() ?? null;
+    if (path) this.photoEdits?.clearStylePreview(path);
     this.post.clearPreview();
   }
 
   apply(preset: PostProcessPreset): void {
-    this.post.replace(this.settingsOf(preset));
+    this.stopPreview();
+    const path = this.customPath();
+    if (path && this.photoEdits) {
+      const current = this.committed() as CustomStyleSettings;
+      this.photoEdits.setStyle(path, {
+        ...current,
+        ...this.settingsOf(preset),
+        disabledEffects: current.disabledEffects,
+      });
+    } else {
+      this.post.replace(this.settingsOf(preset));
+    }
   }
 
   rename(preset: PostProcessPreset, name: string): boolean {
@@ -159,12 +195,24 @@ export class PostPresetsController {
 
   save(): void {
     if (!this.canSave) return;
-    this.presetStore.save(this.name, this.post.committed, this.group);
+    this.stopPreview();
+    this.presetStore.save(this.name, this.committed(), this.group);
     this.setName("");
     this.openGroupPath(this.group);
   }
 
   private settingsOf(preset: PostProcessPreset): PostProcessSettings {
-    return this.presetStore.settingsFrom(preset, this.post.committed);
+    return this.presetStore.settingsFrom(preset, this.committed());
+  }
+
+  private customPath(): string | null {
+    const path = this.target?.() ?? null;
+    return path && this.photoEdits?.styleMode(path) === "custom" ? path : null;
+  }
+
+  private committed(): PostProcessSettings {
+    const path = this.customPath();
+    const style = path ? this.photoEdits?.style(path) : null;
+    return style ?? this.post.committed;
   }
 }

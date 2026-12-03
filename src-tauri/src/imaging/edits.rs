@@ -69,7 +69,7 @@ impl ToneEdit {
     }
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PhotoEdits {
     #[serde(default)]
@@ -86,6 +86,33 @@ pub struct PhotoEdits {
     /// schema and Rust just shuttles it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "is_global")]
+    pub style_mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "is_global")]
+    pub frame_mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<serde_json::Value>,
+}
+
+fn is_global(mode: &String) -> bool {
+    mode == "global" || mode.is_empty()
+}
+
+impl Default for PhotoEdits {
+    fn default() -> Self {
+        Self {
+            crop: None,
+            tone: None,
+            curve: None,
+            color: None,
+            style_mode: "global".to_string(),
+            style: None,
+            frame_mode: "global".to_string(),
+            frame: None,
+        }
+    }
 }
 
 impl PhotoEdits {
@@ -94,5 +121,9 @@ impl PhotoEdits {
             && self.tone.map_or(true, |t| t.is_zero())
             && self.curve.is_none()
             && self.color.is_none()
+            && is_global(&self.style_mode)
+            && self.style.is_none()
+            && is_global(&self.frame_mode)
+            && self.frame.is_none()
     }
 }

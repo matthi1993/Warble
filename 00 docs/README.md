@@ -6,7 +6,7 @@ Start here to understand the app's main workflows.
 
 1. [Library and browsing](01-features/01-library-and-browsing.md) — folders, grid, filters, ratings, and variants.
 2. [Viewing photos](01-features/02-viewing-photos.md) — detail and full view, navigation, and previews.
-3. [Editing photos](01-features/03-editing-photos.md) — photo edits, Post, and saving a variant.
+3. [Editing photos](01-features/03-editing-photos.md) — base edits, global/custom style and frame, presets, and saving variants.
 4. [Background work](01-features/04-background-work.md) — what loads first and what happens when you move on.
 
 ## Technical

@@ -1,5 +1,6 @@
 import type { EffectId, EffectSettingsMap } from "@warble/render";
 import type { CropEdit } from "../crop/crop-edit";
+import type { EditMode, PhotoFrame, CustomStyleSettings } from "./photo-edit";
 import type { EffectCatalog } from "../effects/effect-catalog";
 import type { PersistedPhotoEdit, PhotoEditRepository } from "../ports/photo-edit-repository";
 import type { PhotoEdit } from "./photo-edit";
@@ -63,6 +64,46 @@ export class PhotoEditTable {
     this.commit(path, { ...this.snapshot(path), crop });
   }
 
+  styleMode(path: string): EditMode {
+    return this.edits.get(path)?.styleMode ?? "global";
+  }
+
+  setStyleMode(path: string, mode: EditMode, initial: CustomStyleSettings | null = null): void {
+    this.commit(path, {
+      ...this.snapshot(path),
+      styleMode: mode,
+      style: mode === "custom" ? initial ?? this.snapshot(path).style : this.snapshot(path).style,
+    });
+  }
+
+  style(path: string): CustomStyleSettings | null {
+    return this.edits.get(path)?.style ?? null;
+  }
+
+  setStyle(path: string, style: CustomStyleSettings | null): void {
+    this.commit(path, { ...this.snapshot(path), style });
+  }
+
+  frameMode(path: string): EditMode {
+    return this.edits.get(path)?.frameMode ?? "global";
+  }
+
+  setFrameMode(path: string, mode: EditMode, initial: PhotoFrame | null = null): void {
+    this.commit(path, {
+      ...this.snapshot(path),
+      frameMode: mode,
+      frame: mode === "custom" ? initial ?? this.snapshot(path).frame : this.snapshot(path).frame,
+    });
+  }
+
+  frame(path: string): PhotoFrame | null {
+    return this.edits.get(path)?.frame ?? null;
+  }
+
+  setFrame(path: string, frame: PhotoFrame | null): void {
+    this.commit(path, { ...this.snapshot(path), frame });
+  }
+
   effect<K extends RowEffectId>(path: string, id: K): EffectSettingsMap[K] | null {
     return (this.edits.get(path)?.[id] as EffectSettingsMap[K] | null | undefined) ?? null;
   }
@@ -86,6 +127,10 @@ export class PhotoEditTable {
       tone: this.meaningful("tone", row.tone),
       curve: this.meaningful("curve", row.curve),
       color: this.meaningful("color", row.color),
+      styleMode: row.styleMode ?? "global",
+      style: row.style ? this.normalizeStyle(row.style) : null,
+      frameMode: row.frameMode ?? "global",
+      frame: row.frame ? { ...row.frame } : null,
     };
     if (this.isEmpty(edit)) this.edits.delete(row.path);
     else this.edits.set(row.path, edit);
@@ -98,11 +143,42 @@ export class PhotoEditTable {
   }
 
   private snapshot(path: string): PhotoEdit {
-    return this.edits.get(path) ?? { crop: null, tone: null, curve: null, color: null };
+    return (
+      this.edits.get(path) ?? {
+        crop: null,
+        tone: null,
+        curve: null,
+        color: null,
+        styleMode: "global",
+        style: null,
+        frameMode: "global",
+        frame: null,
+      }
+    );
   }
 
   private isEmpty(edit: PhotoEdit): boolean {
-    return !edit.crop && !edit.tone && !edit.curve && !edit.color;
+    return (
+      !edit.crop &&
+      !edit.tone &&
+      !edit.curve &&
+      !edit.color &&
+      (edit.styleMode ?? "global") === "global" &&
+      !edit.style &&
+      (edit.frameMode ?? "global") === "global" &&
+      !edit.frame
+    );
+  }
+
+  private normalizeStyle(style: CustomStyleSettings): CustomStyleSettings {
+    const normalized = Object.fromEntries(
+      this.catalog.ids.map((id) => [id, this.catalog.normalize(id, style[id])]),
+    );
+    return {
+      ...normalized,
+      enabled: style.enabled !== false,
+      disabledEffects: Array.isArray(style.disabledEffects) ? style.disabledEffects : [],
+    } as CustomStyleSettings;
   }
 
   private commit(path: string, next: PhotoEdit): void {
@@ -114,7 +190,19 @@ export class PhotoEditTable {
 
   private async save(path: string): Promise<void> {
     const edit = this.edits.get(path);
-    if (edit) await this.repository.setPhotoEdit({ path, ...edit });
+    if (edit) {
+      await this.repository.setPhotoEdit({
+        path,
+        crop: edit.crop,
+        tone: edit.tone,
+        curve: edit.curve,
+        color: edit.color,
+        ...(edit.styleMode && edit.styleMode !== "global" ? { styleMode: edit.styleMode } : {}),
+        ...(edit.style ? { style: edit.style } : {}),
+        ...(edit.frameMode && edit.frameMode !== "global" ? { frameMode: edit.frameMode } : {}),
+        ...(edit.frame ? { frame: edit.frame } : {}),
+      });
+    }
     else await this.repository.clearPhotoEdit(path);
   }
 }

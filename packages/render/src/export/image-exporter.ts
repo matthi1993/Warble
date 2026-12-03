@@ -2,7 +2,7 @@ import { cropRegion } from "../geometry/crop-region";
 import type { Rect } from "../geometry/rect";
 import { SourceRotator, type ImageSmoothingQuality } from "../geometry/source-rotator";
 import type { ImageSource } from "../pipeline/source-texture-cache";
-import { EMPTY_RECIPE, type RenderRecipe } from "../recipe/render-recipe";
+import type { RenderRecipe } from "../recipe/render-recipe";
 import type { ImageRenderer } from "../view/image-view";
 import { JpegEncoder } from "./jpeg-encoder";
 
@@ -14,7 +14,13 @@ export interface ExportRequest {
   readonly crop: Rect | null;
   /** Only the photo layer is exported; the post layer is a viewing look. */
   readonly recipe: RenderRecipe;
+  readonly includeStyle?: boolean;
   readonly smoothingQuality: ImageSmoothingQuality;
+  readonly frame?: {
+    readonly size: number;
+    readonly color: string;
+    readonly radius: number;
+  } | null;
 }
 
 /** Renders the source at its own resolution, so no viewport state ends up in the file. */
@@ -32,13 +38,16 @@ export class ImageExporter {
     const height = Math.max(1, Math.round(region.height));
     const rendered = this.renderer.render({
       source,
-      recipe: { photo: request.recipe.photo, post: EMPTY_RECIPE.post },
+      recipe: request.includeStyle
+        ? request.recipe
+        : { photo: request.recipe.photo, post: {} },
       region,
       outputWidth: width,
       outputHeight: height,
     });
     if (!rendered) throw new Error("could not render edited image");
-    return this.encoder.encode(rendered, width, height);
+    if (!request.frame || request.frame.size <= 0) return this.encoder.encode(rendered, width, height);
+    return this.encoder.encodeFramed(rendered, width, height, request.frame);
   }
 
   private rotatedSource(request: ExportRequest): ImageSource {

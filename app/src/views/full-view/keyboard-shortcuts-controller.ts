@@ -35,9 +35,23 @@ export class KeyboardShortcutsController {
       { keys: ["c", "C"], editModeOnly: true, run: () => editing.toggleToolById("crop") },
       { keys: ["b", "B"], editModeOnly: true, run: () => editing.toggleCard("tone") },
       { keys: ["u", "U"], editModeOnly: true, run: () => editing.toggleCard("curve") },
-      { keys: ["x", "X"], editModeOnly: true, run: () => panel.toggleTab("post") },
+      {
+        keys: ["x", "X"],
+        editModeOnly: true,
+        run: () => {
+          panel.selectEditTab("style");
+          panel.toggleTab("edit");
+        },
+      },
       { keys: ["h", "H"], editModeOnly: true, run: () => editing.toggleCard("color") },
-      { keys: ["m", "M"], editModeOnly: true, run: () => panel.openTab("post") },
+      {
+        keys: ["m", "M"],
+        editModeOnly: true,
+        run: () => {
+          panel.selectEditTab("style");
+          panel.openTab("edit");
+        },
+      },
     ];
   }
 

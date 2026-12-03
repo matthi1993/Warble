@@ -59,7 +59,7 @@ export function renderEditFooter(view: FullViewController): TemplateResult {
           aria-busy=${variants.savingVariant ? "true" : "false"}
           title="Save edited image as a JPEG variant"
           ?disabled=${variants.busy}
-          @click=${() => variants.save()}
+          @click=${() => variants.requestSave()}
         >
           ${renderBusyIcon(variants.savingVariant, "save")}
           <span>${variants.savingVariant ? "Saving…" : "Save Variant"}</span>

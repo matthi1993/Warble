@@ -6,7 +6,7 @@ import type { DialogOptions } from "../src/platform/desktop";
 import { InMemoryEditRepository } from "./support/in-memory-edit-repository";
 
 function setup(confirmDelete = true) {
-  const { post, presets } = EditingContext.create(new InMemoryEditRepository(), null);
+  const { post, presets, photoEdits } = EditingContext.create(new InMemoryEditRepository(), null);
   const view = { updates: 0 };
   const questions: Array<{ text: string; options: DialogOptions }> = [];
   const controller = new PostPresetsController(
@@ -19,9 +19,11 @@ function setup(confirmDelete = true) {
         return confirmDelete;
       },
     },
+    photoEdits,
+    () => "photo.jpg",
   );
   const setGrainAmount = (amount: number) => post.setEffect("grain", { ...defaultGrain(), amount });
-  return { post, presets, view, questions, controller, setGrainAmount };
+  return { post, presets, photoEdits, view, questions, controller, setGrainAmount };
 }
 
 describe("PostPresetsController", () => {
@@ -96,5 +98,40 @@ describe("PostPresetsController", () => {
     view.updates = 0;
     setGrainAmount(20);
     expect(view.updates).toBe(0);
+  });
+
+  it("applies and saves presets against custom style settings", () => {
+    const { post, presets, photoEdits, controller } = setup();
+    photoEdits.setStyleMode("photo.jpg", "custom", {
+      ...structuredClone(post.settings),
+      disabledEffects: ["tone"],
+    });
+    const preset = presets.save("Grainy", { ...post.committed, grain: { ...defaultGrain(), amount: 45 } })!;
+
+    controller.apply(preset);
+    expect(photoEdits.style("photo.jpg")?.grain.amount).toBe(45);
+    expect(photoEdits.style("photo.jpg")?.disabledEffects).toEqual(["tone"]);
+    expect(post.settings.grain.amount).toBe(0);
+
+    controller.setName("Custom grain");
+    controller.save();
+    expect(presets.presets.some((item) => item.name === "Custom grain")).toBe(true);
+  });
+
+  it("temporarily previews presets for a custom style without changing saved values", () => {
+    const { post, presets, photoEdits, controller } = setup();
+    photoEdits.setStyleMode("photo.jpg", "custom", {
+      ...structuredClone(post.settings),
+      grain: { ...defaultGrain(), amount: 10 },
+      disabledEffects: [],
+    });
+    const preset = presets.save("Grainy", { ...post.committed, grain: { ...defaultGrain(), amount: 45 } })!;
+
+    controller.preview(preset);
+    expect(photoEdits.effectiveStyle("photo.jpg")?.grain.amount).toBe(45);
+    expect(photoEdits.style("photo.jpg")?.grain.amount).toBe(10);
+
+    controller.stopPreview();
+    expect(photoEdits.effectiveStyle("photo.jpg")?.grain.amount).toBe(10);
   });
 });

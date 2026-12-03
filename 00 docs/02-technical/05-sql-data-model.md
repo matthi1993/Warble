@@ -44,7 +44,7 @@ Columns marked with `?` may be `NULL`.
 `app_settings.value` commonly stores these JSON documents:
 
 - `photo_effects_v1`: photo path to sharpening, grain, clarity, and analog settings.
-- `post_process_presets_v1`: reusable post-processing presets.
+- `post_process_presets_v1`: reusable Style presets used by both Global and Custom mode.
 - `view_state`: full-view background, framing, sizing, rotation, and smoothing state.
 - `app_view`: the last photo, view, and panel/sidebar state.
 

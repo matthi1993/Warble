@@ -22,6 +22,7 @@ import { fullViewStyles } from "./pf-full-view.styles";
 import "./pf-info-card";
 import { renderSidePanel } from "./side-panel-renderer";
 import { renderSideRail } from "./side-rail-renderer";
+import { renderSaveOptions } from "./save-options-renderer";
 import { renderStage } from "./stage-renderer";
 import { renderToolbar } from "./toolbar-renderer";
 
@@ -115,7 +116,8 @@ export class PfFullView extends LitElement {
   }
 
   togglePostCurveCard(): void {
-    this.controller.panel.openTab("post");
+    this.controller.panel.openTab("edit");
+    this.controller.panel.selectEditTab("style");
     this.requestUpdate();
   }
 
@@ -182,6 +184,7 @@ export class PfFullView extends LitElement {
         ${!stage.presenting && panel.open ? renderSidePanel(this.controller) : null}
       </div>
       <div class="bottombar-wrap">${renderBottombar(this.controller)}</div>
+      ${renderSaveOptions(this.controller)}
     `;
   }
 }

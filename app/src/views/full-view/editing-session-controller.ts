@@ -4,6 +4,8 @@ import {
   type EditingContext,
   type EditorCanvas,
   type EditTool,
+  type EditMode,
+  type PhotoFrame,
   type ToolCanvasOverrides,
   type ToolHost,
   type ToolKeyEvent,
@@ -76,6 +78,52 @@ export class EditingSessionController {
 
   toggleEditsEnabled(): void {
     this.services.editing.toggles.toggle("photo", this.stage.editTarget, ALL_EDITS_TOGGLE);
+  }
+
+  frameMode(): EditMode {
+    const target = this.stage.editTarget;
+    return target ? this.services.editing.photoEdits.frameMode(target) : "global";
+  }
+
+  setFrameMode(mode: EditMode, globalFrame: PhotoFrame): void {
+    const target = this.stage.editTarget;
+    if (target) {
+      const initial = mode === "custom" && !this.services.editing.photoEdits.frame(target) ? globalFrame : null;
+      this.services.editing.photoEdits.setFrameMode(target, mode, initial);
+    }
+    this.view.requestUpdate();
+  }
+
+  effectiveFrame(path: string, globalFrame: PhotoFrame): PhotoFrame {
+    const edits = this.services.editing.photoEdits;
+    return edits.frameMode(path) === "custom" ? edits.frame(path) ?? globalFrame : globalFrame;
+  }
+
+  setCustomFrame(frame: PhotoFrame): void {
+    const target = this.stage.editTarget;
+    if (target) this.services.editing.photoEdits.setFrame(target, frame);
+    this.view.requestUpdate();
+  }
+
+  resetFrame(globalFrame: PhotoFrame): void {
+    const target = this.stage.editTarget;
+    if (target && this.frameMode() === "custom") {
+      this.services.editing.photoEdits.setFrame(target, globalFrame);
+    } else {
+      this.services.editing.photoEdits.setFrame(target ?? "", globalFrame);
+    }
+    this.view.requestUpdate();
+  }
+
+  hasFrameChanges(globalFrame: PhotoFrame): boolean {
+    const target = this.stage.editTarget;
+    if (!target) return false;
+    const current = this.effectiveFrame(target, globalFrame);
+    return (
+      current.size !== globalFrame.size ||
+      current.color !== globalFrame.color ||
+      current.radius !== globalFrame.radius
+    );
   }
 
   togglePostProcess(): void {
@@ -175,6 +223,14 @@ export class EditingSessionController {
 
   async resetAll(): Promise<void> {
     await Promise.all(this.tools.map((tool) => tool.reset(this.toolHost)));
+  }
+
+  async resetBase(): Promise<void> {
+    await this.resetAll();
+  }
+
+  hasAnyBaseEdit(): boolean {
+    return this.hasAnyEdit();
   }
 
   hasAnyEdit(): boolean {

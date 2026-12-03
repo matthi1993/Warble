@@ -10,7 +10,7 @@ Each package has one public entry file and knows nothing about Lit, Tauri, or th
 |---|---|---|
 | `@warble/core` | Events, observable values, caches, debouncing, task tracking | [the entry file](../../packages/core/src/index.ts) |
 | `@warble/render` | The image rendering pipeline: effects, GPU stages, geometry, view, export | [the render pipeline](../../packages/render/src/pipeline/render-pipeline.ts) |
-| `@warble/editing` | Edit state, the Post look, presets, toggles, and tools | [the editing context](../../packages/editing/src/editing-context.ts) |
+| `@warble/editing` | Base edit state, global/custom Style, custom Frame state, presets, toggles, and tools | [the editing context](../../packages/editing/src/editing-context.ts) |
 | `@warble/media` | Decoding, thumbnail and preview caches, request priorities | [the HD cache](../../packages/media/src/previews/hd-image-cache.ts) |
 | `@warble/library` | Photos, folders, albums, ratings, EXIF, filtering | [the entry file](../../packages/library/src/index.ts) |
 
@@ -26,7 +26,7 @@ A package reaches the outside world only through interfaces it declares, such as
 - [Platform](../../app/src/platform/platform.ts) lists everything the app needs from its host. [The Tauri platform](../../app/src/platform/tauri-platform.ts) is the only implementation, and this folder is the only one that imports Tauri.
 - [Shell](../../app/src/shell/shell.ts) holds the sidebar, footer, menus, and library navigation. [The app element](../../app/src/shell/warble-app.ts) renders them.
 - [Views](../../app/src/views/) contain the grid, detail panel, full view, and settings.
-- [Editor](../../app/src/editor/tool-cards.ts) draws the tool cards, the Post panel, and presets.
+- [Editor](../../app/src/editor/tool-cards.ts) draws the Base edit and Style tool cards plus presets. [The full-view side panel](../../app/src/views/full-view/side-panel-renderer.ts) composes the Base edit, Style, and Frame sub-tabs.
 - [Viewer](../../app/src/viewer/image-viewer.ts) connects loading, gestures, and edit state to the rendering package.
 - [State](../../app/src/state/) holds app-only settings such as view state and cache settings.
 - [UI](../../app/src/ui/) contains reusable visual controls.

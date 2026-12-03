@@ -1,10 +1,12 @@
 import type { StageModel } from "./stage-model";
 import type { UpdateHost } from "./update-host";
 
-export type SidePanelTab = "info" | "edit" | "post" | "slideshow";
+export type SidePanelTab = "info" | "edit" | "slideshow";
+export type EditSubTab = "base" | "style" | "frame";
 
 export class SidePanelController {
   private tab: SidePanelTab | null = null;
+  private editTab: EditSubTab = "base";
 
   constructor(
     private readonly host: UpdateHost,
@@ -17,6 +19,16 @@ export class SidePanelController {
 
   get open(): boolean {
     return this.tab !== null;
+  }
+
+  get activeEditTab(): EditSubTab {
+    return this.editTab;
+  }
+
+  selectEditTab(tab: EditSubTab): void {
+    if (this.editTab === tab) return;
+    this.editTab = tab;
+    this.host.requestUpdate();
   }
 
   get showsEditingTab(): boolean {
@@ -41,7 +53,7 @@ export class SidePanelController {
   }
 
   private isEditingTab(tab: SidePanelTab | null): boolean {
-    return tab === "edit" || tab === "post";
+    return tab === "edit";
   }
 
   private set(tab: SidePanelTab | null): void {

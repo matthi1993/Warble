@@ -6,8 +6,28 @@ export class TauriEditRepository implements EditRepository {
     return invoke<PersistedPhotoEdit[]>("get_photo_edits");
   }
 
-  setPhotoEdit({ path, crop, tone, curve, color }: PersistedPhotoEdit): Promise<void> {
-    return invoke("set_photo_edit", { path, crop, tone, curve, color });
+  setPhotoEdit({
+    path,
+    crop,
+    tone,
+    curve,
+    color,
+    styleMode,
+    style,
+    frameMode,
+    frame,
+  }: PersistedPhotoEdit): Promise<void> {
+    return invoke("set_photo_edit", {
+      path,
+      crop,
+      tone,
+      curve,
+      color,
+      styleMode,
+      style,
+      frameMode,
+      frame,
+    });
   }
 
   clearPhotoEdit(path: string): Promise<void> {

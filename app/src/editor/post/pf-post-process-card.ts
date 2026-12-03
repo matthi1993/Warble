@@ -1,5 +1,5 @@
 import { LitElement, html } from "lit";
-import { customElement } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { app } from "@app/composition/app";
 import "@ui/controls/pf-effect-toggle";
 import { toolCards } from "../tool-cards";
@@ -11,7 +11,10 @@ import { PostPanelController } from "./post-panel-controller";
 export class PfPostProcessCard extends LitElement {
   static styles = postProcessCardStyles;
 
-  private readonly controller = new PostPanelController(this, app.editing, app.tools);
+  @property({ type: String })
+  target: string | null = null;
+
+  private readonly controller = new PostPanelController(this, app.editing, app.tools, () => this.target);
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -24,17 +27,42 @@ export class PfPostProcessCard extends LitElement {
   }
 
   render() {
-    const { enabled, tools, toolHost } = this.controller;
+    const { enabled, mode, tools, toolHost } = this.controller;
     return html`
-      <div class="enable-row">
-        <span class="label">Post-Processing ${enabled ? "enabled" : "disabled"}</span>
-        <pf-effect-toggle
-          .disabled=${!enabled}
-          label="post-processing"
-          @effect-toggle=${() => this.controller.toggleEnabled()}
-        ></pf-effect-toggle>
+      <div class="mode-row" role="group" aria-label="Style scope">
+        <button
+          type="button"
+          class="mode-button"
+          aria-pressed=${mode === "global"}
+          @click=${() => this.controller.setMode("global")}
+        >Global</button>
+        <button
+          type="button"
+          class="mode-button"
+          aria-pressed=${mode === "custom"}
+          ?disabled=${!this.target}
+          @click=${() => this.controller.setMode("custom")}
+        >Custom</button>
       </div>
-      <pf-post-presets-card></pf-post-presets-card>
+      <div class="enable-row">
+        <span class="label">${mode === "global" ? "Global" : "Custom"} style ${enabled ? "enabled" : "disabled"}</span>
+        <span class="enable-actions">
+          <pf-effect-toggle
+            .disabled=${!enabled}
+            label="style"
+            @effect-toggle=${() => this.controller.toggleEnabled()}
+          ></pf-effect-toggle>
+          <button
+            class="revert-button"
+            type="button"
+            title="Revert style edits"
+            aria-label="Revert all style edits"
+            ?disabled=${!this.controller.hasChanges()}
+            @click=${() => this.controller.reset()}
+          ><pf-icon name="rotate-ccw"></pf-icon></button>
+        </span>
+      </div>
+      <pf-post-presets-card .target=${this.target}></pf-post-presets-card>
       <div class=${enabled ? "stack" : "stack dim"}>${tools.map((tool) => toolCards.render(tool, toolHost))}</div>
     `;
   }

@@ -19,6 +19,16 @@ class FakeEncoder extends JpegEncoder {
     this.encoded.push([image, width, height]);
     return new Uint8Array([0xff, 0xd8]);
   }
+
+  override async encodeFramed(
+    image: CanvasImageSource,
+    width: number,
+    height: number,
+    frame: { size: number; color: string; radius: number },
+  ): Promise<Uint8Array> {
+    this.encoded.push([image, width, height, frame]);
+    return new Uint8Array([0xff, 0xd9]);
+  }
 }
 
 function exporterFixture(rendered: RenderedImage | null = { width: 1, height: 1 } as RenderedImage) {
@@ -70,6 +80,25 @@ describe("ImageExporter", () => {
     expect(requests[0].region.x).toBeCloseTo(20);
     expect(requests[0].region.width).toBeCloseTo(66.6);
     expect([requests[0].outputWidth, requests[0].outputHeight]).toEqual([67, 200]);
+  });
+
+  it("optionally includes the style and delegates framed encoding", async () => {
+    const { exporter, requests, encoder, rendered } = exporterFixture();
+    const source = fakeImage(400, 200);
+    const recipe = {
+      photo: { analog: { vignette: 10, halation: 0, chromaticAberration: 0 } },
+      post: { analog: { vignette: 50, halation: 0, chromaticAberration: 0 } },
+    };
+    const frame = { size: 12, color: "#fff", radius: 8 };
+    await exporter.exportJpeg({
+      ...request,
+      source,
+      recipe,
+      includeStyle: true,
+      frame,
+    });
+    expect(requests[0].recipe).toEqual(recipe);
+    expect(encoder.encoded).toEqual([[rendered, 400, 200, frame]]);
   });
 
   it("fails loudly when the image cannot be rotated or rendered", async () => {

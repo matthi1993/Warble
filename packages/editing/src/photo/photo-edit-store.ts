@@ -6,6 +6,7 @@ import type { KeyValueStorage } from "../ports/key-value-storage";
 import type { PhotoEditRepository } from "../ports/photo-edit-repository";
 import type { PhotoEffectsRepository } from "../ports/photo-effects-repository";
 import type { PhotoEditChange } from "./photo-edit";
+import type { CustomStyleSettings, EditMode, PhotoFrame } from "./photo-edit";
 import { PhotoEditTable } from "./photo-edit-table";
 import { PhotoEffectTable } from "./photo-effect-table";
 
@@ -14,6 +15,7 @@ export class PhotoEditStore {
   private readonly changes = new Emitter<PhotoEditChange>();
   private readonly rows: PhotoEditTable;
   private readonly document: PhotoEffectTable;
+  private readonly stylePreviews = new Map<string, CustomStyleSettings>();
 
   constructor(
     repository: PhotoEditRepository & PhotoEffectsRepository,
@@ -60,6 +62,90 @@ export class PhotoEditStore {
 
   setCrop(path: string, crop: CropEdit | null): void {
     this.rows.setCrop(path, crop);
+  }
+
+  styleMode(path: string): EditMode {
+    return this.rows.styleMode(path);
+  }
+
+  setStyleMode(path: string, mode: EditMode, initial: CustomStyleSettings | null = null): void {
+    this.rows.setStyleMode(path, mode, initial);
+  }
+
+  style(path: string): CustomStyleSettings | null {
+    return this.rows.style(path);
+  }
+
+  neutralStyle(): CustomStyleSettings {
+    return {
+      tone: this.catalog.defaults("tone"),
+      clarity: this.catalog.defaults("clarity"),
+      color: this.catalog.defaults("color"),
+      curve: this.catalog.defaults("curve"),
+      sharpen: this.catalog.defaults("sharpen"),
+      bloom: this.catalog.defaults("bloom"),
+      grain: this.catalog.defaults("grain"),
+      analog: this.catalog.defaults("analog"),
+      enabled: true,
+      disabledEffects: [],
+    };
+  }
+
+  effectiveStyle(path: string): CustomStyleSettings | null {
+    return this.stylePreviews.get(path) ?? this.rows.style(path);
+  }
+
+  previewStyle(path: string, style: CustomStyleSettings): void {
+    this.stylePreviews.set(path, structuredClone(style));
+    this.changes.emit({ path, payload: "edits" });
+  }
+
+  clearStylePreview(path: string | null = null): void {
+    if (path === null) {
+      if (this.stylePreviews.size === 0) return;
+      this.stylePreviews.clear();
+      this.changes.emit({ path: null, payload: "edits" });
+      return;
+    }
+    if (!this.stylePreviews.delete(path)) return;
+    this.changes.emit({ path, payload: "edits" });
+  }
+
+  setStyle(path: string, style: CustomStyleSettings | null): void {
+    this.rows.setStyle(path, style);
+  }
+
+  styleEnabled(path: string): boolean {
+    return this.effectiveStyle(path)?.enabled ?? false;
+  }
+
+  styleEffectEnabled(path: string, id: string): boolean {
+    return !this.effectiveStyle(path)?.disabledEffects.includes(id);
+  }
+
+  setStyleEffectEnabled(path: string, id: string, enabled: boolean): void {
+    const style = this.rows.style(path);
+    if (!style) return;
+    const disabledEffects = enabled
+      ? style.disabledEffects.filter((disabled) => disabled !== id)
+      : [...new Set([...style.disabledEffects, id])];
+    this.rows.setStyle(path, { ...style, disabledEffects });
+  }
+
+  frameMode(path: string): EditMode {
+    return this.rows.frameMode(path);
+  }
+
+  setFrameMode(path: string, mode: EditMode, initial: PhotoFrame | null = null): void {
+    this.rows.setFrameMode(path, mode, initial);
+  }
+
+  frame(path: string): PhotoFrame | null {
+    return this.rows.frame(path);
+  }
+
+  setFrame(path: string, frame: PhotoFrame | null): void {
+    this.rows.setFrame(path, frame);
   }
 
   hasEffect(path: string, id: EffectId): boolean {

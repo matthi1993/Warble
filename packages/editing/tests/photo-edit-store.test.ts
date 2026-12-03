@@ -8,7 +8,14 @@ import {
   type ToneEdit,
 } from "@warble/render";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EffectCatalog, PhotoEditStore, type CropEdit, type PersistedPhotoEdit, type PhotoEditChange } from "../src";
+import {
+  EffectCatalog,
+  PhotoEditStore,
+  type CropEdit,
+  type CustomStyleSettings,
+  type PersistedPhotoEdit,
+  type PhotoEditChange,
+} from "../src";
 import { FakeEditRepository, MemoryStorage, settle } from "./support/fakes";
 
 const catalog = EffectCatalog.standard();
@@ -172,6 +179,33 @@ describe("PhotoEditStore", () => {
     expect(store.effectIds).toEqual(["tone", "clarity", "color", "curve", "sharpen", "grain", "analog"]);
     expect(store.effect("photo", "bloom")).toBeNull();
     expect(() => store.setEffect("photo", "bloom", catalog.defaults("bloom"))).toThrow(/per photo/);
+  });
+
+  it("persists custom style and frame choices with the photo row", async () => {
+    const repository = new FakeEditRepository();
+    const store = new PhotoEditStore(repository, catalog);
+    const style = {
+      enabled: true,
+      disabledEffects: ["grain"],
+      ...Object.fromEntries(catalog.ids.map((id) => [id, catalog.defaults(id)])),
+    } as CustomStyleSettings;
+    const frame = { size: 12, color: "grey" as const, radius: 8 };
+
+    store.setStyleMode("photo", "custom", style);
+    store.setFrameMode("photo", "custom", frame);
+    await store.flush("photo");
+    expect(repository.rows.get("photo")?.styleMode).toBe("custom");
+    expect(repository.rows.get("photo")?.frame).toEqual(frame);
+
+    store.setStyleMode("photo", "global");
+    store.setFrameMode("photo", "global");
+    expect(store.styleMode("photo")).toBe("global");
+    expect(store.style("photo")?.disabledEffects).toEqual(["grain"]);
+    await store.flush("photo");
+    await store.reload();
+    expect(store.styleMode("photo")).toBe("global");
+    expect(store.frameMode("photo")).toBe("global");
+    expect(store.frame("photo")).toEqual(frame);
   });
 
   it("moves effects from the old browser storage into the library once", async () => {

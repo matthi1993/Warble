@@ -5,6 +5,7 @@ import { ImageViewer } from "./image-viewer";
 import { imageCanvasStyles } from "./pf-image-canvas.styles";
 import { viewerDependencies } from "./viewer-dependencies";
 import type { ChangedSettings, ViewerCursor } from "./viewer-settings";
+import type { JpegExportOptions } from "../views/full-view/full-view-canvas";
 
 export type { CropFrame, ImageSizing, ImageSmoothingQuality } from "@warble/render";
 
@@ -106,8 +107,8 @@ export class PfImageCanvas extends LitElement {
     this.viewer.resetView();
   }
 
-  exportJpeg(): Promise<Uint8Array> {
-    return this.viewer.exportJpeg();
+  exportJpeg(options?: JpegExportOptions): Promise<Uint8Array> {
+    return this.viewer.exportJpeg(options);
   }
 
   getCropFrame(): CropFrame | null {

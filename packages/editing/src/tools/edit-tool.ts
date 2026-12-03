@@ -18,10 +18,17 @@ export abstract class EditTool {
   ) {}
 
   isEffectDisabled(host: ToolHost, toggleId: string = this.id): boolean {
+    if (this.scope === "post" && host.editTarget && this.context.photoEdits.styleMode(host.editTarget) === "custom") {
+      return !this.context.photoEdits.styleEffectEnabled(host.editTarget, toggleId);
+    }
     return !this.context.toggles.isEnabled(this.scope, host.editTarget, toggleId);
   }
 
   toggleEffect(host: ToolHost, toggleId: string = this.id): void {
+    if (this.scope === "post" && host.editTarget && this.context.photoEdits.styleMode(host.editTarget) === "custom") {
+      this.context.photoEdits.setStyleEffectEnabled(host.editTarget, toggleId, this.isEffectDisabled(host, toggleId));
+      return;
+    }
     this.context.toggles.toggle(this.scope, host.editTarget, toggleId);
   }
 

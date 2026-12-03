@@ -21,6 +21,14 @@ pub struct PhotoEditDto {
     pub curve: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<serde_json::Value>,
+    #[serde(default)]
+    pub style_mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<serde_json::Value>,
+    #[serde(default)]
+    pub frame_mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<serde_json::Value>,
 }
 
 #[tauri::command]
@@ -38,12 +46,25 @@ pub async fn get_photo_edits(app: AppHandle) -> Result<Vec<PhotoEditDto>, String
                 tone: edits.tone,
                 curve: edits.curve,
                 color: edits.color,
+                style_mode: normalize_mode(edits.style_mode),
+                style: edits.style,
+                frame_mode: normalize_mode(edits.frame_mode),
+                frame: edits.frame,
             });
         }
+
         Ok(out)
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+fn normalize_mode(mode: String) -> String {
+    if mode == "custom" {
+        "custom".to_string()
+    } else {
+        "global".to_string()
+    }
 }
 
 #[tauri::command]
@@ -53,6 +74,10 @@ pub async fn set_photo_edit(
     tone: Option<ToneEdit>,
     curve: Option<serde_json::Value>,
     color: Option<serde_json::Value>,
+    style_mode: Option<String>,
+    style: Option<serde_json::Value>,
+    frame_mode: Option<String>,
+    frame: Option<serde_json::Value>,
     app: AppHandle,
 ) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -63,6 +88,10 @@ pub async fn set_photo_edit(
             tone,
             curve,
             color,
+            style_mode: normalize_mode(style_mode.unwrap_or_default()),
+            style,
+            frame_mode: normalize_mode(frame_mode.unwrap_or_default()),
+            frame,
         };
         let source = state.resolve_library_path(&path)?;
         crate::sidecar::write_edits(&source, &edits)?;

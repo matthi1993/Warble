@@ -31,7 +31,13 @@ export {
   type ToneControlSpec,
 } from "./controls/tone-control";
 
-export type { PhotoEdit, PhotoEditChange } from "./photo/photo-edit";
+export type {
+  CustomStyleSettings,
+  EditMode,
+  PhotoEdit,
+  PhotoEditChange,
+  PhotoFrame,
+} from "./photo/photo-edit";
 export { PhotoEditStore } from "./photo/photo-edit-store";
 
 export type { PostProcessSettings } from "./post/post-process-settings";

@@ -16,7 +16,7 @@ export interface EditStateListener {
 export interface EditStatePort {
   crop(path: string | null): SavedCrop | null;
   cropEnabled(path: string | null): boolean;
-  postEnabled(): boolean;
+  postEnabled(path?: string | null): boolean;
   layer(layer: LayerId, path: string | null): EffectLayer;
   subscribe(listener: EditStateListener): () => void;
 }

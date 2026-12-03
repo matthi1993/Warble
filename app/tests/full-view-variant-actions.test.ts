@@ -8,6 +8,7 @@ interface Scenario {
   existingVariants?: string[];
   answers?: boolean[];
   saveFailure?: Error;
+  storage?: { getItem(key: string): string | null; setItem(key: string, value: string): void; removeItem(key: string): void };
 }
 
 function createActions(photos: Photo[], scenario: Scenario = {}) {
@@ -18,6 +19,7 @@ function createActions(photos: Photo[], scenario: Scenario = {}) {
   const questions: string[] = [];
   const messages: string[] = [];
   const saves: PhotoVariantSave[] = [];
+  const prepared: Array<{ path: string; options: { includeStyle: boolean; includeFrame: boolean } }> = [];
   const answers = [...(scenario.answers ?? [])];
   const preferences = {
     set: (path: string, pref: VariantPref) => {
@@ -69,9 +71,11 @@ function createActions(photos: Photo[], scenario: Scenario = {}) {
         hasEdits: (path) => path.includes("Edit"),
       },
       resolver: stage.resolver,
+      storage: scenario.storage ?? null,
+      prepareSavedVariant: async (path, options) => void prepared.push({ path, options: { ...options } }),
     },
   );
-  return { actions, stage, events, log, questions, messages, saves };
+  return { actions, stage, events, log, questions, messages, saves, prepared };
 }
 
 describe("VariantActionsController", () => {
@@ -97,6 +101,35 @@ describe("VariantActionsController", () => {
     expect(stage.preferences.get("a.jpg")).toEqual({ format: "jpg", variant: "Edit" });
     expect(events.catalogChanges).toEqual([{ kind: "save", photoPath: "a.jpg", previousIndex: 0 }]);
     expect(actions.savingVariant).toBe(false);
+  });
+
+  it("persists save layer choices for later saves", () => {
+    const values = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => void values.set(key, value),
+      removeItem: (key: string) => void values.delete(key),
+    };
+    const first = createActions([photo("a")], { storage });
+    first.actions.requestSave();
+    first.actions.setSaveOption("includeStyle", false);
+    first.actions.setSaveOption("includeFrame", false);
+
+    const next = createActions([photo("a")], { storage });
+    expect(next.actions.saveOptions).toEqual({ includeStyle: false, includeFrame: false });
+  });
+
+  it("prepares the new variant path with the selected baked layers reset", async () => {
+    const result = createActions([photo("a", ["Edit"])], { existingVariants: ["Edit"], answers: [false] });
+    result.stage.preferences.set("a.jpg", { format: "jpg", variant: "Edit" });
+    await result.actions.save({ includeStyle: true, includeFrame: false });
+
+    expect(result.prepared).toEqual([
+      {
+        path: "a (Edit 2).jpg",
+        options: { includeStyle: true, includeFrame: false },
+      },
+    ]);
   });
 
   it("offers to overwrite each taken name and otherwise moves on to the next free number", async () => {

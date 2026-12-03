@@ -27,15 +27,20 @@ function renderVideo(view: FullViewController, videoPath: string): TemplateResul
 
 function renderImage(view: FullViewController, path: string): TemplateResult {
   const { stage, viewState, editing, compare, slideshow } = view;
-  const { proofingSize, frameSize, frameColor, frameRadius, sizing, autoRotate, smoothing } = viewState.value;
+  const { proofingSize, sizing, autoRotate, smoothing } = viewState.value;
+  const frame = editing.effectiveFrame(path, {
+    size: viewState.value.frameSize,
+    color: viewState.value.frameColor,
+    radius: viewState.value.frameRadius,
+  });
   const overrides = editing.canvasOverrides();
   return html`<pf-image-canvas
     .path=${path}
     ?presenting=${stage.presenting}
     .proofingSize=${proofingSize}
-    .frameSize=${frameSize}
-    .frameColor=${viewState.colorCss(frameColor)}
-    .frameRadius=${frameRadius}
+    .frameSize=${frame.size}
+    .frameColor=${viewState.colorCss(frame.color)}
+    .frameRadius=${frame.radius}
     .sizing=${overrides.sizing ?? sizing}
     .autoRotate=${autoRotate}
     .smoothingQuality=${smoothing}

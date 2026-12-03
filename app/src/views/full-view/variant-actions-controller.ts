@@ -1,4 +1,5 @@
 import type { PhotoEditStore } from "@warble/editing";
+import type { KeyValueStorage } from "@warble/editing";
 import {
   availableVariants,
   fileForSelection,
@@ -9,6 +10,7 @@ import {
 } from "@warble/library";
 import type { Dialogs } from "@app/platform/desktop";
 import type { FullViewCanvas } from "./full-view-canvas";
+import type { JpegExportOptions } from "./full-view-canvas";
 import type { CatalogChangeKind, FullViewEvents } from "./full-view-events";
 import type { MenuController } from "./menu-controller";
 import type { StageModel } from "./stage-model";
@@ -23,7 +25,11 @@ export interface VariantActionServices {
   readonly preferences: Pick<VariantStore, "set" | "reload">;
   readonly photoEdits: Pick<PhotoEditStore, "flush" | "flushAll" | "reload" | "hasEdits">;
   readonly resolver: VariantResolver;
+  readonly storage?: KeyValueStorage | null;
+  prepareSavedVariant?(path: string, options: JpegExportOptions): Promise<void>;
 }
+
+const SAVE_OPTIONS_KEY = "warble.saveVariantOptions.v1";
 
 export interface VariantActionsView extends UpdateHost {
   readonly events: Pick<FullViewEvents, "catalogChanged">;
@@ -36,6 +42,8 @@ export class VariantActionsController {
   private saving = false;
   private deletingCurrent = false;
   private deletingAll = false;
+  choosingSaveOptions = false;
+  saveOptions: JpegExportOptions = this.loadSaveOptions();
 
   constructor(
     private readonly view: VariantActionsView,
@@ -60,6 +68,33 @@ export class VariantActionsController {
     return this.saving || this.deletingCurrent || this.deletingAll;
   }
 
+  requestSave(): void {
+    if (this.busy) return;
+    this.choosingSaveOptions = true;
+    this.view.requestUpdate();
+  }
+
+  setSaveOption(key: keyof JpegExportOptions, enabled: boolean): void {
+    this.saveOptions = { ...this.saveOptions, [key]: enabled };
+    try {
+      this.services.storage?.setItem(SAVE_OPTIONS_KEY, JSON.stringify(this.saveOptions));
+    } catch (error) {
+      console.warn("Could not persist variant save options", error);
+    }
+    this.view.requestUpdate();
+  }
+
+  cancelSave(): void {
+    this.choosingSaveOptions = false;
+    this.view.requestUpdate();
+  }
+
+  async confirmSave(): Promise<void> {
+    if (!this.choosingSaveOptions) return;
+    this.choosingSaveOptions = false;
+    await this.save(this.saveOptions);
+  }
+
   hasEdits(photo: Photo, format: PhotoFormat, variant: string): boolean {
     const path = fileForSelection(photo, format, variant);
     return path != null && this.services.photoEdits.hasEdits(path);
@@ -73,7 +108,7 @@ export class VariantActionsController {
     this.menus.close();
   }
 
-  async save(): Promise<void> {
+  async save(options: JpegExportOptions = this.saveOptions): Promise<void> {
     if (this.busy) return;
     const photo = this.stage.currentPhoto;
     const sourcePath = this.stage.editTarget;
@@ -86,8 +121,10 @@ export class VariantActionsController {
       await this.paintBusyState();
       const { variant, overwrite } = await this.chooseVariantName(sourcePath);
       await this.services.photoEdits.flush(sourcePath);
-      const jpegBytes = await canvas.exportJpeg();
+      const jpegBytes = await canvas.exportJpeg(options);
       await this.services.library.savePhotoVariant({ photoPath: sourcePath, variant, overwrite, jpegBytes });
+      const variantPath = savedVariantPath(sourcePath, variant);
+      await this.services.prepareSavedVariant?.(variantPath, options);
       this.services.preferences.set(photo.path, { format: "jpg", variant });
       await this.catalogChanged("save", photo);
     } catch (error) {
@@ -95,6 +132,17 @@ export class VariantActionsController {
     } finally {
       this.saving = false;
       this.view.requestUpdate();
+    }
+
+    function savedVariantPath(sourcePath: string, variant: string): string {
+      const slash = sourcePath.lastIndexOf("/");
+      const directory = slash >= 0 ? sourcePath.slice(0, slash + 1) : "";
+      const filename = slash >= 0 ? sourcePath.slice(slash + 1) : sourcePath;
+      const dot = filename.lastIndexOf(".");
+      const stem = dot >= 0 ? filename.slice(0, dot) : filename;
+      const existing = stem.match(/^(.*) \([^()]+\)$/);
+      const base = existing?.[1] ?? stem;
+      return `${directory}${base} (${variant}).jpg`;
     }
   }
 
@@ -202,5 +250,20 @@ export class VariantActionsController {
   private report(logMessage: string, userMessage: string, title: string, error: unknown): void {
     console.error(logMessage, error);
     void this.services.dialogs.message(`${userMessage}: ${error}`, { title, kind: "error" });
+  }
+
+  private loadSaveOptions(): JpegExportOptions {
+    try {
+      const stored = JSON.parse(
+        this.services.storage?.getItem(SAVE_OPTIONS_KEY) ?? "null",
+      ) as Partial<JpegExportOptions> | null;
+      return {
+        includeStyle: stored?.includeStyle ?? true,
+        includeFrame: stored?.includeFrame ?? true,
+      };
+    } catch (error) {
+      console.warn("Could not load variant save options", error);
+      return { includeStyle: true, includeFrame: true };
+    }
   }
 }

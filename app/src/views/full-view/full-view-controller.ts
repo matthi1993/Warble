@@ -81,6 +81,20 @@ export class FullViewController {
         preferences: library.variants,
         photoEdits: editing.photoEdits,
         resolver: this.resolver,
+        storage: app.platform.storage,
+        prepareSavedVariant: async (path, options) => {
+          if (options.includeStyle) {
+            editing.photoEdits.setStyleMode(path, "custom", editing.photoEdits.neutralStyle());
+          }
+          if (options.includeFrame) {
+            editing.photoEdits.setFrameMode(path, "custom", {
+              size: 0,
+              color: "white",
+              radius: 0,
+            });
+          }
+          await editing.photoEdits.flush(path);
+        },
       },
     );
     this.externalApps = new ExternalAppController(host, this.stage, this.menus, {
@@ -103,7 +117,7 @@ export class FullViewController {
     return this.app.cacheSettings.value.full_resolution_enabled;
   }
 
-  /** Only JPEG selections can be edited, and only while the Edit or Post tab is open. */
+  /** Only JPEG selections can be edited, and only while the Edit tab is open. */
   get canvasEditing(): boolean {
     return this.stage.editable && this.panel.showsEditingTab;
   }

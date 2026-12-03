@@ -5,7 +5,6 @@ import type { SidePanelTab } from "./side-panel-controller";
 const TABS: ReadonlyArray<{ id: SidePanelTab; icon: string; label: string }> = [
   { id: "info", icon: "info", label: "Info" },
   { id: "edit", icon: "pencil", label: "Edit" },
-  { id: "post", icon: "wand", label: "Post Process" },
   { id: "slideshow", icon: "play", label: "Slideshow" },
 ];
 

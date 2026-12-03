@@ -34,7 +34,7 @@ Main fields:
 | `videoMetadataChecked` | Boolean | Whether video metadata was checked. |
 | `metadata` | Object | Cached camera, lens, exposure, image, date, author, copyright, and GPS metadata. |
 | `metadataOverrides` | Object | User overrides for date, artist, copyright, camera, and lens fields. |
-| `edits` | Object | Crop, tone, curve, and color edit data. |
+| `edits` | Object | Base edit data plus optional custom style and frame data and their modes. |
 | `effects` | JSON value or null | Opaque frontend-owned effect settings. Currently used for sharpen, grain, clarity, and analog. |
 | `updatedAt` | Integer | Unix timestamp in seconds. |
 
@@ -56,6 +56,10 @@ Crop values are numbers for `x`, `y`, `width`, `height`, and `rotation`.
 Tone values are numbers for temperature, tint, exposure, contrast, saturation, whites, highlights, shadows, and blacks.
 
 Curve and color data are frontend-owned JSON objects.
+
+`styleMode` and `frameMode` select `global` or `custom`. Custom `style` contains the complete post-base effect recipe and disabled effect IDs. Custom `frame` contains `size`, `color`, and `radius`.
+
+Preset hover previews are not written to the sidecar. Only the committed Custom style is persisted. When a JPEG variant is saved with Style or Frame baked into its pixels, the corresponding layer is initialized in that variant's sidecar as `custom` with neutral values.
 
 ## Cache behavior
 

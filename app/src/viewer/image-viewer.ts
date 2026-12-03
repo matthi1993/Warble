@@ -25,6 +25,7 @@ import { ViewerScene, type ViewerPipeline } from "./viewer-scene";
 import type { ChangedSettings, ViewerHost } from "./viewer-settings";
 import { ViewerSurface } from "./viewer-surface";
 import { ViewportGestures } from "./viewport-gestures";
+import type { JpegExportOptions } from "../views/full-view/full-view-canvas";
 
 /** Everything behind the `pf-image-canvas` element, free of the UI framework. */
 export class ImageViewer {
@@ -135,7 +136,7 @@ export class ImageViewer {
   }
 
   /** Renders the whole edited photo, so zoom, pan and the frame never end up in the file. */
-  async exportJpeg(): Promise<Uint8Array> {
+  async exportJpeg(options: JpegExportOptions = { includeStyle: false, includeFrame: false }): Promise<Uint8Array> {
     const path = this.host.path;
     if (!path) throw new Error("no photo is loaded");
     const source = await this.dependencies.images.loadFull(path);
@@ -146,7 +147,15 @@ export class ImageViewer {
       rotation: original ? 0 : this.edits.rotation(),
       crop: original || !this.edits.cropEnabled() ? null : this.edits.savedCrop,
       recipe: this.edits.recipe(),
+      includeStyle: options.includeStyle,
       smoothingQuality: this.host.smoothingQuality,
+      frame: options.includeFrame
+        ? {
+            size: this.host.frameSize,
+            color: this.host.frameColor,
+            radius: this.host.frameRadius,
+          }
+        : null,
     });
   }
 

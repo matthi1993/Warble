@@ -84,6 +84,45 @@ describe("RecipeBuilder", () => {
     expect(recipes.hasVisibleEdits("photo")).toBe(true);
   });
 
+  it("uses a custom style only for the photo that selected it", () => {
+    const { recipes, context, storage } = editedPhoto();
+    context.toggles.setEnabled("post", null, "grain", false);
+    const custom = {
+      ...structuredClone(context.post.settings),
+      grain: { ...postGrain, amount: 5 },
+      disabledEffects: ["tone"],
+    };
+    context.photoEdits.setStyleMode("photo", "custom", custom);
+
+    expect(recipes.build("photo").post.grain?.amount).toBe(5);
+    expect(recipes.build("photo").post.tone).toBeUndefined();
+    expect(recipes.build("other").post.grain).toBeUndefined();
+    expect(recipes.build("other").post.tone).toEqual(postTone);
+    expect(context.toggles.isEnabled("post", null, "tone")).toBe(true);
+    expect(storage.read<{ post: string[] }>("warble.disabledEffects.v1").post).toEqual(["grain"]);
+    context.post.setEnabled(false);
+    expect(recipes.build("photo").post.grain?.amount).toBe(5);
+    expect(recipes.build("other").post).toEqual({});
+  });
+
+  it("renders an in-memory custom style preset preview without changing the saved style", () => {
+    const { recipes, context } = editedPhoto();
+    context.photoEdits.setStyleMode("photo", "custom", {
+      ...structuredClone(context.post.settings),
+      disabledEffects: [],
+    });
+    context.photoEdits.previewStyle("photo", {
+      ...structuredClone(context.post.settings),
+      grain: { ...postGrain, amount: 60 },
+      disabledEffects: [],
+    });
+
+    expect(recipes.build("photo").post.grain?.amount).toBe(60);
+    expect(context.photoEdits.style("photo")?.grain.amount).toBe(postGrain.amount);
+    context.photoEdits.clearStylePreview("photo");
+    expect(recipes.build("photo").post.grain?.amount).toBe(postGrain.amount);
+  });
+
   it("applies nothing when comparing with the original and only the photo layer when saving a variant", () => {
     const { recipes } = editedPhoto();
     expect(recipes.build("photo", { original: true })).toEqual(EMPTY_RECIPE);

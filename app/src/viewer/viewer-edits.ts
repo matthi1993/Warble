@@ -10,7 +10,7 @@ export class ViewerEdits {
     private readonly settings: ViewerSettings,
     private readonly state: EditStatePort,
   ) {
-    this.postEnabled = state.postEnabled();
+    this.postEnabled = state.postEnabled(settings.path);
   }
 
   refreshSavedCrop(): void {

@@ -1,7 +1,7 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import type { PostProcessPreset } from "@warble/editing";
 import { app } from "@app/composition/app";
 import "@ui/cards/pf-card";
@@ -13,11 +13,17 @@ import { PostPresetsController } from "./post-presets-controller";
 @customElement("pf-post-presets-card")
 export class PfPostPresetsCard extends LitElement {
   static styles = postPresetsCardStyles;
+
+  @property({ type: String })
+  target: string | null = null;
+
   private readonly controller = new PostPresetsController(
     this,
     app.editing.post,
     app.editing.presets,
     app.platform.dialogs,
+    app.editing.photoEdits,
+    () => this.target,
   );
 
   connectedCallback(): void {

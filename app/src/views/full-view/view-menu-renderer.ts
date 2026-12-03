@@ -9,24 +9,6 @@ const SCALES: ReadonlyArray<{ mode: SizingMode; label: string; hint: string }> =
 ];
 const QUALITIES: readonly SmoothingQuality[] = ["low", "medium", "high"];
 
-function renderPostProcessingSection(view: FullViewController): TemplateResult {
-  const enabled = view.editing.postProcessEnabled;
-  return html`<div class="settings-section" role="group" aria-label="Post-Processing">
-    <span class="settings-section-label">Post-Processing</span>
-    <div class="settings-options">
-      <button
-        class="menu-item"
-        type="button"
-        aria-pressed=${enabled}
-        title="Toggle post-processing"
-        @click=${() => view.editing.togglePostProcess()}
-      >
-        ${enabled ? "On" : "Off"}
-      </button>
-    </div>
-  </div>`;
-}
-
 function renderViewSettings(view: FullViewController): TemplateResult {
   const { viewState } = view;
   const { sizing, autoRotate, smoothing } = viewState.value;
@@ -76,7 +58,6 @@ function renderViewSettings(view: FullViewController): TemplateResult {
         )}
       </div>
     </div>
-    ${view.stage.activeVideoPath ? null : renderPostProcessingSection(view)}
   </div>`;
 }
 

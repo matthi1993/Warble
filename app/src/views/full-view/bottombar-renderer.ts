@@ -1,6 +1,5 @@
 import { html, type TemplateResult } from "lit";
 import { renderBackgroundMenu } from "./background-menu-renderer";
-import { renderFrameMenu } from "./frame-menu-renderer";
 import type { FullViewController } from "./full-view-controller";
 import { renderViewMenu } from "./view-menu-renderer";
 
@@ -8,7 +7,7 @@ export function renderBottombar(view: FullViewController): TemplateResult {
   const { immersive } = view.host;
   return html`
     <div class="bottombar">
-      ${renderBackgroundMenu(view)} ${renderFrameMenu(view)} ${renderViewMenu(view)}
+      ${renderBackgroundMenu(view)} ${renderViewMenu(view)}
       <button
         class="menu-trigger"
         type="button"
