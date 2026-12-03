@@ -24,7 +24,7 @@ export class AlbumsController {
   }
 
   select(id: string): void {
-    this.sections.expand("albums");
+    this.sections.select("albums");
     this.state.change({ mode: "albums", selectedFolderId: null, selectedFolderName: null, selectedAlbumId: id });
     this.photoList.setPhotos([], false);
     this.state.change({ selectedPhoto: null, fullViewIndex: null, detailOpen: false, mobileSidebarOpen: false });
@@ -66,9 +66,9 @@ export class AlbumsController {
     try {
       const album = this.state.albumDialog;
       if (album === "new") {
-        const id = await this.backend.createAlbum(name, description);
+        await this.backend.createAlbum(name, description);
         await this.load();
-        this.select(id);
+        this.sections.select("albums");
       } else if (album) {
         await this.backend.updateAlbum(album.id, name, description);
         await this.load();

@@ -116,7 +116,7 @@ export class Shell {
     this.appView = new AppViewController(state, platform.settings, this.folderSelection);
     this.menus = new ContextMenusController(state, backend, views);
     this.drag = new PhotoDragController(state, environment, views, this.albums);
-    this.windowControl = new WindowController(state, platform.window, environment, this.sections, views);
+    this.windowControl = new WindowController(state, platform.window, environment, views);
     this.shortcuts = new ShortcutsController(
       state,
       views,

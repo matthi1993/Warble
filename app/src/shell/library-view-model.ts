@@ -7,14 +7,14 @@ import {
   type PhotoRatingLookup,
 } from "@warble/library";
 import type { DateIndex } from "./photo-list-controller";
-import type { LibraryMode, SidebarSection } from "./shell-fields";
+import type { LibraryMode } from "./shell-fields";
 import type { ShellState } from "./shell-state";
 
 export type ContentKind = "welcome" | "albumsWelcome" | "empty" | "grid";
 
 export interface SidebarView {
   mode: LibraryMode;
-  expandedSections: ReadonlySet<SidebarSection>;
+  topic: LibraryMode;
   albumDropMode: boolean;
   allCount: number | null;
   favoriteCount: number | null;
@@ -89,14 +89,14 @@ export class LibraryViewModel {
     const allCount = this.allCount;
     return {
       mode: state.mode,
-      expandedSections: state.expandedSections,
+      topic: state.sidebarTopic,
       albumDropMode: state.albumDropMode,
       allCount,
       favoriteCount: allCount === null ? null : this.favoriteCount,
       folders: buildFolderForest(state.imports),
       folderPhotoCounts: state.folderPhotoCounts,
       selectedFolderId: state.selectedFolderId,
-      dateNodes: state.expandedSections.has("days") ? this.dates.nodes(state.libraryPhotos) : [],
+      dateNodes: state.sidebarTopic === "days" ? this.dates.nodes(state.libraryPhotos) : [],
       selectedDateKey: state.selectedDateKey,
       datesLoading: state.filterMetadataLoading,
       restoringCachedDates: state.restoringCachedDates,

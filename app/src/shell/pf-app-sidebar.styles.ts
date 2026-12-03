@@ -45,8 +45,47 @@ export const appSidebarStyles = css`
   .sidebar-navigation {
     flex: 1 1 auto;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
     padding: var(--pf-space-2) var(--pf-space-2) var(--pf-space-4);
+    display: flex;
+    flex-direction: column;
+  }
+  .topic-section,
+  .topic-details {
+    min-width: 0;
+  }
+  .topic-section {
+    flex: 0 0 auto;
+    padding-bottom: var(--pf-space-3);
+  }
+  .topic-section h2,
+  .topic-details h2 {
+    margin: 0 var(--pf-space-2) var(--pf-space-1);
+    color: var(--pf-text-subtle);
+    font-size: var(--pf-text-xs);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .topic-details {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding-top: var(--pf-space-3);
+    border-top: 1px solid var(--pf-border);
+  }
+  .topic-details-content {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .topic-summary {
+    padding: var(--pf-space-2);
+    color: var(--pf-text-subtle);
+    font-size: var(--pf-text-sm);
+    line-height: 1.5;
   }
   .nav-button {
     display: flex;
@@ -74,15 +113,6 @@ export const appSidebarStyles = css`
   .nav-button > pf-icon { width: 17px; height: 17px; flex: 0 0 auto; }
   .nav-label { flex: 1; }
   .nav-count { margin-left: auto; color: var(--pf-text-muted); font-size: var(--pf-text-xs); }
-  .nav-button > .nav-chevron {
-    width: 14px;
-    height: 14px;
-    margin-left: auto;
-    color: var(--pf-text-muted);
-    transform: rotate(-90deg);
-    transition: transform var(--pf-transition);
-  }
-  .nav-button[aria-expanded="true"] > .nav-chevron { transform: rotate(0); }
   .sidebar-footer {
     flex: 0 0 auto;
     display: flex;

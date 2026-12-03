@@ -3,11 +3,11 @@ import { css } from "lit";
 export const sidebarSectionStyles = css`
   :host {
     display: block;
+    flex: 1 1 auto;
     min-width: 0;
-    margin: var(--pf-space-1) 0 var(--pf-space-2) var(--pf-space-3);
-    padding: var(--pf-space-1) 0 var(--pf-space-1) var(--pf-space-2);
-    border-left: 1px solid var(--pf-border);
-    max-height: min(46vh, 420px);
+    min-height: 0;
+    margin: 0;
+    padding: var(--pf-space-1) 0;
     overflow-y: auto;
     scrollbar-width: thin;
   }

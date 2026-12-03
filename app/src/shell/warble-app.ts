@@ -89,9 +89,9 @@ export class WarbleApp extends LitElement {
           @folders-refresh=${() => shell.folders.refreshAll()}
           @all-photos-select=${() => shell.navigation.selectAllPhotos()}
           @favorites-select=${() => shell.navigation.selectFavorites()}
-          @section-toggle=${(event: CustomEvent) => shell.sections.toggle(event.detail.section)}
+          @topic-select=${(event: CustomEvent<{ topic: "folders" | "days" | "albums" }>) =>
+            shell.sections.select(event.detail.topic)}
           @settings-open=${() => void this.renderRoot.querySelector<PfSettings>("pf-settings")?.open()}
-          @folder-clear=${() => shell.folderSelection.clear()}
           @add-folders=${() => shell.folders.import()}
           @folder-select=${(event: CustomEvent) =>
             shell.folderSelection.selectFromSidebar(event.detail.id, event.detail.path)}

@@ -40,7 +40,7 @@ export class FolderSelectionController {
 
   async select(id: string, path: string): Promise<void> {
     const state = this.state;
-    if (!state.immersiveView) this.sections.expand("folders");
+    this.sections.select("folders");
     const name = findFolderByPath(state.imports, path)?.name ?? path.split("/").filter(Boolean).pop() ?? path;
     state.change({
       mode: "folders",

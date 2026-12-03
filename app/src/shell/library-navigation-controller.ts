@@ -23,7 +23,7 @@ export class LibraryNavigationController {
   selectDate(key: string): void {
     const state = this.state;
     if (state.mode === "days" && state.selectedDateKey === key) return;
-    this.sections.expand("days");
+    this.sections.select("days");
     state.change({ pendingRestoreFolderPath: null, selectedDateKey: key });
     this.leaveCurrentView("days");
     this.photoList.showLibraryPhotos(false);
@@ -39,6 +39,7 @@ export class LibraryNavigationController {
   private leaveCurrentView(mode: LibraryMode): void {
     this.state.change({
       mode,
+      sidebarTopic: mode,
       selectedFolderId: null,
       selectedFolderName: null,
       selectedPhoto: null,

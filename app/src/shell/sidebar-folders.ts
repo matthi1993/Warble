@@ -13,15 +13,9 @@ export class SidebarFolders extends LitElement {
   @property({ attribute: false }) photoCounts: Readonly<Record<string, number>> = {};
   @property({ type: String }) selectedId: string | null = null;
 
-  private onBackgroundClick(event: MouseEvent): void {
-    if (event.composedPath().some((node) => node instanceof HTMLElement && node.tagName === "PF-FOLDER-TREE-ITEM")) return;
-    if (event.composedPath().some((node) => node instanceof HTMLElement && node.classList.contains("add-button"))) return;
-    this.dispatchEvent(new CustomEvent("folder-clear", { bubbles: true, composed: true }));
-  }
-
   render() {
     return html`
-      <div @click=${this.onBackgroundClick}>
+      <div>
         ${this.folders.length
           ? this.folders.map((folder) => html`
               <pf-folder-tree-item .folder=${folder} .photoCounts=${this.photoCounts}

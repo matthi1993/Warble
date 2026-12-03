@@ -2,7 +2,6 @@ import type { AppWindow } from "@app/platform/desktop";
 import type { BrowserEnvironment } from "./browser-environment";
 import type { ShellState } from "./shell-state";
 import type { ShellViews } from "./shell-views";
-import type { SidebarSectionsController } from "./sidebar-sections-controller";
 
 const REFOCUS_DELAY_MS = 50;
 
@@ -11,7 +10,6 @@ export class WindowController {
     private readonly state: ShellState,
     private readonly appWindow: AppWindow,
     private readonly environment: Pick<BrowserEnvironment, "isIPad">,
-    private readonly sections: SidebarSectionsController,
     private readonly views: Pick<ShellViews, "fullView" | "takeKeyboardFocus">,
   ) {}
 
@@ -53,7 +51,6 @@ export class WindowController {
   }
 
   private hideSidebar(): void {
-    this.sections.collapse("folders");
     this.state.change({ sidebarCollapsed: true, mobileSidebarOpen: false });
   }
 }

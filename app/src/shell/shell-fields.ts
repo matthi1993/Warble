@@ -51,7 +51,7 @@ export class ShellFields {
   readonly windowFullscreen: boolean = false;
   readonly immersiveView: boolean = false;
 
-  readonly expandedSections: ReadonlySet<SidebarSection> = new Set<SidebarSection>(["folders"]);
+  readonly sidebarTopic: LibraryMode = "folders";
   readonly sidebarCollapsed: boolean = false;
   readonly mobileSidebarOpen: boolean = false;
   readonly detailOpen: boolean = false;

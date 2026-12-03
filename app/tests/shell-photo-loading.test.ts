@@ -103,6 +103,19 @@ describe("PhotoListController", () => {
 });
 
 describe("LibraryPhotosController", () => {
+  it("switches detail topics without changing the current photo grid", () => {
+    const { state, sections } = libraryFixture();
+    const currentPhotos = [photo("/current.jpg")];
+    state.change({ mode: "allPhotos", photos: currentPhotos });
+
+    for (const topic of ["folders", "days", "albums"] as const) {
+      sections.select(topic);
+      expect(state.sidebarTopic).toBe(topic);
+      expect(state.mode).toBe("allPhotos");
+      expect(state.photos).toBe(currentPhotos);
+    }
+  });
+
   it("shows all photos and restores indexed capture dates in one read", async () => {
     const { state, pipeline, allPhotos, indexedReads, cached, albumCalls, navigation } = libraryFixture();
     const library = Array.from({ length: 300 }, (_, index) => photo(`/p${String(index).padStart(3, "0")}.jpg`));
@@ -139,7 +152,7 @@ describe("LibraryPhotosController", () => {
     const { state, allPhotos, navigation } = libraryFixture();
     state.change({ imports: [folder("/root")] });
     navigation.selectDate("2024-05");
-    expect(state.expandedSections.has("days")).toBe(true);
+    expect(state.sidebarTopic).toBe("days");
     allPhotos[0].resolve([photo("/a.jpg", "2024-05-01"), photo("/b.jpg", "2024-06-01"), photo("/c.jpg", "2024-05-09")]);
     await settle();
     expect(paths(state.photos)).toEqual(["/a.jpg", "/c.jpg"]);
