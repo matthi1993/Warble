@@ -12,6 +12,7 @@ export type EditableMetadataField =
 export type PhotoMetadataChanges = Partial<Record<EditableMetadataField, string>>;
 
 export interface MetadataBackend {
+  getIndexedPhotoFilterMetadata(): Promise<PhotoFilterMetadata[]>;
   getPhotoFilterMetadata(
     photoPaths: readonly string[],
     requestId: number,

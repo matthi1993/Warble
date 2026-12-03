@@ -68,6 +68,10 @@ export class TauriLibraryBackend implements LibraryBackend {
     return invoke<PhotoFilterMetadata[]>("get_photo_filter_metadata", { photoPaths, requestId });
   }
 
+  getIndexedPhotoFilterMetadata(): Promise<PhotoFilterMetadata[]> {
+    return invoke<PhotoFilterMetadata[]>("get_indexed_photo_filter_metadata");
+  }
+
   getCachedPhotoFilterMetadata(photoPaths: readonly string[]): Promise<PhotoFilterMetadata[]> {
     return invoke<PhotoFilterMetadata[]>("get_cached_photo_filter_metadata", { photoPaths });
   }

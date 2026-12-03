@@ -17,6 +17,8 @@ Start with the architecture page, then follow the area you need.
 2. [Library and sync](02-technical/02-library-and-sync.md) — discovery and portable photo state.
 3. [Images and background work](02-technical/03-images-and-background-work.md) — loading, caches, and task priorities.
 4. [Image editing](02-technical/04-image-editing.md) — the rendering pipeline, edit state, and adding an effect or tool.
+5. [SQL data model](02-technical/05-sql-data-model.md) — tables, column types, JSON payloads, and relationships.
+6. [Image sidecars](02-technical/06-image-sidecars.md) — the XMP and Warble JSON files saved beside images.
 
 ## Design records
 

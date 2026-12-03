@@ -3,10 +3,8 @@ import type { AlbumsController } from "./albums-controller";
 import type { DateIndex, PhotoListController, PhotoPipeline } from "./photo-list-controller";
 import type { ShellState } from "./shell-state";
 
-const CACHED_METADATA_BATCH_SIZE = 256;
-
 export type LibraryPhotosBackend = Pick<PhotoBackend, "getAllPhotos"> &
-  Pick<MetadataBackend, "getCachedPhotoFilterMetadata">;
+  Pick<MetadataBackend, "getIndexedPhotoFilterMetadata">;
 
 export class LibraryPhotosController {
   private request = 0;
@@ -47,17 +45,12 @@ export class LibraryPhotosController {
   private async restoreCachedMetadata(request: number): Promise<boolean> {
     const state = this.state;
     try {
-      const paths = this.pipeline.missingMetadataPaths(state.libraryPhotos);
-      for (let start = 0; start < paths.length; start += CACHED_METADATA_BATCH_SIZE) {
-        const cached = await this.backend.getCachedPhotoFilterMetadata(
-          paths.slice(start, start + CACHED_METADATA_BATCH_SIZE),
-        );
-        if (request !== this.request) return false;
-        this.pipeline.seed(cached);
-        this.dates.invalidatePhotos();
-        this.dates.updateMetadata(state.libraryPhotos, cached);
-        state.refresh();
-      }
+      const indexed = await this.backend.getIndexedPhotoFilterMetadata();
+      if (request !== this.request) return false;
+      this.pipeline.seed(indexed);
+      this.dates.invalidatePhotos();
+      this.dates.updateMetadata(state.libraryPhotos, indexed);
+      state.refresh();
     } catch (error) {
       console.warn("Failed to restore cached photo dates", error);
       if (request === this.request) this.photoList.showLibraryPhotos(false);

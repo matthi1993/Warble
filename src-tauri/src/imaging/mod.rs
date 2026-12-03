@@ -6,6 +6,7 @@ pub mod apple_heif;
 pub mod edits;
 pub mod exif;
 pub mod exif_cache;
+pub mod filter_metadata;
 pub mod full_image;
 pub mod hd_image;
 mod jpeg_fast_path;

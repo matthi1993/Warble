@@ -8,7 +8,7 @@ import { createShellFixture, Deferred, folder, paths, photo, settle } from "./su
 function libraryFixture() {
   const fixture = createShellFixture();
   const allPhotos: Deferred<Photo[]>[] = [];
-  const cachedRequests: string[][] = [];
+  let indexedReads = 0;
   const cached = new Map<string, PhotoFilterMetadata>();
   const albumCalls: string[] = [];
   const backend = {
@@ -17,9 +17,9 @@ function libraryFixture() {
       allPhotos.push(answer);
       return answer.promise;
     },
-    getCachedPhotoFilterMetadata: async (requested: readonly string[]) => {
-      cachedRequests.push([...requested]);
-      return requested.flatMap((path) => cached.get(path) ?? []);
+    getIndexedPhotoFilterMetadata: async () => {
+      indexedReads++;
+      return [...cached.values()];
     },
   };
   const albums = {
@@ -30,7 +30,15 @@ function libraryFixture() {
     fixture.state, backend, fixture.pipeline, fixture.dates, fixture.photoList, albums,
   );
   const navigation = new LibraryNavigationController(fixture.state, fixture.photoList, libraryPhotos, fixture.sections);
-  return { ...fixture, allPhotos, cachedRequests, cached, albumCalls, libraryPhotos, navigation };
+  return {
+    ...fixture,
+    allPhotos,
+    indexedReads: () => indexedReads,
+    cached,
+    albumCalls,
+    libraryPhotos,
+    navigation,
+  };
 }
 
 describe("PhotoListController", () => {
@@ -95,8 +103,8 @@ describe("PhotoListController", () => {
 });
 
 describe("LibraryPhotosController", () => {
-  it("shows all photos, restores cached capture dates in batches and then starts the metadata work", async () => {
-    const { state, pipeline, allPhotos, cachedRequests, cached, albumCalls, navigation } = libraryFixture();
+  it("shows all photos and restores indexed capture dates in one read", async () => {
+    const { state, pipeline, allPhotos, indexedReads, cached, albumCalls, navigation } = libraryFixture();
     const library = Array.from({ length: 300 }, (_, index) => photo(`/p${String(index).padStart(3, "0")}.jpg`));
     cached.set("/p299.jpg", { path: "/p299.jpg", dateTaken: "2020-01-01" });
     navigation.selectAllPhotos();
@@ -106,7 +114,7 @@ describe("LibraryPhotosController", () => {
     expect(state.restoringCachedDates).toBe(true);
     expect(state.photos).toHaveLength(300);
     await settle();
-    expect(cachedRequests.map((batch) => batch.length)).toEqual([256, 44]);
+    expect(indexedReads()).toBe(1);
     expect(state.restoringCachedDates).toBe(false);
     expect(state.filterMetadataLoading).toBe(false);
     expect(state.photos[0].path).toBe("/p299.jpg");

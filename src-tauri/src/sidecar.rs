@@ -271,6 +271,11 @@ pub fn sync_photo_index_batch(
             }) {
                 tx.execute("DELETE FROM photo_exif WHERE path = ?1", params![key])
                     .map_err(|e| e.to_string())?;
+                tx.execute(
+                    "DELETE FROM photo_metadata_index WHERE path = ?1",
+                    params![key],
+                )
+                .map_err(|e| e.to_string())?;
                 changes.changed_images.push((*key).to_string());
             }
             if previous.as_ref() != Some(&current) {
@@ -365,6 +370,11 @@ fn sync_photo_index_tx(
             .map_err(|error| error.to_string())?;
         tx.execute("DELETE FROM photo_exif WHERE path = ?1", params![key])
             .map_err(|error| error.to_string())?;
+        tx.execute(
+            "DELETE FROM photo_metadata_index WHERE path = ?1",
+            params![key],
+        )
+        .map_err(|error| error.to_string())?;
         return Ok(());
     }
 
@@ -388,29 +398,24 @@ fn sync_photo_index_tx(
             let mut metadata = sidecar.metadata.clone();
             sidecar.metadata_overrides.apply(&mut metadata);
             let metadata_json = serde_json::to_string(&metadata).map_err(|e| e.to_string())?;
-            tx.execute(
-                "INSERT INTO photo_exif
-                    (path, file_mtime, file_size, orientation, metadata)
-                 VALUES (?1, ?2, ?3, ?4, ?5)
-                 ON CONFLICT(path) DO UPDATE SET
-                    file_mtime = excluded.file_mtime,
-                    file_size = excluded.file_size,
-                    orientation = excluded.orientation,
-                    metadata = excluded.metadata",
-                params![
-                    key,
-                    fingerprint
-                        .modified_at_ns
-                        .unwrap_or(fingerprint.modified_at),
-                    fingerprint.size,
-                    normalize_orientation(sidecar.orientation) as i64,
-                    metadata_json
-                ],
-            )
-            .map_err(|e| e.to_string())?;
+            LibraryRepository::set_photo_exif_tx(
+                tx,
+                key,
+                fingerprint
+                    .modified_at_ns
+                    .unwrap_or(fingerprint.modified_at),
+                fingerprint.size,
+                normalize_orientation(sidecar.orientation),
+                &metadata_json,
+            )?;
         } else {
             tx.execute("DELETE FROM photo_exif WHERE path = ?1", params![key])
                 .map_err(|e| e.to_string())?;
+            tx.execute(
+                "DELETE FROM photo_metadata_index WHERE path = ?1",
+                params![key],
+            )
+            .map_err(|e| e.to_string())?;
         }
         if sidecar.edits.is_empty() {
             tx.execute("DELETE FROM photo_edits WHERE path = ?1", params![key])

@@ -10,6 +10,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rusqlite::{params, Connection};
 
+use crate::imaging::filter_metadata::PhotoFilterMetadata;
+
 #[derive(Debug, Clone)]
 pub struct MediaRoot {
     pub id: String,
@@ -219,6 +221,10 @@ impl LibraryRepository {
                 INSERT INTO schema_version (version) VALUES (11);",
             )
             .map_err(|e| e.to_string())?;
+        }
+
+        if current < 12 {
+            migrate_to_v12(&mut conn)?;
         }
 
         Ok(())
@@ -436,8 +442,73 @@ impl LibraryRepository {
         orientation: u32,
         metadata_json: &str,
     ) -> Result<(), String> {
+        let metadata = serde_json::from_str(metadata_json).map_err(|e| e.to_string())?;
+        let filter = PhotoFilterMetadata::from_exif(path.to_string(), &metadata);
+        let mut conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let tx = conn.transaction().map_err(|e| e.to_string())?;
+        set_photo_exif_tx(
+            &tx,
+            path,
+            file_mtime,
+            file_size,
+            orientation,
+            metadata_json,
+        )?;
+        upsert_photo_filter_metadata_tx(&tx, &filter)?;
+        tx.commit().map_err(|e| e.to_string())
+    }
+
+    pub fn all_indexed_photo_filter_metadata(&self) -> Result<Vec<PhotoFilterMetadata>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.execute(
+        let mut stmt = conn
+            .prepare(
+                "SELECT path, camera, lens, focal_length_mm, date_taken, capture_time
+                 FROM photo_metadata_index",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(PhotoFilterMetadata {
+                    path: row.get(0)?,
+                    camera: row.get(1)?,
+                    lens: row.get(2)?,
+                    focal_length_mm: row.get(3)?,
+                    date_taken: row.get(4)?,
+                    capture_time: row.get(5)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+
+    pub(crate) fn set_photo_exif_tx(
+        tx: &rusqlite::Transaction<'_>,
+        path: &str,
+        file_mtime: i64,
+        file_size: i64,
+        orientation: u32,
+        metadata_json: &str,
+    ) -> Result<(), String> {
+        let metadata = serde_json::from_str(metadata_json).map_err(|e| e.to_string())?;
+        set_photo_exif_tx(tx, path, file_mtime, file_size, orientation, metadata_json)?;
+        upsert_photo_filter_metadata_tx(
+            tx,
+            &PhotoFilterMetadata::from_exif(path.to_string(), &metadata),
+        )
+    }
+
+}
+
+fn set_photo_exif_tx(
+    tx: &rusqlite::Transaction<'_>,
+    path: &str,
+    file_mtime: i64,
+    file_size: i64,
+    orientation: u32,
+    metadata_json: &str,
+) -> Result<(), String> {
+    tx.execute(
             "INSERT INTO photo_exif (path, file_mtime, file_size, orientation, metadata)
                  VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT(path) DO UPDATE SET
@@ -454,9 +525,37 @@ impl LibraryRepository {
             ],
         )
         .map_err(|e| e.to_string())?;
-        Ok(())
-    }
+    Ok(())
+}
 
+fn upsert_photo_filter_metadata_tx(
+    tx: &rusqlite::Transaction<'_>,
+    metadata: &PhotoFilterMetadata,
+) -> Result<(), String> {
+    tx.execute(
+        "INSERT INTO photo_metadata_index
+            (path, camera, lens, focal_length_mm, date_taken, capture_time)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+         ON CONFLICT(path) DO UPDATE SET
+            camera = excluded.camera,
+            lens = excluded.lens,
+            focal_length_mm = excluded.focal_length_mm,
+            date_taken = excluded.date_taken,
+            capture_time = excluded.capture_time",
+        params![
+            metadata.path,
+            metadata.camera,
+            metadata.lens,
+            metadata.focal_length_mm,
+            metadata.date_taken,
+            metadata.capture_time,
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+impl LibraryRepository {
     /// Return every persisted (path → edits-json) row.
     pub fn all_photo_edits(&self) -> Result<Vec<(String, String)>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
@@ -538,6 +637,7 @@ impl LibraryRepository {
                     .prepare(
                         "SELECT path FROM photo_source_state
                          UNION SELECT path FROM photo_exif
+                         UNION SELECT path FROM photo_metadata_index
                          UNION SELECT path FROM photo_edits
                          UNION SELECT path FROM photo_ratings
                          UNION SELECT path FROM photo_variants
@@ -563,6 +663,7 @@ impl LibraryRepository {
                 for table in [
                     "photo_source_state",
                     "photo_exif",
+                    "photo_metadata_index",
                     "photo_edits",
                     "photo_ratings",
                     "photo_variants",
@@ -594,6 +695,7 @@ impl LibraryRepository {
                 for table in [
                     "photo_source_state",
                     "photo_exif",
+                    "photo_metadata_index",
                     "photo_edits",
                     "photo_ratings",
                     "photo_variants",
@@ -684,6 +786,7 @@ impl LibraryRepository {
             "photo_variants",
             "photo_edits",
             "photo_exif",
+            "photo_metadata_index",
             "photo_ratings",
             "photo_source_state",
             "photo_effects",
@@ -735,6 +838,7 @@ impl LibraryRepository {
             "photo_variants",
             "photo_edits",
             "photo_exif",
+            "photo_metadata_index",
             "photo_ratings",
             "photo_source_state",
         ] {
@@ -810,6 +914,7 @@ impl LibraryRepository {
                 "photo_variants",
                 "photo_edits",
                 "photo_exif",
+                "photo_metadata_index",
                 "photo_ratings",
                 "photo_source_state",
                 "app_settings",
@@ -823,6 +928,7 @@ impl LibraryRepository {
                 "photo_variants",
                 "photo_edits",
                 "photo_exif",
+                "photo_metadata_index",
                 "photo_ratings",
                 "photo_source_state",
             ] {
@@ -943,6 +1049,51 @@ fn rewrite_root_paths(
         }
     }
     Ok(())
+}
+
+fn migrate_to_v12(conn: &mut Connection) -> Result<(), String> {
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    tx.execute_batch(
+        "CREATE TABLE photo_metadata_index (
+            path TEXT PRIMARY KEY,
+            camera TEXT,
+            lens TEXT,
+            focal_length_mm REAL,
+            date_taken TEXT,
+            capture_time TEXT
+        );
+        CREATE INDEX IF NOT EXISTS photo_metadata_index_date
+            ON photo_metadata_index (date_taken);
+        INSERT INTO schema_version (version) VALUES (12);",
+    )
+    .map_err(|e| e.to_string())?;
+
+    let cached = {
+        let mut stmt = tx
+            .prepare("SELECT path, metadata FROM photo_exif")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())?
+    };
+    for (path, raw) in cached {
+        let metadata = match serde_json::from_str(&raw) {
+            Ok(metadata) => metadata,
+            Err(error) => {
+                eprintln!("skipping invalid cached metadata for {path}: {error}");
+                continue;
+            }
+        };
+        upsert_photo_filter_metadata_tx(
+            &tx,
+            &PhotoFilterMetadata::from_exif(path, &metadata),
+        )?;
+    }
+    tx.commit().map_err(|e| e.to_string())
 }
 
 fn rewrite_root_settings(
@@ -1202,6 +1353,69 @@ mod tests {
     use super::*;
 
     #[test]
+    fn indexes_filter_metadata_with_full_exif_cache() {
+        let dir = std::env::temp_dir().join(format!("warble-metadata-{}", uuid::Uuid::new_v4()));
+        let repo = LibraryRepository::open(&dir.join("library.warble")).unwrap();
+        repo.set_photo_exif(
+            "root/photo.CR3",
+            10,
+            20,
+            1,
+            r#"{"cameraModel":"X-T5","lensModel":"23mm","focalLengthMm":23.0,"dateTaken":"2025:04:06 12:30:45"}"#,
+        )
+        .unwrap();
+
+        let rows = repo.all_indexed_photo_filter_metadata().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].path, "root/photo.CR3");
+        assert_eq!(rows[0].camera.as_deref(), Some("X-T5"));
+        assert_eq!(rows[0].lens.as_deref(), Some("23mm"));
+        assert_eq!(rows[0].focal_length_mm, Some(23.0));
+        assert_eq!(rows[0].date_taken.as_deref(), Some("2025-04-06"));
+        assert_eq!(
+            rows[0].capture_time.as_deref(),
+            Some("2025-04-06 12:30:45")
+        );
+        drop(repo);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn migration_builds_filter_index_from_existing_exif() {
+        let dir =
+            std::env::temp_dir().join(format!("warble-index-migration-{}", uuid::Uuid::new_v4()));
+        let path = dir.join("library.warble");
+        let repo = LibraryRepository::open(&path).unwrap();
+        repo.set_photo_exif(
+            "root/photo.jpg",
+            10,
+            20,
+            1,
+            r#"{"dateTaken":"2024-07-09 10:11:12"}"#,
+        )
+        .unwrap();
+        drop(repo);
+
+        let conn = Connection::open(&path).unwrap();
+        conn.execute("DROP TABLE photo_metadata_index", [])
+            .unwrap();
+        conn.execute("DELETE FROM schema_version WHERE version = 12", [])
+            .unwrap();
+        drop(conn);
+
+        let repo = LibraryRepository::open(&path).unwrap();
+        let indexed = repo.all_indexed_photo_filter_metadata().unwrap();
+        assert_eq!(indexed.len(), 1);
+        assert_eq!(indexed[0].date_taken.as_deref(), Some("2024-07-09"));
+        assert_eq!(
+            indexed[0].capture_time.as_deref(),
+            Some("2024-07-09 10:11:12")
+        );
+        drop(repo);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn albums_persist_memberships_and_keep_photos_on_album_deletion() {
         let dir = std::env::temp_dir().join(format!("warble-albums-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1259,6 +1473,7 @@ mod tests {
         for table in [
             "photo_source_state",
             "photo_exif",
+            "photo_metadata_index",
             "photo_edits",
             "photo_ratings",
             "photo_variants",

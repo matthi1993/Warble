@@ -12,11 +12,11 @@
 //! interactive image work. The frontend
 //! can cancel stale image requests during rapid navigation.
 
-use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{Manager, State};
 
 use crate::app_state::AppState;
+use crate::imaging::filter_metadata::{normalize_date, PhotoFilterMetadata};
 use crate::imaging::{exif_cache, full_image, hd_image, thumbnails};
 use crate::library::is_video_extension;
 use crate::sidecar::MetadataOverrides;
@@ -177,45 +177,16 @@ fn valid_capture_date(value: &str) -> bool {
         && time[6..].parse::<u32>().is_ok_and(|n| n < 60))
 }
 
-/// Small EXIF projection used by the grid filters. The full metadata record
-/// is still what gets cached in the library; this command avoids sending the
-/// much larger info-panel payload for every photo in a folder.
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PhotoFilterInfo {
-    pub path: String,
-    pub camera: Option<String>,
-    pub lens: Option<String>,
-    pub focal_length_mm: Option<f64>,
-    pub date_taken: Option<String>,
-    pub capture_time: Option<String>,
+/// Return the query-ready metadata index without resolving or opening source files.
+#[tauri::command]
+pub fn get_indexed_photo_filter_metadata(
+    state: State<'_, AppState>,
+) -> Result<Vec<PhotoFilterMetadata>, String> {
+    state.repository()?.all_indexed_photo_filter_metadata()
 }
 
-fn filter_info(path: String, metadata: &crate::imaging::exif::ExifMetadata) -> PhotoFilterInfo {
-    let camera = metadata
-        .camera_model
-        .clone()
-        .or_else(|| metadata.camera_make.clone());
-    let lens = metadata
-        .lens_model
-        .clone()
-        .or_else(|| metadata.lens_make.clone());
-    let focal_length_mm = metadata.focal_length_mm.or_else(|| {
-        metadata
-            .focal_length
-            .as_deref()
-            .and_then(parse_focal_length_mm)
-    });
-    let date_taken = metadata.date_taken.as_deref().and_then(normalize_date);
-    let capture_time = metadata.date_taken.as_deref().and_then(normalize_capture_time);
-    PhotoFilterInfo {
-        path,
-        camera,
-        lens,
-        focal_length_mm,
-        date_taken,
-        capture_time,
-    }
+fn filter_info(path: String, metadata: &crate::imaging::exif::ExifMetadata) -> PhotoFilterMetadata {
+    PhotoFilterMetadata::from_exif(path, metadata)
 }
 
 /// Read only existing fingerprint-valid EXIF cache entries. Never parse source
@@ -224,7 +195,7 @@ fn filter_info(path: String, metadata: &crate::imaging::exif::ExifMetadata) -> P
 pub async fn get_cached_photo_filter_metadata(
     photo_paths: Vec<String>,
     state: State<'_, AppState>,
-) -> Result<Vec<PhotoFilterInfo>, String> {
+) -> Result<Vec<PhotoFilterMetadata>, String> {
     let mut requests = Vec::with_capacity(photo_paths.len());
     for key in photo_paths {
         if let Ok(resolved) = state.resolve_library_path(&key) {
@@ -252,7 +223,7 @@ pub async fn get_photo_filter_metadata(
     photo_paths: Vec<String>,
     request_id: Option<u64>,
     state: State<'_, AppState>,
-) -> Result<Vec<PhotoFilterInfo>, String> {
+) -> Result<Vec<PhotoFilterMetadata>, String> {
     let mut requests = Vec::with_capacity(photo_paths.len());
     for key in photo_paths {
         let resolved = state.resolve_library_path(&key)?;
@@ -274,50 +245,4 @@ pub async fn get_photo_filter_metadata(
         result.push(info);
     }
     Ok(result)
-}
-
-fn parse_focal_length_mm(value: &str) -> Option<f64> {
-    value
-        .trim()
-        .trim_end_matches("mm")
-        .trim()
-        .parse::<f64>()
-        .ok()
-}
-
-/// Convert the common EXIF `YYYY:MM:DD HH:MM:SS` form (and ISO-like
-/// variants) into a sortable, date-input-compatible day string.
-fn normalize_date(value: &str) -> Option<String> {
-    let day = value.trim().split([' ', 'T']).next()?.trim();
-    let normalized = if day.len() >= 10 && day.as_bytes().get(4) == Some(&b':') {
-        format!("{}-{}-{}", &day[0..4], &day[5..7], &day[8..10])
-    } else {
-        day.get(..10)?.to_string()
-    };
-    let bytes = normalized.as_bytes();
-    if normalized.len() == 10
-        && bytes.get(4) == Some(&b'-')
-        && bytes.get(7) == Some(&b'-')
-        && normalized[..4].parse::<u16>().is_ok()
-        && normalized[5..7]
-            .parse::<u8>()
-            .ok()
-            .is_some_and(|month| (1..=12).contains(&month))
-        && normalized[8..10]
-            .parse::<u8>()
-            .ok()
-            .is_some_and(|day| (1..=31).contains(&day))
-    {
-        Some(normalized)
-    } else {
-        None
-    }
-}
-
-fn normalize_capture_time(value: &str) -> Option<String> {
-    let mut parts = value.trim().split([' ', 'T']);
-    let day = normalize_date(parts.next()?)?;
-    let time = parts.next()?.get(..8)?;
-    let timestamp = format!("{day} {time}");
-    valid_capture_date(&timestamp).then_some(timestamp)
 }
