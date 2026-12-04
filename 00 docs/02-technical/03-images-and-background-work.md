@@ -8,14 +8,14 @@ Image preparation and display are separate.
 
 Native image code makes thumbnails and larger previews. The frontend displays decoded images and applies edits in the viewer. RAW photos use embedded previews when available instead of developing sensor data.
 
-Start in [native imaging](../../src-tauri/src/imaging/) for image preparation and [the image view](../../packages/render/src/view/image-view.ts) for display. See [Image editing](04-image-editing.md) for visual tools.
+Start in [native imaging](../../apps/desktop/src-tauri/src/imaging/) for image preparation and [the image view](../../packages/render/src/view/image-view.ts) for display. See [Image editing](04-image-editing.md) for visual tools.
 
 ## How work is ordered
 
 Three coordinators keep browsing responsive. There is no single queue for all work.
 
-- [Folder scans](../../src-tauri/src/library/scanner.rs) run serially. Required tree checks run before photo scans, and newer requests can replace stale work.
-- [Image requests](../../src-tauri/src/tasks/mod.rs) use a worker pool. Priorities are urgent for the open photo, high for visible thumbnails, then normal and background work.
+- [Folder scans](../../apps/desktop/src-tauri/src/library/scanner.rs) run serially. Required tree checks run before photo scans, and newer requests can replace stale work.
+- [Image requests](../../apps/desktop/src-tauri/src/tasks/mod.rs) use a worker pool. Priorities are urgent for the open photo, high for visible thumbnails, then normal and background work.
 - [Photo processing](../../packages/library/src/processing/photo-processing-pipeline.ts) fills only missing metadata, then warms a limited set of thumbnails. Startup metadata is restored from SQLite first.
 
 Priority changes which *waiting* request runs next; it does not interrupt work already running. Switching folders or photos cancels work that is no longer useful, and late results are ignored. See [Background work](../01-features/04-background-work.md) for the visible behavior.

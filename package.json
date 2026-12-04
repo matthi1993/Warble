@@ -4,12 +4,20 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "pnpm --filter @warble/app dev",
-    "build": "pnpm check && pnpm --filter @warble/app build",
-    "preview": "pnpm --filter @warble/app preview",
+    "dev": "pnpm dev:desktop",
+    "dev:desktop": "pnpm --filter @warble/desktop dev",
+    "dev:phone": "pnpm --filter @warble/phone dev",
+    "build": "pnpm build:desktop",
+    "build:desktop": "pnpm check && pnpm --filter @warble/desktop build",
+    "build:phone": "pnpm --filter @warble/phone check && pnpm --filter @warble/phone build",
+    "preview": "pnpm --filter @warble/desktop preview",
     "check": "pnpm -r check && node scripts/check-structure.mjs",
     "test": "pnpm -r test",
-    "tauri": "tauri"
+    "tauri:desktop": "node scripts/tauri-app.mjs desktop",
+    "tauri:phone": "node scripts/tauri-app.mjs phone",
+    "android:phone:dev": "node scripts/tauri-app.mjs phone android dev",
+    "android:phone:build": "node scripts/tauri-app.mjs phone android build --apk --target aarch64",
+    "ios:phone:dev": "node scripts/tauri-app.mjs phone ios dev"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.3",

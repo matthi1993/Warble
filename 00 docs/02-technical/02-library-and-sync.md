@@ -8,7 +8,7 @@ Startup restores the folder tree, photo list, and indexed filter metadata from S
 
 Background checks compare directory fingerprints. Only changed folders need image and sidecar reconciliation. Adding a root starts a recursive scan; manual Sync checks the selected area.
 
-Start in [the scan coordinator](../../src-tauri/src/library/scanner.rs) for discovery and [the folder selection controller](../../app/src/shell/folder-selection-controller.ts) for selection and Sync.
+Start in [the scan coordinator](../../apps/desktop/src-tauri/src/library/scanner.rs) for discovery and [the folder selection controller](../../apps/desktop/src/shell/folder-selection-controller.ts) for selection and Sync.
 
 ## Storage and reconciliation
 

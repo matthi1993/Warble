@@ -14,7 +14,7 @@ The Style tab includes presets in both Global and Custom modes. Hovering over a 
 
 Saving a variant asks whether to bake the current Style and Frame into the JPEG. These checkbox choices are remembered between saves and application launches. When Style is baked, the new variant opens with Custom style selected and neutral style values, preventing the baked look from being applied twice. Frame follows the same rule: after a frame is baked, the variant uses a neutral Custom frame. If an option is not selected, the corresponding layer continues to follow the variant's normal mode.
 
-Start in [the full view](../../app/src/views/full-view/pf-full-view.ts) for the editing experience and [the tool registry](../../packages/editing/src/tools/tool-registry.ts) for available tools.
+Start in [the full view](../../apps/desktop/src/views/full-view/pf-full-view.ts) for the editing experience and [the tool registry](../../packages/editing/src/tools/tool-registry.ts) for available tools.
 
 ## Tools
 

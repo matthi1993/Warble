@@ -1,0 +1,13 @@
+"$schema" = "schemas/schema.json"
+
+[default]
+description = "Read the photo library and send media to the paired computer."
+permissions = [
+  "allow-request-access",
+  "allow-list-albums",
+  "allow-list-media",
+  "allow-fingerprint",
+  "allow-request",
+  "allow-upload",
+  "allow-device-name",
+]

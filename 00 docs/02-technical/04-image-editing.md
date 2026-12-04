@@ -17,7 +17,7 @@ image ──► geometry ──► stages on the GPU ──► output
 3. **Stages.** [The render pipeline](../../packages/render/src/pipeline/render-pipeline.ts) runs an ordered list of [stages](../../packages/render/src/pipeline/render-stage.ts). Each stage draws into a frame that the next one reads.
 4. **Output.** [The image view](../../packages/render/src/view/image-view.ts) composites the result onto the screen canvas. [The exporter](../../packages/render/src/export/image-exporter.ts) encodes a JPEG.
 
-The native backend provides image bytes or an embedded RAW preview. [The image viewer](../../app/src/viewer/image-viewer.ts) loads them and feeds the pipeline.
+The native backend provides image bytes or an embedded RAW preview. [The image viewer](../../apps/desktop/src/viewer/image-viewer.ts) loads them and feeds the pipeline.
 
 ## Stages and effects
 
@@ -54,7 +54,7 @@ Follow Grain as the smallest complete example.
 1. **Effect.** Add a folder under [the effects folder](../../packages/render/src/effects/) with the settings, the shader fragment, and an effect class, like [the grain effect](../../packages/render/src/effects/grain/grain-effect.ts). Add its settings type to [the settings map](../../packages/render/src/recipe/render-recipe.ts) and register it in [the effect registry](../../packages/render/src/effects/effect-registry.ts). Neutral settings must leave the image unchanged.
 2. **Persistence.** A per-photo effect also needs its id in [the photo effect table](../../packages/editing/src/photo/photo-effect-table.ts), because the saved shape is explicit. Post settings need nothing.
 3. **Tool.** Add a tool class like [the grain tool](../../packages/editing/src/tools/grain-tool.ts) and register its scopes and order in [the tool registry](../../packages/editing/src/tools/tool-registry.ts).
-4. **Card.** Add a card element and a renderer like [the grain card renderer](../../app/src/editor/tools/grain/grain-card-renderer.ts), then register it in [the tool cards](../../app/src/editor/tool-cards.ts).
+4. **Card.** Add a card element and a renderer like [the grain card renderer](../../apps/desktop/src/editor/tools/grain/grain-card-renderer.ts), then register it in [the tool cards](../../apps/desktop/src/editor/tool-cards.ts).
 
 Check Base edit, Global and Custom Style, Global and Custom Frame, preset preview, toggling, section reset, copy and paste, navigation, and saving variants with each checkbox combination.
 
