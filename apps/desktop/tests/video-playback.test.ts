@@ -1,89 +1,74 @@
 import { describe, expect, it, vi } from "vitest";
+import type { VideoFrame } from "@warble/media";
 import { VideoPlaybackController } from "../src/viewer/video-playback-controller";
-import type { VideoPosterController } from "../src/viewer/video-poster-controller";
 import { VideoViewEvents, type VideoEventSource } from "../src/viewer/video-view-events";
 
-function deferred(): { promise: Promise<void>; resolve(): void } {
-  let resolve = () => {};
-  const promise = new Promise<void>((done) => { resolve = done; });
-  return { promise, resolve };
+function setup(cached: VideoFrame | null = null) {
+  const view: VideoEventSource & {
+    presenting: boolean;
+    isConnected: boolean;
+    requestUpdate: () => void;
+  } = Object.assign(new EventTarget(), {
+    path: "clip.mov",
+    presenting: false,
+    isConnected: true,
+    requestUpdate() {},
+  });
+  const video = {
+    paused: true,
+    muted: false,
+    currentTime: 0,
+    videoWidth: 1080,
+    videoHeight: 1920,
+    play: vi.fn().mockResolvedValue(undefined),
+    pause: vi.fn(),
+  } as unknown as HTMLVideoElement;
+  const controller = new VideoPlaybackController(
+    view,
+    () => video,
+    { sourceFor: async () => "video:clip.mov" },
+    { peek: (path) => (path === cached?.path ? cached : null) },
+    new VideoViewEvents(view),
+  );
+  return { controller, video };
 }
 
 describe("VideoPlaybackController", () => {
-  it("waits for the first-frame poster, then starts playback immediately", async () => {
-    const firstFrame = deferred();
-    const view: VideoEventSource & {
-      presenting: boolean;
-      isConnected: boolean;
-      requestUpdate: () => void;
-    } = Object.assign(new EventTarget(), {
+  it("shows a preloaded video at its size with its first frame right away", () => {
+    const { controller, video } = setup({
       path: "clip.mov",
-      presenting: false,
-      isConnected: true,
-      requestUpdate() {},
+      sourceUrl: "video:clip.mov",
+      width: 1080,
+      height: 1920,
+      posterUrl: "blob:first-frame",
     });
-    const video = {
-      paused: true,
-      muted: false,
-      currentTime: 0,
-      play: vi.fn().mockResolvedValue(undefined),
-      pause: vi.fn(),
-    } as unknown as HTMLVideoElement;
-    const poster = {
-      reset: vi.fn(),
-      load: vi.fn(() => firstFrame.promise),
-    } as unknown as VideoPosterController;
-    const controller = new VideoPlaybackController(
-      view,
-      () => video,
-      { sourceFor: async () => "video:clip.mov" },
-      poster,
-      new VideoViewEvents(view),
-    );
 
     controller.pathChanged();
-    await Promise.resolve();
-    controller.rendered(false);
-    expect(video.play).not.toHaveBeenCalled();
-
-    firstFrame.resolve();
-    await firstFrame.promise;
-    await Promise.resolve();
+    expect(controller).toMatchObject({ url: "video:clip.mov", posterUrl: "blob:first-frame", showing: true });
+    expect(controller.size).toEqual({ width: 1080, height: 1920 });
     controller.rendered(false);
     expect(video.play).toHaveBeenCalledOnce();
   });
 
-  it("retries autoplay muted when the webview blocks sound", async () => {
-    const view: VideoEventSource & {
-      presenting: boolean;
-      isConnected: boolean;
-      requestUpdate: () => void;
-    } = Object.assign(new EventTarget(), {
-      path: "clip.mov",
-      presenting: false,
-      isConnected: true,
-      requestUpdate() {},
-    });
-    const video = {
-      muted: false,
-      currentTime: 0,
-      play: vi.fn().mockRejectedValueOnce(new Error("blocked")).mockResolvedValue(undefined),
-      pause: vi.fn(),
-    } as unknown as HTMLVideoElement;
-    const poster = {
-      reset: vi.fn(),
-      load: vi.fn().mockResolvedValue(undefined),
-    } as unknown as VideoPosterController;
-    const controller = new VideoPlaybackController(
-      view,
-      () => video,
-      { sourceFor: async () => "video:clip.mov" },
-      poster,
-      new VideoViewEvents(view),
-    );
+  it("keeps an uncached video hidden until its first frame is decoded", async () => {
+    const { controller, video } = setup();
 
     controller.pathChanged();
     await Promise.resolve();
+    expect(controller).toMatchObject({ url: "video:clip.mov", showing: false, size: null });
+    controller.rendered(false);
+    expect(video.play).toHaveBeenCalledOnce();
+
+    controller.firstFrameLoaded(video);
+    expect(controller.showing).toBe(true);
+    expect(controller.size).toEqual({ width: 1080, height: 1920 });
+  });
+
+  it("retries autoplay muted when the webview blocks sound", async () => {
+    const { controller, video } = setup();
+    vi.mocked(video.play).mockRejectedValueOnce(new Error("blocked"));
+
+    controller.pathChanged();
     await Promise.resolve();
     controller.rendered(false);
     await Promise.resolve();

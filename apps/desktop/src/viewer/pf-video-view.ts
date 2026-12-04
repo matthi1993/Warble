@@ -2,9 +2,9 @@ import { LitElement, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { app } from "@app/composition/app";
 import { videoViewStyles } from "./pf-video-view.styles";
+import { VideoControlsController } from "./video-controls-controller";
 import { VideoGestureController } from "./video-gesture-controller";
 import { VideoPlaybackController } from "./video-playback-controller";
-import { VideoPosterController } from "./video-poster-controller";
 import { VideoViewEvents } from "./video-view-events";
 
 @customElement("pf-video-view")
@@ -36,7 +36,6 @@ export class PfVideoView extends LitElement {
   presenting = false;
 
   private readonly events = new VideoViewEvents(this);
-  private readonly poster = new VideoPosterController(this);
   private fittedWidth = 0;
   private fittedHeight = 0;
   private resizeObserver: ResizeObserver | null = null;
@@ -44,15 +43,19 @@ export class PfVideoView extends LitElement {
     this,
     () => this.renderRoot.querySelector("video"),
     app.media.videos,
-    this.poster,
+    app.media.videoFrames,
     this.events,
   );
   private readonly gestures = new VideoGestureController(this, this.events);
+  private readonly controls = new VideoControlsController(
+    this,
+    () => this.renderRoot.querySelector("video")?.paused ?? true,
+  );
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.gestures.cancelPendingActivation();
-    this.poster.reset();
+    this.controls.hide();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
   }
@@ -65,6 +68,7 @@ export class PfVideoView extends LitElement {
     if (changed.has("path")) {
       this.fittedWidth = 0;
       this.fittedHeight = 0;
+      this.controls.hide();
       this.playback.pathChanged();
     }
   }
@@ -72,10 +76,7 @@ export class PfVideoView extends LitElement {
   protected updated(changed: PropertyValues<this>): void {
     this.playback.rendered(changed.has("presenting"));
     this.observeSize();
-    if (changed.has("proofingSize") || changed.has("frameSize") || changed.has("sizing")) {
-      const video = this.renderRoot.querySelector("video");
-      if (video) this.fitVideo(video);
-    }
+    this.fitVideo();
   }
 
   private onPlaying(): void {
@@ -86,30 +87,24 @@ export class PfVideoView extends LitElement {
     if (this.presenting) this.events.presentation("video-ended");
   }
 
-  private onLoadedMetadata(event: Event): void {
-    const video = event.target as HTMLVideoElement;
-    this.fitVideo(video);
-  }
-
   private observeSize(): void {
     const proof = this.renderRoot.querySelector<HTMLElement>(".proof");
     if (!proof || this.resizeObserver) return;
-    this.resizeObserver = new ResizeObserver(() => {
-      const video = this.renderRoot.querySelector("video");
-      if (video) this.fitVideo(video);
-    });
+    this.resizeObserver = new ResizeObserver(() => this.fitVideo());
     this.resizeObserver.observe(proof);
   }
 
-  private fitVideo(video: HTMLVideoElement): void {
-    if (this.sizing === "fill" || !video.videoWidth || !video.videoHeight) return;
+  /** Sizes the frame to the video before it is shown, so it never appears in the wrong orientation. */
+  private fitVideo(): void {
+    const size = this.playback.size;
+    if (this.sizing === "fill" || !size) return;
     const proof = this.renderRoot.querySelector<HTMLElement>(".proof");
     if (!proof) return;
     const availableWidth = Math.max(1, proof.clientWidth - 2 * (this.proofingSize + this.frameSize));
     const availableHeight = Math.max(1, proof.clientHeight - 2 * (this.proofingSize + this.frameSize));
-    const scale = Math.min(availableWidth / video.videoWidth, availableHeight / video.videoHeight);
-    const width = Math.max(1, Math.floor(video.videoWidth * scale + 2 * this.frameSize));
-    const height = Math.max(1, Math.floor(video.videoHeight * scale + 2 * this.frameSize));
+    const scale = Math.min(availableWidth / size.width, availableHeight / size.height);
+    const width = Math.max(1, Math.floor(size.width * scale + 2 * this.frameSize));
+    const height = Math.max(1, Math.floor(size.height * scale + 2 * this.frameSize));
     if (width === this.fittedWidth && height === this.fittedHeight) return;
     this.fittedWidth = width;
     this.fittedHeight = height;
@@ -117,17 +112,19 @@ export class PfVideoView extends LitElement {
   }
 
   private renderContent() {
-    const { error, url } = this.playback;
+    const { error, url, posterUrl, showing } = this.playback;
     if (error) return html`<span class="error">${error}</span>`;
-    if (!url) return html`<span role="status">Loading video…</span>`;
-    return html`<div class="frame">
+    if (!url) return html`<span class="loading" role="status" aria-label="Loading video"></span>`;
+    const fitted = this.sizing === "fill" || this.fittedWidth > 0;
+    return html`<div class="frame ${showing && fitted ? "" : "pending"}">
       <video
         src=${url}
-        poster=${this.poster.url ?? ""}
-        ?controls=${!this.presenting}
+        poster=${posterUrl ?? ""}
+        style=${posterUrl ? `background-image:url("${posterUrl}")` : ""}
+        ?controls=${this.controls.visible}
         playsinline
         preload="auto"
-        @loadedmetadata=${this.onLoadedMetadata}
+        @loadeddata=${(event: Event) => this.playback.firstFrameLoaded(event.target as HTMLVideoElement)}
         @click=${(event: MouseEvent) => this.gestures.clicked(event)}
         @dblclick=${(event: MouseEvent) => this.gestures.doubleClicked(event)}
         @playing=${this.onPlaying}
@@ -144,7 +141,12 @@ export class PfVideoView extends LitElement {
     return html`<div
       class="proof"
       style=${styles}
-      @pointerdown=${(event: PointerEvent) => this.gestures.pointerDown(event)}
+      @pointerdown=${(event: PointerEvent) => {
+        this.controls.pointerActive();
+        this.gestures.pointerDown(event);
+      }}
+      @pointermove=${() => this.controls.pointerActive()}
+      @pointerleave=${(event: PointerEvent) => this.controls.pointerLeft(event)}
       @pointerup=${(event: PointerEvent) => this.gestures.pointerUp(event)}
       @pointercancel=${(event: PointerEvent) => this.gestures.pointerUp(event)}
     >

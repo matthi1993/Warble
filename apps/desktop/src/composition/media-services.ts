@@ -6,6 +6,7 @@ import {
   ImageRequests,
   OrientedBitmapDecoder,
   ThumbnailService,
+  VideoFrames,
   VideoSources,
   WorkerImageDecoder,
   type ImageBackend,
@@ -18,6 +19,7 @@ export class MediaServices {
   readonly hdImages: HdImageCache;
   readonly fullImages: FullImageCache;
   readonly videos: VideoSources;
+  readonly videoFrames: VideoFrames;
   readonly jpegDecoder = new OrientedBitmapDecoder("image/jpeg");
 
   constructor(
@@ -31,6 +33,7 @@ export class MediaServices {
     this.hdImages = new HdImageCache(backend, this.requests, tasks, decoder);
     this.fullImages = new FullImageCache(backend, this.requests, tasks, decoder);
     this.videos = new VideoSources(backend);
+    this.videoFrames = new VideoFrames(this.videos);
   }
 
   createHdPreloader(): HdImagePreloader {

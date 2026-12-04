@@ -42,7 +42,11 @@ export const videoViewStyles = css`
     max-height: 100%;
     object-fit: contain;
     border-radius: var(--frame-radius);
-    background: #000;
+    background: #000 center / contain no-repeat;
+  }
+  /* Kept in layout so it can be sized and decode its first frame, but not painted yet. */
+  .frame.pending {
+    visibility: hidden;
   }
   :host([sizing="fit"]) .frame {
     width: var(--fitted-width, auto);
@@ -57,6 +61,7 @@ export const videoViewStyles = css`
     width: 100%;
     height: 100%;
     object-fit: cover;
+    background-size: cover;
   }
   .error { color: #ff8080; padding: 1rem; }
 `;

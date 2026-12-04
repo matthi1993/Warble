@@ -1,21 +1,26 @@
-import type { VideoSources } from "@warble/media";
-import type { VideoPosterController } from "./video-poster-controller";
+import type { VideoFrame, VideoFrames, VideoSources } from "@warble/media";
 import type { VideoViewEvents } from "./video-view-events";
 import type { VideoViewHost } from "./video-view-host";
 
 type VideoLookup = () => HTMLVideoElement | null;
 
+export interface VideoSize {
+  width: number;
+  height: number;
+}
+
 export class VideoPlaybackController {
   private sourceUrl: string | null = null;
+  private cachedFrame: VideoFrame | null = null;
+  private loadedSize: VideoSize | null = null;
   private errorMessage: string | null = null;
-  private readyToPlay = false;
   private renderedUrl: string | null | undefined;
 
   constructor(
     private readonly view: VideoViewHost,
     private readonly video: VideoLookup,
     private readonly sources: Pick<VideoSources, "sourceFor">,
-    private readonly poster: VideoPosterController,
+    private readonly frames: Pick<VideoFrames, "peek">,
     private readonly events: VideoViewEvents,
   ) {}
 
@@ -27,15 +32,44 @@ export class VideoPlaybackController {
     return this.errorMessage;
   }
 
+  get posterUrl(): string | null {
+    return this.cachedFrame?.posterUrl ?? null;
+  }
+
+  /** The video's frame size, known up front for preloaded videos. */
+  get size(): VideoSize | null {
+    if (this.loadedSize) return this.loadedSize;
+    const frame = this.cachedFrame;
+    return frame?.width && frame.height ? { width: frame.width, height: frame.height } : null;
+  }
+
+  /** The video stays invisible until it can appear at its final size, showing its first frame. */
+  get showing(): boolean {
+    return this.loadedSize !== null || (this.posterUrl !== null && this.size !== null);
+  }
+
   pathChanged(): void {
-    this.poster.reset();
     this.sourceUrl = null;
+    this.cachedFrame = null;
+    this.loadedSize = null;
     this.errorMessage = null;
-    this.readyToPlay = false;
     this.renderedUrl = null;
     this.view.requestUpdate();
     const path = this.view.path;
-    if (path) void this.loadSource(path);
+    if (!path) return;
+    const frame = this.frames.peek(path);
+    if (frame) {
+      this.cachedFrame = frame;
+      this.sourceUrl = frame.sourceUrl;
+    } else {
+      void this.loadSource(path);
+    }
+  }
+
+  firstFrameLoaded(video: HTMLVideoElement): void {
+    if (!video.videoWidth || !video.videoHeight) return;
+    this.loadedSize = { width: video.videoWidth, height: video.videoHeight };
+    this.view.requestUpdate();
   }
 
   toggle(): boolean {
@@ -54,10 +88,10 @@ export class VideoPlaybackController {
     if (this.view.presenting) this.events.presentation("video-error");
   }
 
-  /** Starts each newly loaded video as soon as its first-frame poster is available. */
+  /** Starts each newly loaded video right away. */
   rendered(presentingChanged: boolean): void {
     const urlChanged = this.sourceUrl !== this.renderedUrl;
-    if (!this.readyToPlay || (!urlChanged && !presentingChanged)) return;
+    if (!this.sourceUrl || (!urlChanged && !presentingChanged)) return;
     this.renderedUrl = this.sourceUrl;
     const video = this.video();
     if (!video) return;
@@ -75,10 +109,6 @@ export class VideoPlaybackController {
       if (!current()) return;
       this.sourceUrl = url;
       this.view.requestUpdate();
-      await this.poster.load(path, url);
-      if (!current()) return;
-      this.readyToPlay = true;
-      this.view.requestUpdate();
     } catch (error) {
       if (!current()) return;
       this.fail(String(error));
@@ -88,7 +118,7 @@ export class VideoPlaybackController {
 
   /** Webviews may refuse to autoplay with sound, so a refused start is retried muted. */
   private async autoplay(video: HTMLVideoElement): Promise<void> {
-    const stillWanted = () => this.readyToPlay && video === this.video();
+    const stillWanted = () => this.sourceUrl !== null && video === this.video();
     try {
       await video.play();
     } catch {

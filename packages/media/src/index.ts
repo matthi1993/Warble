@@ -9,3 +9,5 @@ export { HdImageCache, HD_PRELOAD_COUNT, type HdImageLoadOptions } from "./previ
 export { HdImagePreloader } from "./previews/hd-image-preloader";
 export { FullImageCache, type FullImageLoadOptions } from "./previews/full-image-cache";
 export { VideoSources, VIDEO_EXTENSIONS } from "./video/video-sources";
+export { VideoFrames, type VideoFrame } from "./video/video-frames";
+export type { VideoFrameInfo } from "./video/video-frame-probe";

@@ -17,6 +17,7 @@ import { SlideshowController } from "./slideshow-controller";
 import { StageModel } from "./stage-model";
 import { VariantActionsController } from "./variant-actions-controller";
 import { VariantResolver } from "./variant-resolver";
+import { VideoPreloadController } from "./video-preload-controller";
 import { ViewStateController } from "./view-state-controller";
 
 export class FullViewController {
@@ -38,6 +39,7 @@ export class FullViewController {
   readonly exif: ExifLoadController;
   readonly canvas: CanvasAccessor;
   private readonly hdPreload: HdPreloadController;
+  private readonly videoPreload: VideoPreloadController;
   private subscriptions: Unsubscribe[] = [];
   private shownPhotoPath: string | undefined;
   private photoShownBefore = false;
@@ -111,6 +113,7 @@ export class FullViewController {
     });
     this.exif = new ExifLoadController(host, { exif: library.exif, requests: media.requests, tasks: app.tasks });
     this.hdPreload = new HdPreloadController(this.stage, this.resolver, media.createHdPreloader(), canvas);
+    this.videoPreload = new VideoPreloadController(this.stage, this.resolver, media.videoFrames);
   }
 
   get fullResolutionEnabled(): boolean {
@@ -136,6 +139,7 @@ export class FullViewController {
 
   disconnect(): void {
     this.hdPreload.stop();
+    this.videoPreload.stop();
     this.slideshow.stop();
     this.exif.syncToPath(null);
     void this.editing.flushTarget();
@@ -153,6 +157,7 @@ export class FullViewController {
 
   rendered(): void {
     this.hdPreload.syncIfInputsChanged();
+    this.videoPreload.syncIfInputsChanged();
   }
 
   toggleLivePhoto(): void {
