@@ -54,9 +54,9 @@ export class PfSettings extends LitElement implements SettingsHost {
     if (event.key !== "Tab") return;
     const controls = [
       ...this.renderRoot.querySelectorAll<HTMLElement>(
-        "button:not(:disabled), select:not(:disabled), input:not(:disabled)",
+        "wa-button:not(:disabled), wa-select:not(:disabled), wa-input:not(:disabled), wa-switch:not(:disabled), button:not(:disabled), select:not(:disabled), input:not(:disabled)",
       ),
-    ];
+    ].filter((control) => control.getClientRects().length > 0);
     const first = controls[0];
     const last = controls[controls.length - 1];
     const active = this.shadowRoot?.activeElement;
@@ -68,18 +68,26 @@ export class PfSettings extends LitElement implements SettingsHost {
 
   private renderToggle(key: keyof CacheSettings, title: string, detail: string) {
     const { saving, loaded, draft } = this.settings;
-    return html`<div class="row"><label for=${key}>${title}<small>${detail}</small></label><input id=${key}
-      ?disabled=${saving || !loaded} type="checkbox" .checked=${draft[key] as boolean}
-      @change=${(event: Event) => this.settings.setBoolean(key, (event.target as HTMLInputElement).checked)} /></div>`;
+    return html`<div class="row"><label for=${key}>${title}<small>${detail}</small></label><wa-switch id=${key}
+      ?disabled=${saving || !loaded} .checked=${draft[key] as boolean}
+      @change=${(event: Event) =>
+        this.settings.setBoolean(key, (event.target as HTMLElementTagNameMap["wa-switch"]).checked)}
+      aria-label=${title}
+    ></wa-switch></div>`;
   }
 
   private renderSelect(key: keyof CacheSettings, title: string, detail: string, values: number[], unit: string) {
     const { saving, loaded, draft } = this.settings;
     const label = (value: number) => (value === 0 ? "Off" : `${value.toLocaleString()}${unit ? ` ${unit}` : ""}`);
-    return html`<div class="row"><label for=${key}>${title}<small>${detail}</small></label><select id=${key}
+    return html`<div class="row"><label for=${key}>${title}<small>${detail}</small></label><wa-select id=${key}
       ?disabled=${saving || !loaded}
-      @change=${(event: Event) => this.settings.setNumber(key, (event.target as HTMLSelectElement).value)}
-      >${values.map((value) => html`<option value=${value} ?selected=${value === draft[key]}>${label(value)}</option>`)}</select></div>`;
+      .value=${String(draft[key])}
+      label=${title}
+      @change=${(event: Event) => this.settings.setNumber(
+        key,
+        String((event.target as HTMLElementTagNameMap["wa-select"]).value ?? ""),
+      )}
+      >${values.map((value) => html`<wa-option value=${value}>${label(value)}</wa-option>`)}</wa-select></div>`;
   }
 
   private renderStorageSummary() {
@@ -97,13 +105,21 @@ export class PfSettings extends LitElement implements SettingsHost {
     const { saving, loaded } = settings;
     return html`<div class="backdrop" @keydown=${this.onKeyDown} @click=${(event: MouseEvent) => { if (event.target === event.currentTarget) this.close(); }}>
       <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title" tabindex="-1">
-        <header><h2 id="settings-title">Settings</h2><button ?disabled=${saving} @click=${this.close} aria-label="Close settings">✕</button></header>
+        <header><h2 id="settings-title">Settings</h2><wa-button appearance="plain" ?disabled=${saving} @click=${this.close} aria-label="Close settings">✕</wa-button></header>
         <main>
+          <wa-tab-group class="settings-tabs" placement="start">
+          <wa-tab panel="performance">Performance</wa-tab>
+          <wa-tab panel="storage">Storage</wa-tab>
+          <wa-tab panel="presets">Presets</wa-tab>
+          <wa-tab panel="workspace">Workspace</wa-tab>
+          <wa-tab-panel name="performance">
           <section>
             <div class="heading"><h3>Performance</h3><p class="note">Balance background speed, memory use, and battery life.</p></div>
             ${this.renderSelect("parallel_workers", "Parallel workers", "Thumbnail, image, and metadata tasks. Lower values use less memory; with two or more workers, one stays ready for browsing.", WORKER_COUNTS, "")}
             ${this.renderToggle("full_resolution_enabled", "Full-resolution preview", "Load the original after a pause. Editing uses a fast HD preview; saved variants retain full quality.")}
           </section>
+          </wa-tab-panel>
+          <wa-tab-panel name="storage">
           <section>
             <div class="heading"><h3>Storage &amp; memory</h3><p class="note">Retain previews to open photos faster. Disk caches are off by default.</p></div>
             ${this.renderSelect("thumbnail_disk_max_entries", "Thumbnails on disk", "Small previews for the photo grid", [0, 1000, 5000, 10000, 25000], "files")}
@@ -112,23 +128,29 @@ export class PfSettings extends LitElement implements SettingsHost {
             ${this.renderSelect("full_image_bitmap_max_entries", "Decoded originals in memory", "Each image can use 100 MB or more", [1, 2, 4, 8], "images")}
             ${this.renderStorageSummary()}
           </section>
+          </wa-tab-panel>
+          <wa-tab-panel name="presets">
           <section>
             <h3>Presets</h3>
             <p class="note">Export or import all post-processing presets as a JSON file. Imported presets are added to your existing presets.</p>
             <div class="preset-actions">
-              <button type="button" @click=${() => settings.exportPresets()}>Export presets as JSON</button>
-              <button type="button" @click=${() => settings.importPresets()}>Import presets as JSON</button>
+              <wa-button @click=${() => settings.exportPresets()}>Export presets as JSON</wa-button>
+              <wa-button @click=${() => settings.importPresets()}>Import presets as JSON</wa-button>
             </div>
             ${settings.presetFeedback ? html`<p class="feedback" role="status">${settings.presetFeedback}</p>` : nothing}
           </section>
+          </wa-tab-panel>
+          <wa-tab-panel name="workspace">
           <section class="workspace">
             <h3>Workspace</h3>
             <p class="note">Start with an empty library. This forgets imported folders and deletes all SQLite library data, including ratings, edits, metadata, and saved library settings. Photos and sidecar files on disk are never deleted. Adding the same folders again may restore metadata from sidecars.</p>
-            <div><button type="button" class="danger" ?disabled=${saving} @click=${() => settings.resetWorkspace()}>Reset workspace…</button></div>
+            <div><wa-button variant="danger" ?disabled=${saving} @click=${() => settings.resetWorkspace()}>Reset workspace…</wa-button></div>
           </section>
+          </wa-tab-panel>
+          </wa-tab-group>
           ${settings.error ? html`<div class="error">${settings.error}</div>` : nothing}
         </main>
-        <footer><span class="note" style="flex: 1">Saved on this device</span><button ?disabled=${saving} @click=${this.close}>Cancel</button><button class="primary" ?disabled=${saving || !loaded} @click=${this.save}>${saving ? "Saving…" : "Save settings"}</button></footer>
+        <footer><span class="note" style="flex: 1">Saved on this device</span><wa-button ?disabled=${saving} @click=${this.close}>Cancel</wa-button><wa-button variant="brand" appearance="accent" ?disabled=${saving || !loaded} @click=${this.save}>${saving ? "Saving…" : "Save settings"}</wa-button></footer>
       </div></div>`;
   }
 }

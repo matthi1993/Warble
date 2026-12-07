@@ -12,6 +12,8 @@ function readStoredMode(): ThemeMode {
   return v === "light" || v === "dark" ? v : "system";
 }
 
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
 function applyMode(mode: ThemeMode) {
   const root = document.documentElement;
   if (mode === "system") {
@@ -19,10 +21,13 @@ function applyMode(mode: ThemeMode) {
   } else {
     root.setAttribute("data-theme", mode);
   }
+  // Web Awesome components pick their palette from this class.
+  root.classList.toggle("wa-dark", mode === "dark" || (mode === "system" && darkQuery.matches));
 }
 
 // Apply stored mode as early as possible (module side-effect).
 applyMode(readStoredMode());
+darkQuery.addEventListener("change", () => applyMode(readStoredMode()));
 
 @customElement("pf-theme-toggle")
 export class PfThemeToggle extends LitElement {

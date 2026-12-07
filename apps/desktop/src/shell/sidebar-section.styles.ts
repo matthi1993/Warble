@@ -46,18 +46,34 @@ export const sidebarSectionStyles = css`
   }
   .device-row {
     display: grid;
-    grid-template-columns: 1fr 24px;
+    grid-template-columns: 1rem minmax(0, 1fr) auto 24px;
     align-items: center;
-    gap: 0;
+    gap: var(--pf-space-1);
+    padding-left: var(--pf-space-2);
     border-radius: var(--pf-radius-md);
+    transition: background var(--pf-transition), color var(--pf-transition);
   }
   .device-row:hover { background: var(--pf-surface-hover); }
+  .device-row.selected {
+    background: var(--pf-accent-soft);
+    color: var(--pf-accent-hover);
+    box-shadow: inset 2px 0 var(--pf-accent);
+  }
+  .device-row.selected .device-main > pf-icon { color: var(--pf-accent); }
+  .chevron {
+    display: inline-flex;
+    justify-content: center;
+    font-size: 0.85rem;
+    color: var(--pf-text-subtle);
+    cursor: pointer;
+  }
+  .chevron.placeholder { visibility: hidden; }
   .device-main {
     display: grid;
     grid-template-columns: 18px minmax(0, 1fr);
     align-items: center;
     gap: var(--pf-space-2);
-    padding: var(--pf-space-2);
+    padding: var(--pf-space-2) var(--pf-space-1);
     border: 0;
     background: transparent;
     color: inherit;
@@ -65,12 +81,16 @@ export const sidebarSectionStyles = css`
     font: inherit;
     cursor: pointer;
   }
-  .device-main:disabled {
-    cursor: default;
-  }
+  .device-main > pf-icon { color: var(--pf-text-muted); }
+  .device-main:disabled { cursor: default; }
   .device-row span { min-width: 0; display: grid; gap: 2px; }
-  .device-row strong { overflow: hidden; text-overflow: ellipsis; font-size: var(--pf-text-sm); }
+  .device-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--pf-text-sm); }
   .device-row small { color: var(--pf-text-subtle); font-size: var(--pf-text-xs); }
+  .device-row .count {
+    color: var(--pf-text-muted);
+    font-size: var(--pf-text-xs);
+    font-variant-numeric: tabular-nums;
+  }
   .device-action {
     width: 24px;
     height: 24px;
@@ -79,5 +99,9 @@ export const sidebarSectionStyles = css`
     background: transparent;
     color: var(--pf-text-muted);
     cursor: pointer;
+  }
+  .device-folders {
+    padding-left: var(--pf-space-3);
+    margin: 2px 0 var(--pf-space-1);
   }
 `;

@@ -35,21 +35,26 @@ export class PfMetadataEditor extends LitElement {
   }
 
   private setField(key: EditableMetadataField, event: Event): void {
-    this.editor.setField(key, (event.target as HTMLInputElement).value);
+    this.editor.setField(key, (event.target as HTMLElementTagNameMap["wa-input"]).value ?? "");
   }
 
   private renderFields() {
     const { editor } = this;
     return html`
-      <label>Capture date and time
-        <input type="datetime-local" step="1" .value=${editor.fieldValue("dateTaken")}
-          @change=${(event: Event) => this.setField("dateTaken", event)} />
-      </label>
-      ${TEXT_FIELDS.map(({ key, label }) => html`<label>${label}
-        <input type="text" .value=${editor.fieldValue(key)}
-          placeholder=${editor.multiple ? "Leave unchanged" : ""}
-          @input=${(event: Event) => this.setField(key, event)} />
-      </label>`)}
+      <wa-input
+        type="datetime-local"
+        step="1"
+        label="Capture date and time"
+        .value=${editor.fieldValue("dateTaken")}
+        @change=${(event: Event) => this.setField("dateTaken", event)}
+      ></wa-input>
+      ${TEXT_FIELDS.map(({ key, label }) => html`<wa-input
+        type="text"
+        label=${label}
+        .value=${editor.fieldValue(key)}
+        placeholder=${editor.multiple ? "Leave unchanged" : ""}
+        @input=${(event: Event) => this.setField(key, event)}
+      ></wa-input>`)}
     `;
   }
 
@@ -59,17 +64,17 @@ export class PfMetadataEditor extends LitElement {
     return html`
       <div class="backdrop" @click=${() => editor.closeUnlessSaving()}></div>
       <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="metadata-title">
-        <header><h2 id="metadata-title">Edit metadata</h2><button type="button" aria-label="Close" @click=${() => editor.close()}>×</button></header>
+        <header><h2 id="metadata-title">Edit metadata</h2><wa-button size="s" appearance="plain" aria-label="Close" @click=${() => editor.close()}>×</wa-button></header>
         <main>
           <p>${editor.multiple ? `Editing ${count} photos. Only fields you change will be applied to all selected photos. Clear a field to remove its value.` : "Changes are saved beside the photo; the original image is not modified."}</p>
           ${editor.loading ? html`<p>Loading metadata…</p>` : this.renderFields()}
           ${editor.error ? html`<p class="error" role="alert">${editor.error}</p>` : null}
         </main>
         <footer>
-          <button type="button" @click=${() => editor.close()} ?disabled=${editor.saving}>Cancel</button>
-          <button type="button" class="primary" @click=${() => editor.save()} ?disabled=${editor.loading || editor.saving}>
+          <wa-button ?disabled=${editor.saving} @click=${() => editor.close()}>Cancel</wa-button>
+          <wa-button variant="brand" appearance="accent" @click=${() => editor.save()} ?disabled=${editor.loading || editor.saving}>
             ${editor.saving ? "Saving…" : `Save${editor.multiple ? ` ${count} photos` : ""}`}
-          </button>
+          </wa-button>
         </footer>
       </section>
     `;

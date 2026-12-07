@@ -36,14 +36,13 @@ export class PfRatingOverlay extends LitElement {
     if (changed.has("path")) this.overlay.pathChanged();
   }
 
-  // The click must not reach the thumbnail card, which would select or open the photo.
-  private onStarClick(event: MouseEvent, star: number): void {
+  private onRatingChange(event: Event): void {
     event.preventDefault();
     event.stopPropagation();
-    this.overlay.rate(star);
+    this.overlay.rate((event.target as HTMLElementTagNameMap["wa-rating"]).value);
   }
 
-  private keepPointerFromCard(event: PointerEvent): void {
+  private keepPointerFromCard(event: Event): void {
     event.stopPropagation();
   }
 
@@ -60,22 +59,15 @@ export class PfRatingOverlay extends LitElement {
       : nothing;
     const starsBadge = html`<span
       class=${`stars${rating === 0 ? " idle" : ""}`}
-      role="radiogroup"
-      aria-label="Rating"
       @pointerdown=${this.keepPointerFromCard}
+      @click=${this.keepPointerFromCard}
     >
-      ${[1, 2, 3, 4, 5].map(
-        (star) => html`<button
-          type="button"
-          role="radio"
-          aria-checked=${star === rating}
-          class=${star <= rating ? "filled" : ""}
-          title=${star === rating ? "Clear rating" : `${star} star${star === 1 ? "" : "s"}`}
-          @click=${(event: MouseEvent) => this.onStarClick(event, star)}
-        >
-          ★
-        </button>`,
-      )}
+      <wa-rating
+        label="Photo rating"
+        size="xs"
+        .value=${rating}
+        @change=${this.onRatingChange}
+      ></wa-rating>
     </span>`;
     return this.fullscreen
       ? html`<div class="fullscreen-badges">${labelBadge}${starsBadge}</div>`

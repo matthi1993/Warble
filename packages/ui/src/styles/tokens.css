@@ -4,6 +4,38 @@
    components reference them directly via var(--pf-…). */
 
 :root {
+  --wa-color-surface-raised: var(--pf-surface);
+  --wa-color-surface-default: var(--pf-surface);
+  --wa-color-surface-lowered: var(--pf-surface-2);
+  --wa-color-surface-border: var(--pf-border);
+  --wa-color-text-normal: var(--pf-text);
+  --wa-color-text-quiet: var(--pf-text-muted);
+  --wa-color-focus: var(--pf-accent);
+  --wa-color-brand-fill-quiet: var(--pf-accent-soft);
+  --wa-color-brand-fill-normal: var(--pf-accent-soft);
+  --wa-color-brand-fill-loud: var(--pf-accent);
+  --wa-color-brand-border-normal: var(--pf-accent);
+  --wa-color-brand-border-loud: var(--pf-accent);
+  --wa-color-brand-on-quiet: var(--pf-accent);
+  --wa-color-brand-on-normal: var(--pf-accent);
+  --wa-color-brand-on-loud: var(--pf-on-accent);
+  --wa-color-neutral-fill-quiet: var(--pf-surface-2);
+  --wa-color-neutral-fill-normal: var(--pf-surface-2);
+  --wa-color-neutral-border-quiet: var(--pf-border);
+  --wa-color-neutral-border-normal: var(--pf-border-strong);
+  --wa-color-neutral-on-quiet: var(--pf-text);
+  --wa-color-neutral-on-normal: var(--pf-text);
+  --wa-color-neutral-fill-loud: var(--pf-surface-2);
+  --wa-color-neutral-border-loud: var(--pf-border-strong);
+  --wa-color-neutral-on-loud: var(--pf-text);
+  --wa-form-control-background-color: var(--pf-surface-2);
+  --wa-form-control-border-color: var(--pf-border);
+  --wa-form-control-value-color: var(--pf-text);
+  --wa-form-control-label-color: var(--pf-text-muted);
+  --wa-border-radius-scale: 0.35;
+  --wa-font-family-body: var(--pf-font-sans);
+  --wa-font-family-heading: var(--pf-font-sans);
+
   /* Spacing */
   --pf-space-1: 0.25rem;
   --pf-space-2: 0.5rem;
@@ -13,9 +45,9 @@
   --pf-space-6: 1.5rem;
 
   /* Radii */
-  --pf-radius-sm: 4px;
-  --pf-radius-md: 8px;
-  --pf-radius-lg: 12px;
+  --pf-radius-sm: 2px;
+  --pf-radius-md: 3px;
+  --pf-radius-lg: 4px;
 
   /* Typography */
   --pf-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
@@ -69,13 +101,13 @@
   :root:not([data-theme]) {
     color-scheme: dark;
 
-    --pf-bg: #131719;
-    --pf-surface: #191e20;
-    --pf-surface-2: #242a2c;
+    --pf-bg: #0b0d0e;
+    --pf-surface: #111415;
+    --pf-surface-2: #1a1e20;
     --pf-surface-hover: rgba(249, 115, 22, 0.12);
 
-    --pf-border: #30383a;
-    --pf-border-strong: #4a5355;
+    --pf-border: #262b2d;
+    --pf-border-strong: #3b4244;
 
     --pf-text: #fafafa;
     --pf-text-muted: #a3a3a3;
@@ -97,13 +129,13 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --pf-bg: #131719;
-  --pf-surface: #191e20;
-  --pf-surface-2: #242a2c;
+  --pf-bg: #0b0d0e;
+  --pf-surface: #111415;
+  --pf-surface-2: #1a1e20;
   --pf-surface-hover: rgba(249, 115, 22, 0.12);
 
-  --pf-border: #30383a;
-  --pf-border-strong: #4a5355;
+  --pf-border: #262b2d;
+  --pf-border-strong: #3b4244;
 
   --pf-text: #fafafa;
   --pf-text-muted: #a3a3a3;

@@ -39,9 +39,9 @@ export class FolderSelectionController {
     }
   }
 
-  async selectFromSidebar(id: string, path: string): Promise<void> {
+  async selectFromSidebar(id: string, path: string, options: FolderSelectionOptions = {}): Promise<void> {
     this.state.change({ mobileSidebarOpen: false });
-    await this.select(id, path);
+    await this.select(id, path, options);
   }
 
   async select(id: string, path: string, options: FolderSelectionOptions = {}): Promise<void> {

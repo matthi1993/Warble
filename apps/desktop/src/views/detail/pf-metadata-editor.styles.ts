@@ -15,15 +15,6 @@ export const metadataEditorStyles = css`
   h2 { font-size: var(--pf-text-lg); margin: 0; }
   main { display: grid; gap: var(--pf-space-3); padding: var(--pf-space-4); }
   p { color: var(--pf-text-muted); font-size: var(--pf-text-sm); margin: 0; }
-  label { display: grid; gap: 5px; font-size: var(--pf-text-sm); }
-  input { box-sizing: border-box; width: 100%; min-height: 36px; padding: 7px 10px;
-    border: 1px solid var(--pf-border); border-radius: var(--pf-radius-md);
-    background: var(--pf-surface-2); color: var(--pf-text); font: inherit; }
-  input:focus-visible, button:focus-visible { outline: 2px solid var(--pf-accent); outline-offset: 2px; }
-  button { border: 1px solid var(--pf-border); border-radius: var(--pf-radius-md);
-    padding: 8px 12px; background: var(--pf-surface-2); color: var(--pf-text);
-    font: inherit; cursor: pointer; }
-  button.primary { border-color: var(--pf-accent); background: var(--pf-accent); color: var(--pf-accent-contrast); }
-  button:disabled { opacity: .55; cursor: default; }
+  wa-input { width: 100%; }
   .error { color: var(--pf-danger); }
 `;

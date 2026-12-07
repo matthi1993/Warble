@@ -14,29 +14,21 @@ export function renderSaveOptions(view: FullViewController): TemplateResult | nu
       >
         <h2 id="save-options-title">Save Variant</h2>
         <p>Choose which edit layers to include in the JPEG.</p>
-        <label class="save-option">
-          <input
-            type="checkbox"
-            .checked=${variants.saveOptions.includeStyle}
-            @change=${(event: Event) =>
-              variants.setSaveOption("includeStyle", (event.target as HTMLInputElement).checked)}
-          />
-          Apply current style
-        </label>
-        <label class="save-option">
-          <input
-            type="checkbox"
-            .checked=${variants.saveOptions.includeFrame}
-            @change=${(event: Event) =>
-              variants.setSaveOption("includeFrame", (event.target as HTMLInputElement).checked)}
-          />
-          Apply current frame
-        </label>
+        <wa-checkbox
+          .checked=${variants.saveOptions.includeStyle}
+          @change=${(event: Event) =>
+            variants.setSaveOption("includeStyle", (event.target as HTMLElementTagNameMap["wa-checkbox"]).checked)}
+        >Apply current style</wa-checkbox>
+        <wa-checkbox
+          .checked=${variants.saveOptions.includeFrame}
+          @change=${(event: Event) =>
+            variants.setSaveOption("includeFrame", (event.target as HTMLElementTagNameMap["wa-checkbox"]).checked)}
+        >Apply current frame</wa-checkbox>
         <div class="save-options-actions">
-          <button type="button" class="menu-trigger" @click=${() => variants.cancelSave()}>Cancel</button>
-          <button type="button" class="menu-trigger primary" @click=${() => void variants.confirmSave()}>
+          <wa-button @click=${() => variants.cancelSave()}>Cancel</wa-button>
+          <wa-button variant="brand" appearance="accent" @click=${() => void variants.confirmSave()}>
             Save
-          </button>
+          </wa-button>
         </div>
       </section>
     </div>

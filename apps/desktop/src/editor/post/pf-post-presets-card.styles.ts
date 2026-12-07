@@ -196,6 +196,10 @@ export const postPresetsCardStyles = css`
   .add-group {
     justify-self: start;
   }
+  .save wa-input {
+    grid-column: 1 / -1;
+  }
+  .new-group wa-input,
   input,
   select {
     min-width: 0;
@@ -228,5 +232,8 @@ export const postPresetsCardStyles = css`
   button:not(.select, .delete, .drag-handle, .group-toggle, .group-action):disabled {
     opacity: 0.4;
     cursor: default;
+  }
+  .creation wa-button {
+    align-self: center;
   }
 `;

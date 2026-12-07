@@ -33,6 +33,12 @@ export const ratingOverlayStyles = css`
     pointer-events: auto;
     transition: opacity var(--pf-transition, 120ms ease-out);
   }
+  wa-rating {
+    --symbol-color: rgba(255, 255, 255, 0.3);
+    --symbol-color-active: rgba(255, 255, 255, 0.95);
+    --symbol-spacing: 0;
+    font-size: var(--pf-rating-star-size, 10px);
+  }
   .fullscreen-badges {
     position: absolute;
     bottom: calc(
@@ -83,21 +89,5 @@ export const ratingOverlayStyles = css`
   :host([fullscreen]:hover) .stars,
   :host([fullscreen]:hover) .label {
     opacity: 1;
-  }
-  .stars button {
-    background: transparent;
-    border: 0;
-    padding: 0 1px;
-    margin: 0;
-    cursor: pointer;
-    color: rgba(255, 255, 255, 0.3);
-    font: inherit;
-    line-height: 1;
-  }
-  .stars button.filled {
-    color: rgba(255, 255, 255, 0.9);
-  }
-  .stars button:hover {
-    color: #fff;
   }
 `;

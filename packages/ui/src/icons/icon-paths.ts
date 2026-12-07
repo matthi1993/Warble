@@ -12,6 +12,7 @@ export const ICON_PATHS = {
   smartphone:
     '<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/><path d="M10 5h4"/>',
   plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+  filter: '<path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/>',
   "chevron-right": '<path d="M9 6l6 6-6 6"/>',
   "chevron-down": '<path d="M6 9l6 6 6-6"/>',
   grid:

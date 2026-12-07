@@ -21,67 +21,64 @@ function updateFrame(view: FullViewController, patch: Partial<PhotoFrame>): void
   if (patch.radius !== undefined) view.viewState.setFrameRadius(patch.radius as never);
 }
 
+function groupValue(event: Event): string {
+  return String((event.target as HTMLElementTagNameMap["wa-radio-group"]).value ?? "");
+}
+
 export function renderFramePanel(view: FullViewController): TemplateResult {
   const target = view.stage.editTarget;
   const mode = view.editing.frameMode();
   const frame = target ? view.editing.effectiveFrame(target, globalFrame(view)) : globalFrame(view);
   return html`
-    <div class="edit-mode-row" role="group" aria-label="Frame scope">
-      <button
-        type="button"
-        class="edit-mode-button"
-        aria-pressed=${mode === "global"}
-        @click=${() => view.editing.setFrameMode("global", globalFrame(view))}
-      >Global</button>
-      <button
-        type="button"
-        class="edit-mode-button"
-        aria-pressed=${mode === "custom"}
+    <div class="scope-row">
+      <span>${mode === "custom" ? "Custom frame for this photo" : "Global frame"}</span>
+      <wa-switch
+        size="s"
+        .checked=${mode === "custom"}
         ?disabled=${!target}
-        @click=${() => view.editing.setFrameMode("custom", globalFrame(view))}
-      >Custom</button>
-      <button
-        type="button"
-        class="frame-revert"
-        title="Revert frame settings"
-        aria-label="Revert all frame settings"
-        ?disabled=${!view.editing.hasFrameChanges(globalFrame(view))}
-        @click=${() => view.editing.resetFrame(globalFrame(view))}
-      ><pf-icon name="rotate-ccw"></pf-icon></button>
+        @change=${() => view.editing.setFrameMode(mode === "custom" ? "global" : "custom", globalFrame(view))}
+      >Custom</wa-switch>
     </div>
-    <div class="frame-section">
-      <span class="frame-label">Size</span>
-      <div class="frame-options">${FRAME_SIZES.map(
-        (size) => html`<button
-          type="button"
-          class="frame-option"
-          aria-pressed=${frame.size === size}
-          @click=${() => updateFrame(view, { size })}
-        >${size === 0 ? "None" : `${size}px`}</button>`,
-      )}</div>
-    </div>
-    <div class="frame-section">
-      <span class="frame-label">Color</span>
-      <div class="frame-options">${FRAME_COLORS.map(
-        (color) => html`<button
-          type="button"
-          class="frame-option color-option"
-          aria-pressed=${frame.color === color}
-          @click=${() => updateFrame(view, { color })}
-        ><span class="frame-swatch" style="background:${view.viewState.colorCss(color)}"></span
-        >${view.viewState.colorLabel(color)}</button>`,
-      )}</div>
-    </div>
-    <div class="frame-section">
-      <span class="frame-label">Inner corners</span>
-      <div class="frame-options">${FRAME_RADII.map(
-        (radius) => html`<button
-          type="button"
-          class="frame-option"
-          aria-pressed=${frame.radius === radius}
-          @click=${() => updateFrame(view, { radius })}
-        >${radius === 0 ? "Square" : `${radius}px`}</button>`,
-      )}</div>
-    </div>
+    <wa-radio-group
+      class="segmented"
+      label="Size (px)"
+      size="s"
+      orientation="horizontal"
+      .value=${String(frame.size)}
+      @change=${(event: Event) => updateFrame(view, { size: Number(groupValue(event)) })}
+    >
+      ${FRAME_SIZES.map(
+        (size) => html`<wa-radio appearance="button" value=${String(size)}>${size === 0 ? "None" : size}</wa-radio>`,
+      )}
+    </wa-radio-group>
+    <wa-radio-group
+      class="segmented"
+      label="Color"
+      size="s"
+      orientation="horizontal"
+      .value=${frame.color}
+      @change=${(event: Event) => updateFrame(view, { color: groupValue(event) as BgColor })}
+    >
+      ${FRAME_COLORS.map(
+        (color) => html`<wa-radio appearance="button" value=${color}
+          ><span class="frame-swatch" style="background:${view.viewState.colorCss(color)}"></span
+          >${view.viewState.colorLabel(color)}</wa-radio
+        >`,
+      )}
+    </wa-radio-group>
+    <wa-radio-group
+      class="segmented"
+      label="Inner corners"
+      size="s"
+      orientation="horizontal"
+      .value=${String(frame.radius)}
+      @change=${(event: Event) => updateFrame(view, { radius: Number(groupValue(event)) })}
+    >
+      ${FRAME_RADII.map(
+        (radius) => html`<wa-radio appearance="button" value=${String(radius)}
+          >${radius === 0 ? "Square" : `${radius}px`}</wa-radio
+        >`,
+      )}
+    </wa-radio-group>
   `;
 }

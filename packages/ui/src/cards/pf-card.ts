@@ -8,12 +8,21 @@ export class PfCard extends LitElement {
   static styles = css`
     :host {
       display: block;
-      border: 1px solid var(--pf-border);
-      border-radius: var(--pf-radius-md);
-      background: var(--pf-surface-2);
       overflow: hidden;
     }
     :host([effect-disabled]) { opacity: 0.5; }
+    wa-card {
+      display: block;
+      --border-radius: var(--pf-radius-md);
+    }
+    wa-card::part(header) {
+      padding: 0;
+      background: var(--pf-surface-2);
+    }
+    wa-card::part(body) {
+      padding: 0;
+      background: var(--pf-surface-2);
+    }
     .header-row {
       display: flex;
       align-items: stretch;
@@ -100,22 +109,19 @@ export class PfCard extends LitElement {
 
   render() {
     return html`
-      <div class="header-row">
-        <button
-          type="button"
-          class="header"
-          aria-expanded=${this.open}
-          @click=${this.toggle}
-        >
-          <pf-icon class="chevron" name="chevron-down"></pf-icon>
-          <span>${this.title}</span>
-        </button>
-        ${this.allowDisable ? html`<pf-effect-toggle .disabled=${this.effectDisabled} .label=${this.title}></pf-effect-toggle>` : html``}
-        <slot name="revert"></slot>
-      </div>
-      <div class="body">
-        <slot></slot>
-      </div>
+      <wa-card appearance="filled-outlined">
+        <div class="header-row" slot="header">
+          <button type="button" class="header" aria-expanded=${this.open} @click=${this.toggle}>
+            <pf-icon class="chevron" name="chevron-down"></pf-icon>
+            <span>${this.title}</span>
+          </button>
+          ${this.allowDisable
+            ? html`<pf-effect-toggle .disabled=${this.effectDisabled} .label=${this.title}></pf-effect-toggle>`
+            : html``}
+          <slot name="revert"></slot>
+        </div>
+        <div class="body"><slot></slot></div>
+      </wa-card>
     `;
   }
 }

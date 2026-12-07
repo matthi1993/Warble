@@ -28,24 +28,29 @@ export const settingsStyles = css`
     .sheet { max-height: calc(100dvh - 20px); }
     main { padding: 12px; }
     section { padding: 14px; }
+    .settings-tabs wa-tab-panel { --padding: 0 0 0 8px; }
+    .settings-tabs wa-tab::part(tab) { padding: 8px 10px; }
     .row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-    input[type=checkbox] { justify-self: start; }
-    select { width: 100%; }
+    wa-switch { justify-self: start; }
+    wa-select { width: 100%; }
   }
   .note { margin: 0; color: var(--pf-text-muted); font-size: var(--pf-text-xs); line-height: 1.45; }
   .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center;
     min-height: 42px; }
   label { font-size: var(--pf-text-sm); }
   label small { display: block; margin-top: 3px; color: var(--pf-text-muted); line-height: 1.35; }
-  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--pf-accent); }
-  select, button { min-height: 38px; border: 1px solid var(--pf-border); border-radius: var(--pf-radius-md);
-    background: var(--pf-surface-2); color: var(--pf-text); padding: 0 11px; font: inherit; }
-  button { cursor: pointer; touch-action: manipulation; }
-  button.primary { background: var(--pf-accent); color: var(--pf-accent-contrast, white); border-color: transparent; }
-  button.danger { color: var(--pf-danger); border-color: var(--pf-danger); }
-  button:disabled { opacity: .55; cursor: default; }
+  wa-select { min-width: 180px; }
+  wa-select::part(form-control-label) { display: none; }
+  .settings-tabs {
+    --indicator-color: var(--pf-accent);
+    --track-color: var(--pf-border);
+    --track-width: 1px;
+    min-height: 380px;
+  }
+  .settings-tabs wa-tab::part(tab) { padding: 10px 16px; font-size: var(--pf-text-sm); }
+  .settings-tabs wa-tab-panel { --padding: 0 0 0 16px; }
   .preset-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .feedback { margin: 0; color: var(--pf-text-muted); font-size: var(--pf-text-xs); }
   .error { color: var(--pf-danger); font-size: var(--pf-text-xs); }
-  @media (pointer: coarse) { select, button { min-height: 46px; } .row { min-height: 50px; } }
+  @media (pointer: coarse) { .row { min-height: 50px; } }
 `;

@@ -108,12 +108,13 @@ export class PfDetailPanel extends LitElement {
     return html`<div class="info-section">
       ${targets.length > 1 ? html`<h3>${targets.length} photos selected</h3>` : null}
       <div class="info-row"><dt>Rating</dt><dd class="rating-controls" role="group" aria-label="Photo rating">
-        ${[1, 2, 3, 4, 5].map((star) => html`<button
-          type="button"
-          class=${commonRating !== null && star <= commonRating ? "active" : ""}
-          aria-label=${`${star} stars`}
-          @click=${() => rating.toggleStars(star)}
-        >★</button>`)}
+        <wa-rating
+          label="Photo rating"
+          size="s"
+          .value=${commonRating ?? 0}
+          @change=${(event: Event) =>
+            rating.toggleStars((event.target as HTMLElementTagNameMap["wa-rating"]).value)}
+        ></wa-rating>
       </dd></div>
       <div class="info-row"><dt>Labels</dt><dd class="label-controls" role="group" aria-label="Photo label">
         ${COLOR_LABELS.map((label) => html`<button

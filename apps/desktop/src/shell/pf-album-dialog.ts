@@ -11,7 +11,7 @@ export class PfAlbumDialog extends LitElement {
   @property({ type: String }) error = "";
 
   protected updated(changed: Map<string, unknown>): void {
-    if (changed.has("album")) this.renderRoot.querySelector<HTMLInputElement>("input")?.focus();
+    if (changed.has("album")) this.renderRoot.querySelector<HTMLElementTagNameMap["wa-input"]>("wa-input")?.focus();
   }
 
   private close(): void {
@@ -36,12 +36,16 @@ export class PfAlbumDialog extends LitElement {
       }}>
         <form class="album-dialog" role="dialog" aria-modal="true" aria-label=${title} @submit=${this.submit}>
           <h2>${title}</h2>
-          <label>Name <input name="name" required maxlength="200" .value=${creating ? "" : album.name} autofocus /></label>
-          <label>Description <textarea name="description" .value=${creating ? "" : album.description}></textarea></label>
+          <wa-input label="Name" name="name" required maxlength="200"
+            .value=${creating ? "" : album.name} autofocus></wa-input>
+          <wa-textarea label="Description" name="description"
+            .value=${creating ? "" : album.description}></wa-textarea>
           ${this.error ? html`<p class="album-error" role="alert">${this.error}</p>` : null}
           <div class="album-dialog-actions">
-            <button type="button" @click=${() => this.close()}>Cancel</button>
-            <button type="submit">${creating ? "Create album" : "Save changes"}</button>
+            <wa-button @click=${() => this.close()}>Cancel</wa-button>
+            <wa-button type="submit" variant="brand" appearance="accent">
+              ${creating ? "Create album" : "Save changes"}
+            </wa-button>
           </div>
         </form>
       </div>

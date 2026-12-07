@@ -90,16 +90,13 @@ export class PfColorCard extends LitElement {
         </button>
         <div class="body">
           <div class="toggle-row">
-            <span class="toggle-label">Black &amp; White</span>
-            <button
-              type="button"
-              class="toggle"
-              role="switch"
-              aria-pressed=${blackAndWhite ? "true" : "false"}
+            <wa-switch
+              size="s"
+              .checked=${blackAndWhite}
               aria-label="Toggle black and white"
               title=${blackAndWhite ? "Use color" : "Convert to black and white"}
-              @click=${() => controller.toggleBlackAndWhite()}
-            ></button>
+              @change=${() => controller.toggleBlackAndWhite()}
+            >Black &amp; White</wa-switch>
           </div>
           <div class="tabs" role="tablist" aria-label="Color axis">
             ${(Object.keys(AXIS_LABELS) as ColorAxis[]).map(

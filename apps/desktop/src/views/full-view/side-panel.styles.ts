@@ -78,80 +78,66 @@ export const sidePanelStyles = css`
     opacity: 0;
     pointer-events: none;
   }
-  .edit-enable-row {
+  .edit-tool-stack { display: grid; gap: var(--pf-space-2); }
+  .edit-tool-stack.dim { opacity: 0.5; }
+  .edit-subtabs {
+    --indicator-color: var(--pf-accent);
+    --track-color: var(--pf-border);
+    --track-width: 1px;
+  }
+  .edit-subtabs wa-tab::part(tab) {
+    padding: 8px 12px;
+    font-size: var(--pf-text-sm);
+  }
+  .edit-subtabs wa-tab-panel {
+    --padding: var(--pf-space-2) 0 0;
+  }
+  .edit-subtabs wa-tab-panel::part(tab-panel) {
+    display: grid;
+    gap: var(--pf-space-2);
+  }
+  .scope-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 4px 8px;
-    background: var(--pf-surface);
+    gap: var(--pf-space-2);
+    min-height: 32px;
+    padding: 0 var(--pf-space-2);
     border: 1px solid var(--pf-border);
-    border-radius: var(--pf-radius-sm, 4px);
-    font-size: var(--pf-text-sm);
-  }
-  .edit-tool-stack { display: grid; gap: var(--pf-space-2); }
-  .edit-tool-stack.dim { opacity: 0.5; }
-  .edit-enable-actions { display: inline-flex; align-items: center; gap: 6px; }
-  .section-revert,
-  .frame-revert {
-    display: inline-grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 0;
-    color: var(--pf-text-muted);
-    background: transparent;
-    cursor: pointer;
-  }
-  .section-revert:disabled,
-  .frame-revert:disabled { opacity: 0.4; cursor: default; }
-  .edit-subtabs,
-  .edit-mode-row {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2px;
-    padding: 2px;
+    border-radius: var(--pf-radius-sm);
     background: var(--pf-surface-2);
-    border: 1px solid var(--pf-border);
-    border-radius: var(--pf-radius-sm, 4px);
-  }
-  .edit-mode-row { grid-template-columns: 1fr 1fr 24px; }
-  .edit-subtab,
-  .edit-mode-button,
-  .frame-option {
-    border: 0;
-    border-radius: 2px;
-    padding: 6px 5px;
     color: var(--pf-text-muted);
-    background: transparent;
-    font: inherit;
-    cursor: pointer;
+    font-size: var(--pf-text-xs);
   }
-  .edit-subtab[aria-selected="true"],
-  .edit-mode-button[aria-pressed="true"],
-  .frame-option[aria-pressed="true"] {
-    color: var(--pf-text);
-    background: var(--pf-surface);
-  }
-  .edit-mode-button:disabled { cursor: default; opacity: 0.5; }
-  .frame-section {
-    display: grid;
-    gap: var(--pf-space-1);
+  .segmented {
     padding: var(--pf-space-2);
     border: 1px solid var(--pf-border);
-    border-radius: var(--pf-radius-sm, 4px);
+    border-radius: var(--pf-radius-sm);
   }
-  .frame-label {
+  .segmented::part(form-control-label) {
+    margin-bottom: 6px;
     color: var(--pf-text-muted);
-    font-size: var(--pf-text-sm);
+    font-size: var(--pf-text-xs);
+    font-weight: 500;
   }
-  .frame-options { display: flex; flex-wrap: wrap; gap: 2px; }
-  .frame-option { flex: 1 1 auto; }
-  .color-option { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+  .segmented::part(form-control-input) {
+    flex-wrap: nowrap;
+  }
+  .segmented wa-radio {
+    flex: 1 1 0;
+    justify-content: center;
+    padding-inline: 4px;
+    min-width: 0;
+    font-size: var(--pf-text-xs);
+  }
   .frame-swatch {
+    display: inline-block;
+    flex: 0 0 auto;
     width: 10px;
     height: 10px;
-    border: 1px solid var(--pf-border);
+    margin-right: 5px;
+    border: 1px solid var(--pf-border-strong);
     border-radius: 50%;
+    vertical-align: -1px;
   }
 `;

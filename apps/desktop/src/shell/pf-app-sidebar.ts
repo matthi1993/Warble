@@ -72,6 +72,8 @@ export class PfAppSidebar extends LitElement {
           .active=${view.mode === "albums"}></pf-sidebar-albums>`;
       case "devices":
         return html`<pf-sidebar-devices .devices=${view.syncDevices}
+          .folders=${view.folders} .photoCounts=${view.folderPhotoCounts}
+          .selectedId=${view.selectedFolderId}
           .error=${view.syncError}></pf-sidebar-devices>`;
       case "favorites":
         return html`<div class="topic-summary">Favorite photos are shown in the photo grid.</div>`;

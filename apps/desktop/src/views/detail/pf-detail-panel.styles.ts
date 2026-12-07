@@ -89,15 +89,10 @@ export const detailPanelStyles = css`
   .info-row dt { color: var(--pf-text-muted); }
   .info-row dd { margin: 0; overflow-wrap: anywhere; }
   .rating-controls, .label-controls { display: inline-flex; align-items: center; gap: 3px; }
-  .rating-controls button {
-    border: 0;
-    background: none;
-    padding: 0 2px;
-    color: var(--pf-text-subtle);
-    font-size: 19px;
-    cursor: pointer;
+  .rating-controls wa-rating {
+    --symbol-color: var(--pf-text-subtle);
+    --symbol-color-active: var(--pf-accent);
   }
-  .rating-controls button.active { color: var(--pf-accent); }
   .label-controls button {
     width: 18px;
     height: 18px;

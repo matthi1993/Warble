@@ -7,27 +7,8 @@ import { renderSlideshowSettings } from "./slideshow-settings-renderer";
 
 function renderEditTab(view: FullViewController): TemplateResult {
   const { editing } = view;
-  const enabled = editing.editsEnabled;
   return html`
-    <div class="edit-enable-row">
-      <span>Edit ${enabled ? "enabled" : "disabled"}</span>
-      <span class="edit-enable-actions">
-        <pf-effect-toggle
-          .disabled=${!enabled}
-          label="editing"
-          @effect-toggle=${() => editing.toggleEditsEnabled()}
-        ></pf-effect-toggle>
-        <button
-          type="button"
-          class="section-revert"
-          title="Revert base edits"
-          aria-label="Revert all base edits"
-          ?disabled=${!editing.hasAnyBaseEdit()}
-          @click=${() => editing.resetBase()}
-        ><pf-icon name="rotate-ccw"></pf-icon></button>
-      </span>
-    </div>
-    <div class=${enabled ? "edit-tool-stack" : "edit-tool-stack dim"}>
+    <div class=${editing.editsEnabled ? "edit-tool-stack" : "edit-tool-stack dim"}>
       ${editing.tools.map((tool) => toolCards.render(tool, editing.toolHost))}
     </div>
   `;
@@ -36,22 +17,21 @@ function renderEditTab(view: FullViewController): TemplateResult {
 function renderEditPanel(view: FullViewController): TemplateResult {
   const tab = view.panel.activeEditTab;
   return html`
-    <div class="edit-subtabs" role="tablist" aria-label="Edit sections">
-      ${(["base", "style", "frame"] as const).map(
-        (id) => html`<button
-          type="button"
-          role="tab"
-          class="edit-subtab"
-          aria-selected=${tab === id}
-          @click=${() => view.panel.selectEditTab(id)}
-        >${id === "base" ? "Base edit" : id.charAt(0).toUpperCase() + id.slice(1)}</button>`,
-      )}
-    </div>
-    ${tab === "base"
-      ? renderEditTab(view)
-      : tab === "style"
-        ? html`<pf-post-process-card .target=${view.stage.editTarget}></pf-post-process-card>`
-        : renderFramePanel(view)}
+    <wa-tab-group
+      class="edit-subtabs"
+      active=${tab}
+      @wa-tab-show=${(event: CustomEvent<{ name: "base" | "style" | "frame" }>) =>
+        view.panel.selectEditTab(event.detail.name)}
+    >
+      <wa-tab panel="base">Edit</wa-tab>
+      <wa-tab panel="style">Style</wa-tab>
+      <wa-tab panel="frame">Frame</wa-tab>
+      <wa-tab-panel name="base" ?active=${tab === "base"}>${renderEditTab(view)}</wa-tab-panel>
+      <wa-tab-panel name="style" ?active=${tab === "style"}>
+        <pf-post-process-card .target=${view.stage.editTarget}></pf-post-process-card>
+      </wa-tab-panel>
+      <wa-tab-panel name="frame" ?active=${tab === "frame"}>${renderFramePanel(view)}</wa-tab-panel>
+    </wa-tab-group>
   `;
 }
 

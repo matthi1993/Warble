@@ -136,11 +136,12 @@ export class PfPostPresetsCard extends LitElement {
               event.preventDefault();
               controller.save();
             }} @keydown=${(event: KeyboardEvent) => event.stopPropagation()}>
-              <input name="preset" maxlength="64" spellcheck="false" autocomplete="off"
+              <wa-input name="preset" maxlength="64" spellcheck="false" autocomplete="off" size="s"
                 placeholder="Preset name" aria-label="Preset name" .value=${live(controller.name)}
-                @input=${(event: Event) => controller.setName((event.target as HTMLInputElement).value)}
-              />
-              <button type="submit" ?disabled=${!controller.canSave}>Save preset</button>
+                @input=${(event: Event) =>
+                  controller.setName((event.target as HTMLElementTagNameMap["wa-input"]).value ?? "")}
+              ></wa-input>
+              <wa-button type="submit" size="s" ?disabled=${!controller.canSave}>Save preset</wa-button>
             </form>
             ${this.creatingGroup ? html`
               <form class="new-group" @submit=${(event: SubmitEvent) => {
@@ -151,15 +152,16 @@ export class PfPostPresetsCard extends LitElement {
                 controller.createGroup(name);
                 this.creatingGroup = false;
               }} @keydown=${(event: KeyboardEvent) => event.stopPropagation()}>
-                <input name="group" maxlength="64" required placeholder="Group name" aria-label="Group name" />
-                <button type="submit">Create group</button>
-                <button type="button" @click=${() => { this.creatingGroup = false; }}>Cancel</button>
+                <wa-input name="group" maxlength="64" required size="s"
+                  placeholder="Group name" aria-label="Group name"></wa-input>
+                <wa-button type="submit" size="s">Create group</wa-button>
+                <wa-button size="s" @click=${() => { this.creatingGroup = false; }}>Cancel</wa-button>
               </form>
-            ` : html`<button type="button" class="add-group" @click=${async () => {
+            ` : html`<wa-button size="s" appearance="plain" class="add-group" @click=${async () => {
               this.creatingGroup = true;
               await this.updateComplete;
-              this.renderRoot.querySelector<HTMLInputElement>('input[name="group"]')?.focus();
-            }}>+ New group</button>`}
+              this.renderRoot.querySelector<HTMLElementTagNameMap["wa-input"]>('wa-input[name="group"]')?.focus();
+            }}>+ New group</wa-button>`}
           </div>
         </div>
       </pf-card>

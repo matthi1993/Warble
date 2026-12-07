@@ -14,39 +14,6 @@ export const colorCardStyles = css`
     gap: 10px;
     padding: 4px 0;
   }
-  .toggle-label {
-    font-size: var(--pf-text-sm);
-    color: var(--pf-text);
-  }
-  .toggle {
-    position: relative;
-    width: 36px;
-    height: 20px;
-    flex: 0 0 auto;
-    border-radius: 999px;
-    background: var(--pf-border);
-    border: none;
-    cursor: pointer;
-    padding: 0;
-    transition: background 120ms ease;
-  }
-  .toggle[aria-pressed="true"] {
-    background: var(--pf-accent, #4a90e2);
-  }
-  .toggle::after {
-    content: "";
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: white;
-    transition: transform 120ms ease;
-  }
-  .toggle[aria-pressed="true"]::after {
-    transform: translateX(16px);
-  }
   .tabs {
     display: flex;
     gap: 4px;
