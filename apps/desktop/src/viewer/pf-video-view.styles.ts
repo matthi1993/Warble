@@ -48,16 +48,16 @@ export const videoViewStyles = css`
   .frame.pending {
     visibility: hidden;
   }
-  :host([sizing="fit"]) .frame {
+  .proof.fits .frame {
     width: var(--fitted-width, auto);
     height: var(--fitted-height, auto);
     flex: 0 0 auto;
   }
-  :host([sizing="fill"]) .proof, :host([sizing="fill"]) .frame {
+  .proof.fills, .proof.fills .frame {
     width: 100%;
     height: 100%;
   }
-  :host([sizing="fill"]) video {
+  .proof.fills video {
     width: 100%;
     height: 100%;
     object-fit: cover;

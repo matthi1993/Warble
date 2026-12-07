@@ -14,6 +14,8 @@ export interface FavoritesView {
   thumbnails: Record<string, string>;
   loaded: boolean;
   syncing: boolean;
+  checked: boolean;
+  syncError: string | null;
 }
 
 export interface SyncTarget {
@@ -36,7 +38,9 @@ export class FavoritesController {
   private readonly renderer: ThumbnailRenderer;
   /** id → render key the stored thumbnail belongs to. */
   private readonly thumbnailKeys = new Map<string, string>();
-  private current: FavoritesView = { photos: [], thumbnails: {}, loaded: false, syncing: false };
+  private current: FavoritesView = {
+    photos: [], thumbnails: {}, loaded: false, syncing: false, checked: false, syncError: null,
+  };
   private rendering = false;
   private syncing = false;
 
@@ -62,12 +66,14 @@ export class FavoritesController {
   async sync(target: SyncTarget): Promise<void> {
     if (this.syncing) return;
     this.syncing = true;
-    this.update({ syncing: true });
+    this.update({ syncing: true, syncError: null });
     try {
       const result = await this.native.sync(target.endpoint, target.token);
+      if (!result.unauthorized) this.update({ checked: true });
       if (result.changed || !this.current.loaded) await this.reload();
     } catch (error) {
       console.warn("Favorites sync stopped", error);
+      this.update({ syncError: "Favorites could not be checked. Warble Lark will try again automatically." });
     } finally {
       this.syncing = false;
       this.update({ syncing: false });

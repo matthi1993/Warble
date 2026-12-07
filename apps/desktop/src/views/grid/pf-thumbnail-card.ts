@@ -62,7 +62,8 @@ export class PfThumbnailCard extends LitElement {
   private renderMedia() {
     const { videoUrl, thumbnailUrl, error } = this.thumbnail;
     if (videoUrl) {
-      return html`<video src=${videoUrl} draggable="false" muted playsinline preload="auto"
+      // `muted` must be a property binding: the attribute is not applied to cloned template nodes.
+      return html`<video src=${videoUrl} draggable="false" .muted=${true} playsinline preload="auto"
         @loadeddata=${this.showFirstVideoFrame}></video>`;
     }
     if (thumbnailUrl) {

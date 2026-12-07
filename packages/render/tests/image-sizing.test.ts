@@ -39,4 +39,12 @@ describe("imageViewScale", () => {
       expect(imageViewScale("hybrid", image, turned)).toBe(imageViewScale("fit", image, turned));
     }
   });
+
+  it("hybrid fills moderately wider screens without excessive cropping", () => {
+    const image = { width: 3000, height: 2000 };
+    const view = { width: 1500, height: 1000 };
+    const wider = { width: 2160, height: 1000 };
+    expect(imageViewScale("hybrid", image, view)).toBe(imageViewScale("fill", image, view));
+    expect(imageViewScale("hybrid", image, wider)).toBe(imageViewScale("fill", image, wider));
+  });
 });

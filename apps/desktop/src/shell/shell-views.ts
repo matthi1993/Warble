@@ -1,6 +1,9 @@
+import type { Photo } from "@warble/library";
+
 export interface GridView {
   selectAll(): void;
   getSelectionPaths(): string[];
+  getNavigationPhotos(): Photo[];
   moveSelection(dx: number, dy: number): boolean;
   openSelected(): void;
 }

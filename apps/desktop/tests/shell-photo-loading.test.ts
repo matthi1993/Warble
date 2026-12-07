@@ -3,6 +3,7 @@ import type { Photo, PhotoFilterMetadata } from "@warble/library";
 import { FolderSelectionController } from "@app/shell/folder-selection-controller";
 import { LibraryNavigationController } from "@app/shell/library-navigation-controller";
 import { LibraryPhotosController } from "@app/shell/library-photos-controller";
+import { PhotoViewController } from "@app/shell/photo-view-controller";
 import { createShellFixture, Deferred, folder, paths, photo, settle } from "./support/shell-fakes";
 
 function libraryFixture() {
@@ -42,6 +43,64 @@ function libraryFixture() {
 }
 
 describe("PhotoListController", () => {
+  it("opens and navigates only within the grid's filtered display order", () => {
+    const { state } = createShellFixture();
+    const photos = [photo("/new-image.jpg"), photo("/movie.mov"), photo("/old-image.jpg")];
+    const movies = [photos[1]];
+    state.change({ photos, selectedPhoto: movies[0] });
+    const photoView = new PhotoViewController(state, {
+      grid: () => ({
+        selectAll() {},
+        getSelectionPaths: () => movies.map((item) => item.path),
+        getNavigationPhotos: () => movies,
+        moveSelection: () => false,
+        openSelected() {},
+      }),
+    });
+
+    photoView.openSelected();
+    expect(state.fullViewPhotos).toBe(movies);
+    expect(state.fullViewIndex).toBe(0);
+    photoView.navigate(1);
+    expect(state.selectedPhoto).toBe(movies[0]);
+    photoView.closeFullView();
+    expect(state.fullViewPhotos).toEqual([]);
+  });
+
+  it("re-syncs a full view opened against the unfiltered list to the grid's filtered order", () => {
+    const { state } = createShellFixture();
+    const old = photo("/old.mov", "2024-01-01");
+    const image = photo("/image.jpg", "2024-01-02");
+    const mid = photo("/mid.mov", "2024-01-03");
+    const newest = photo("/new.mov", "2024-01-04");
+    const unfiltered = [old, image, mid, newest];
+    let grid: { getNavigationPhotos(): Photo[] } | null = null;
+    const photoView = new PhotoViewController(state, {
+      grid: () =>
+        grid && {
+          selectAll() {},
+          getSelectionPaths: () => [],
+          getNavigationPhotos: () => grid!.getNavigationPhotos(),
+          moveSelection: () => false,
+          openSelected() {},
+        },
+    });
+
+    // Restoring the last view only knows the unfiltered, oldest-first list.
+    state.change({ photos: unfiltered, selectedPhoto: mid, fullViewIndex: 2 });
+    photoView.syncFullView();
+    expect(paths(state.fullViewPhotos)).toEqual(["/new.mov", "/mid.mov", "/image.jpg", "/old.mov"]);
+    expect(state.fullViewIndex).toBe(1);
+
+    grid = { getNavigationPhotos: () => [newest, mid, old] };
+    state.change({ fullViewIndex: 3 });
+    photoView.syncFullView();
+    expect(paths(state.fullViewPhotos)).toEqual(["/new.mov", "/mid.mov", "/old.mov"]);
+    expect(state.fullViewIndex).toBe(1);
+    photoView.navigate(2);
+    expect(state.selectedPhoto).toBe(old);
+  });
+
   it("lists only rated photos as favorites and follows rating changes", () => {
     const { state, ratings, photoList } = createShellFixture();
     state.change({ mode: "favorites", libraryPhotos: [photo("/a.jpg"), photo("/b.jpg"), photo("/c.jpg")] });

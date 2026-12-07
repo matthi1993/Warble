@@ -62,6 +62,10 @@ export class PfPhotoGrid extends LitElement {
     return this.grid.selection.getSelectionPaths();
   }
 
+  getNavigationPhotos(): Photo[] {
+    return this.grid.months.ordered;
+  }
+
   selectAll(): void {
     this.grid.selection.selectAll();
   }

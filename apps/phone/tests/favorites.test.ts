@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FavoriteEditRepository } from "../src/favorites/favorite-edit-repository";
+import { FavoriteImages } from "../src/favorites/favorite-images";
 import { sortFavorites, type FavoritePhoto } from "../src/favorites/favorite-photo";
 
 function photo(id: string, takenAt: string | null, partial: Partial<FavoritePhoto> = {}): FavoritePhoto {
@@ -10,6 +11,8 @@ function photo(id: string, takenAt: string | null, partial: Partial<FavoritePhot
 }
 
 describe("favorites", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it("lists newest first and puts photos without a date last", () => {
     const sorted = sortFavorites([photo("a", null), photo("b", "2023-01-01T00:00:00"), photo("c", "2024-01-01T00:00:00")]);
     expect(sorted.map((entry) => entry.id)).toEqual(["c", "b", "a"]);
@@ -29,5 +32,27 @@ describe("favorites", () => {
       styleMode: "global", style: null, frameMode: "custom", frame,
     }]);
     expect(JSON.parse((await repository.getPhotoEffects())!)).toEqual({ a: { grain: { amount: 0.3 } } });
+  });
+
+  it("keeps viewer HD bitmaps separate from owned thumbnails and list refreshes", async () => {
+    const thumbnail = { close: vi.fn() } as unknown as ImageBitmap;
+    const hd = { close: vi.fn() } as unknown as ImageBitmap;
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true, status: 200, blob: async () => new Blob(),
+    }));
+    vi.stubGlobal("createImageBitmap", vi.fn()
+      .mockResolvedValueOnce(thumbnail)
+      .mockResolvedValueOnce(hd));
+    const images = new FavoriteImages((file) => `asset://${file}`);
+    images.setPhotos([photo("a", null)]);
+
+    const preview = await images.loadThumbnail("a").promise;
+    const full = await images.loadHd("a");
+    preview.close();
+    images.setPhotos([photo("a", null, { version: "2" })]);
+
+    expect(preview).toBe(thumbnail);
+    expect(full).toBe(hd);
+    expect(hd.close).not.toHaveBeenCalled();
   });
 });

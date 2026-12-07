@@ -1,5 +1,7 @@
 import { LitElement, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
+import { imageViewScale } from "@warble/render";
 import { app } from "@app/composition/app";
 import { videoViewStyles } from "./pf-video-view.styles";
 import { VideoControlsController } from "./video-controls-controller";
@@ -35,9 +37,14 @@ export class PfVideoView extends LitElement {
   @property({ type: Boolean })
   presenting = false;
 
+  @property({ type: Boolean })
+  autoplay = true;
+
   private readonly events = new VideoViewEvents(this);
   private fittedWidth = 0;
   private fittedHeight = 0;
+  /** Hybrid sizing that decided to cover the view, like the image canvas does. */
+  private hybridCovers = false;
   private resizeObserver: ResizeObserver | null = null;
   private readonly playback = new VideoPlaybackController(
     this,
@@ -68,13 +75,14 @@ export class PfVideoView extends LitElement {
     if (changed.has("path")) {
       this.fittedWidth = 0;
       this.fittedHeight = 0;
+      this.hybridCovers = false;
       this.controls.hide();
       this.playback.pathChanged();
     }
   }
 
   protected updated(changed: PropertyValues<this>): void {
-    this.playback.rendered(changed.has("presenting"));
+    this.playback.rendered(changed.has("presenting") || changed.has("autoplay"));
     this.observeSize();
     this.fitVideo();
   }
@@ -94,6 +102,10 @@ export class PfVideoView extends LitElement {
     this.resizeObserver.observe(proof);
   }
 
+  private get fillsView(): boolean {
+    return this.sizing === "fill" || (this.sizing === "hybrid" && this.hybridCovers);
+  }
+
   /** Sizes the frame to the video before it is shown, so it never appears in the wrong orientation. */
   private fitVideo(): void {
     const size = this.playback.size;
@@ -103,11 +115,15 @@ export class PfVideoView extends LitElement {
     const availableWidth = Math.max(1, proof.clientWidth - 2 * (this.proofingSize + this.frameSize));
     const availableHeight = Math.max(1, proof.clientHeight - 2 * (this.proofingSize + this.frameSize));
     const scale = Math.min(availableWidth / size.width, availableHeight / size.height);
+    const covers =
+      this.sizing === "hybrid" &&
+      imageViewScale("hybrid", size, { width: availableWidth, height: availableHeight }) > scale;
     const width = Math.max(1, Math.floor(size.width * scale + 2 * this.frameSize));
     const height = Math.max(1, Math.floor(size.height * scale + 2 * this.frameSize));
-    if (width === this.fittedWidth && height === this.fittedHeight) return;
+    if (width === this.fittedWidth && height === this.fittedHeight && covers === this.hybridCovers) return;
     this.fittedWidth = width;
     this.fittedHeight = height;
+    this.hybridCovers = covers;
     this.requestUpdate();
   }
 
@@ -116,12 +132,14 @@ export class PfVideoView extends LitElement {
     if (error) return html`<span class="error">${error}</span>`;
     if (!url) return html`<span class="loading" role="status" aria-label="Loading video"></span>`;
     const fitted = this.sizing === "fill" || this.fittedWidth > 0;
-    return html`<div class="frame ${showing && fitted ? "" : "pending"}">
+    // A fresh element per video: a reused one keeps painting the previous video's frame and size.
+    return keyed(url, html`<div class="frame ${showing && fitted ? "" : "pending"}">
       <video
         src=${url}
         poster=${posterUrl ?? ""}
         style=${posterUrl ? `background-image:url("${posterUrl}")` : ""}
         ?controls=${this.controls.visible}
+        ?loop=${!this.presenting}
         playsinline
         preload="auto"
         @loadeddata=${(event: Event) => this.playback.firstFrameLoaded(event.target as HTMLVideoElement)}
@@ -129,9 +147,9 @@ export class PfVideoView extends LitElement {
         @dblclick=${(event: MouseEvent) => this.gestures.doubleClicked(event)}
         @playing=${this.onPlaying}
         @ended=${this.onEnded}
-        @error=${() => this.playback.playbackFailed()}
+        @error=${(event: Event) => this.playback.playbackFailed(event.target as HTMLVideoElement)}
       ></video>
-    </div>`;
+    </div>`);
   }
 
   render() {
@@ -139,7 +157,7 @@ export class PfVideoView extends LitElement {
     const fittedHeight = this.fittedHeight ? `${this.fittedHeight}px` : "auto";
     const styles = `--proof-size:${this.proofingSize}px;--frame-size:${this.frameSize}px;--frame-color:${this.frameColor};--frame-radius:${this.frameRadius}px;--video-background:${this.background};--fitted-width:${fittedWidth};--fitted-height:${fittedHeight}`;
     return html`<div
-      class="proof"
+      class="proof ${this.fillsView ? "fills" : "fits"}"
       style=${styles}
       @pointerdown=${(event: PointerEvent) => {
         this.controls.pointerActive();

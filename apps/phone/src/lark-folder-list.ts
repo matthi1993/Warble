@@ -47,12 +47,21 @@ export class LarkFolderList extends LitElement {
       font-variant-numeric: tabular-nums;
     }
     .synced[data-done] { color: #22c55e; }
+    .spinner {
+      width: 11px;
+      height: 11px;
+      border: 2px solid var(--pf-border);
+      border-top-color: var(--pf-accent);
+      border-radius: 50%;
+      animation: lark-folder-spin 0.9s linear infinite;
+    }
     .count {
       color: var(--pf-text-subtle);
       font-size: var(--pf-text-sm);
       font-variant-numeric: tabular-nums;
     }
     .empty { margin: 0; color: var(--pf-text-muted); font-size: var(--pf-text-sm); }
+    @keyframes lark-folder-spin { to { transform: rotate(360deg); } }
   `;
 
   /** null while loading. */
@@ -60,6 +69,8 @@ export class LarkFolderList extends LitElement {
   @property({ attribute: false }) selected: string[] = [];
   /** Album id → synced counts from the latest sync cycle. */
   @property({ attribute: false }) progress: Record<string, FolderProgress> = {};
+  /** Whether the phone is currently checking or sending selected media. */
+  @property({ type: Boolean }) busy = false;
 
   render() {
     if (this.albums === null) return html`<p class="empty">Loading folders…</p>`;
@@ -73,11 +84,11 @@ export class LarkFolderList extends LitElement {
           <li>
             <label>
               <input type="checkbox" .checked=${selected.has(album.id)}
-                @change=${(event: Event) => this.toggle(album.id, (event.target as HTMLInputElement).checked)} />
+                @change=${(event: Event) => this.toggle(album.id, event.target as HTMLInputElement)} />
               <pf-icon name=${album.cameraRoll ? "image" : "folder"}></pf-icon>
               <span class="text">
                 <span class="name">${album.name}</span>
-                ${selected.has(album.id) ? this.syncedLine(this.progress[album.id]) : nothing}
+                ${selected.has(album.id) ? this.syncedLine(this.progress[album.id], album.count) : nothing}
               </span>
               <span class="count">${album.count}</span>
             </label>
@@ -88,17 +99,29 @@ export class LarkFolderList extends LitElement {
     `;
   }
 
-  private syncedLine(progress: FolderProgress | undefined) {
-    if (!progress) return nothing;
-    const done = progress.total > 0 && progress.synced === progress.total;
+  private syncedLine(progress: FolderProgress | undefined, albumCount: number) {
+    const done = albumCount === 0 || !!progress && progress.total > 0 && progress.synced === progress.total;
+    const total = progress?.total ?? albumCount;
+    const synced = progress?.synced ?? 0;
     return html`
       <span class="synced" ?data-done=${done}>
-        ${done ? html`<pf-icon name="check"></pf-icon>All synced` : `${progress.synced} of ${progress.total} synced`}
+        ${done
+          ? html`<pf-icon name="check"></pf-icon>All synced`
+          : html`<i class="spinner" role="status" aria-label=${this.busy ? "Folder syncing" : "Folder not fully synced"}></i>
+              ${total > 0 ? `${synced} of ${total} synced` : "Waiting to sync"}`}
       </span>
     `;
   }
 
-  private toggle(id: string, selected: boolean): void {
+  private toggle(id: string, checkbox: HTMLInputElement): void {
+    const selected = checkbox.checked;
+    const album = this.albums?.find((item) => item.id === id);
+    const name = album?.name ?? "this folder";
+    const action = selected ? `start syncing "${name}" to your computer` : `stop syncing "${name}" to your computer`;
+    if (!window.confirm(`Are you sure you want to ${action}?`)) {
+      checkbox.checked = !selected;
+      return;
+    }
     this.dispatchEvent(new CustomEvent("album-toggle", { detail: { id, selected }, bubbles: true, composed: true }));
   }
 }

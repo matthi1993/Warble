@@ -67,7 +67,7 @@ export class Shell {
     this.sections = new SidebarSectionsController(state);
     this.panels = new PanelsController(state, environment);
     this.photoList = new PhotoListController(state, pipeline, dates, ratings);
-    this.photoView = new PhotoViewController(state);
+    this.photoView = new PhotoViewController(state, views);
     this.albums = new AlbumsController(state, backend, platform.dialogs, this.photoList, this.sections);
     this.libraryPhotos = new LibraryPhotosController(state, backend, pipeline, dates, this.photoList, this.albums);
     this.navigation = new LibraryNavigationController(state, this.photoList, this.libraryPhotos, this.sections);
@@ -172,6 +172,9 @@ export class Shell {
     const previousFullViewIndex = changes.get("fullViewIndex");
     const fullViewWasOpen = previousFullViewIndex !== undefined && previousFullViewIndex !== null;
     if (fullViewWasOpen && this.state.fullViewIndex === null) this.photoList.startBackgroundWork();
+    if (changes.has("photos") || changes.has("selectedPhoto") || changes.has("fullViewIndex")) {
+      this.photoView.syncFullView();
+    }
     this.appView.persistChanges(changes);
   }
 }

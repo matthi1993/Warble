@@ -48,6 +48,7 @@ export class ShellFields {
 
   readonly selectedPhoto: Photo | null = null;
   readonly gridSelectionPaths: string[] = [];
+  readonly fullViewPhotos: Photo[] = [];
   readonly fullViewIndex: number | null = null;
   readonly editPanelOpen: boolean = false;
   readonly windowFullscreen: boolean = false;

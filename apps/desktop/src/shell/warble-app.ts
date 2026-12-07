@@ -171,9 +171,11 @@ export class WarbleApp extends LitElement {
     const { shell } = this;
     const state = shell.state;
     if (state.fullViewIndex === null) return null;
+    const photos = state.fullViewPhotos.length > 0 ? state.fullViewPhotos : state.photos;
+    const shown = photos.findIndex((photo) => photo.path === state.selectedPhoto?.path);
     return html`<pf-full-view
-      .photos=${state.photos}
-      .index=${state.fullViewIndex}
+      .photos=${photos}
+      .index=${shown >= 0 ? shown : state.fullViewIndex}
       ?immersive=${state.immersiveView}
       ?windowFullscreen=${state.windowFullscreen}
       .editPanelOpenWindowed=${state.editPanelOpen}

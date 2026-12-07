@@ -3,7 +3,7 @@ import type { StageModel } from "./stage-model";
 import type { VariantResolver } from "./variant-resolver";
 
 /** Neighbours, most likely next first, whose videos get their first frame prepared ahead of time. */
-const PRELOAD_OFFSETS = [1, -1, 2];
+const PRELOAD_OFFSETS = [1, -1, 2, 3, -2];
 
 export class VideoPreloadController {
   private syncedInputs: readonly unknown[] = [];

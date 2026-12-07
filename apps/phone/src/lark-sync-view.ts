@@ -13,10 +13,54 @@ import "./lark-folder-list";
 export class LarkSyncView extends LitElement {
   static styles = [larkAppStyles, css`
     :host { height: auto; gap: var(--pf-space-5); }
+    .connection {
+      display: grid;
+      gap: var(--pf-space-3);
+      padding: var(--pf-space-3) 0;
+    }
+    .status-line {
+      display: flex;
+      align-items: center;
+      gap: var(--pf-space-2);
+      min-width: 0;
+    }
+    .status-line > span { min-width: 0; flex: 1; }
+    .status-line strong, .status-line small { display: block; }
+    .status-line strong { font-size: var(--pf-text-sm); }
+    .status-line small {
+      margin-top: 2px;
+      color: var(--pf-text-muted);
+      font-size: var(--pf-text-xs);
+    }
+    .spinner {
+      flex: 0 0 auto;
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--pf-border);
+      border-top-color: var(--pf-accent);
+      border-radius: 50%;
+      animation: lark-sync-spin 0.9s linear infinite;
+    }
+    .status-icon { color: #22c55e; }
+    .status-icon[data-warn] { color: var(--pf-warn); }
+    .status-icon[data-muted] { color: var(--pf-text-muted); }
+    .compact-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--pf-space-2);
+      align-items: center;
+    }
+    .compact-actions pf-button {
+      opacity: 0.78;
+    }
+    @keyframes lark-sync-spin { to { transform: rotate(360deg); } }
   `];
 
   @property({ attribute: false }) controller!: LarkController;
   @property({ attribute: false }) view!: LarkView;
+  @property({ type: Boolean }) favoritesSyncing = false;
+  @property({ type: Boolean }) favoritesChecked = false;
+  @property({ attribute: false }) favoritesSyncError: string | null = null;
 
   render() {
     return html`
@@ -46,7 +90,6 @@ export class LarkSyncView extends LitElement {
 
   private pairedPanel() {
     const { status } = this.view;
-    const percent = status.total ? Math.round((status.completed / status.total) * 100) : 0;
     const busy = status.phase === "checking" || status.phase === "syncing";
     const title = status.phase === "pending" ? "Approve on your computer"
       : status.phase === "syncing" ? "Sending photos"
@@ -54,23 +97,41 @@ export class LarkSyncView extends LitElement {
           : status.phase === "offline" ? "Computer not reachable"
             : PHASES[status.phase].label;
     return html`
-      <section class="panel" aria-live="polite">
-        <h2>${title}</h2>
-        <p>${status.message}</p>
-        ${status.total > 0 && (status.phase === "syncing" || status.phase === "checking")
-          ? html`<div class="progress"><i style="width:${percent}%"></i></div>` : nothing}
+      <section class="connection" aria-live="polite">
+        <div class="status-line">
+          ${busy
+            ? html`<i class="spinner" role="status" aria-label=${title}></i>`
+            : html`<pf-icon class="status-icon" ?data-warn=${status.phase !== "idle"}
+                name=${status.phase === "idle" ? "check" : "alert"}></pf-icon>`}
+          <span><strong>${title}</strong><small>${status.message}</small></span>
+        </div>
+        <div class="status-line">
+          ${this.favoritesSyncing
+            ? html`<i class="spinner" role="status" aria-label="Favorites syncing"></i>`
+            : html`<pf-icon class="status-icon" ?data-warn=${!!this.favoritesSyncError}
+                ?data-muted=${!this.favoritesChecked}
+                name=${this.favoritesSyncError ? "alert" : this.favoritesChecked ? "check" : "refresh"}></pf-icon>`}
+          <span>
+            <strong>${this.favoritesSyncing ? "Favorites syncing"
+              : this.favoritesSyncError ? "Favorites sync failed"
+                : this.favoritesChecked ? "Favorites up to date" : "Favorites waiting to check"}</strong>
+            <small>${this.favoritesSyncing ? "Checking your computer for changes…"
+              : this.favoritesSyncError ?? (this.favoritesChecked
+                ? "Your favorite photos are current." : "Favorites are checked after the phone sync connects.")}</small>
+          </span>
+        </div>
         <dl>
           ${status.destination ? html`<pf-info-row label="Saving to" value=${status.destination}></pf-info-row>` : nothing}
           <pf-info-row label="Last sync" value=${status.lastSyncedAt ? new Date(status.lastSyncedAt).toLocaleString() : "Not yet"}></pf-info-row>
         </dl>
-        <div class="actions">
-          <pf-button variant="primary" block ?disabled=${busy} @click=${() => this.controller.syncNow()}>
+        <div class="compact-actions">
+          <pf-button ?disabled=${busy} @click=${() => this.controller.syncNow()}>
             <pf-icon name="refresh"></pf-icon>${busy ? "Syncing…" : "Sync all again"}
           </pf-button>
-          <pf-button block @click=${() => void this.controller.connect()}>
+          <pf-button @click=${() => void this.controller.connect()}>
             <pf-icon name="focus"></pf-icon>Scan a new code
           </pf-button>
-          <pf-button block @click=${() => this.controller.forget()}>Forget this computer</pf-button>
+          <pf-button @click=${() => this.controller.forget()}>Forget</pf-button>
         </div>
       </section>
     `;
@@ -83,6 +144,7 @@ export class LarkSyncView extends LitElement {
         <p>Every photo and video in these folders is copied to your computer. Files already there are skipped.</p>
         <lark-folder-list .albums=${this.view.albums} .selected=${this.view.selectedAlbums}
           .progress=${this.view.status.folders}
+          ?busy=${this.view.status.phase === "checking" || this.view.status.phase === "syncing"}
           @album-toggle=${(event: CustomEvent<{ id: string; selected: boolean }>) =>
             this.controller.toggleAlbum(event.detail.id, event.detail.selected)}></lark-folder-list>
       </section>

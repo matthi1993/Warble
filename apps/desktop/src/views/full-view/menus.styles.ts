@@ -53,8 +53,8 @@ export const menuStyles = css`
     padding: var(--pf-space-2);
   }
   .view-menu {
-    left: auto;
-    right: 0;
+    left: 0;
+    right: auto;
   }
   .settings-section {
     display: flex;

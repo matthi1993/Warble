@@ -33,6 +33,11 @@ export class VideoFrames {
     return frame;
   }
 
+  /** The frame of a video that is being preloaded right now, without starting a new load. */
+  pending(path: string): Promise<VideoFrame> | null {
+    return this.loading.get(path) ?? null;
+  }
+
   load(path: string): Promise<VideoFrame> {
     const frame = this.peek(path);
     if (frame) return Promise.resolve(frame);

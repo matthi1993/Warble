@@ -23,6 +23,7 @@ export class LarkPhotoViewer extends LitElement {
   @property({ attribute: false }) settings!: ViewSettingsController;
   @state() private chromeHidden = false;
   @state() private sheet: SheetKind | null = null;
+  @state() private showingOriginal = false;
   private unsubscribe: (() => void) | null = null;
 
   connectedCallback(): void {
@@ -44,6 +45,7 @@ export class LarkPhotoViewer extends LitElement {
 
   protected updated(changed: PropertyValues<this>): void {
     if (changed.has("index") || changed.has("photos")) {
+      this.showingOriginal = false;
       for (const offset of [1, -1]) {
         const neighbour = this.photos[this.index + offset];
         if (neighbour) this.favorites.images.preload(neighbour.id);
@@ -67,8 +69,11 @@ export class LarkPhotoViewer extends LitElement {
         .autoRotate=${view.autoRotate}
         .smoothingQuality=${view.smoothing}
         .enableFullRes=${false}
+        .previewOriginal=${this.showingOriginal}
         background=${colorCss(view.bg)}
         @image-activate=${() => this.toggleChrome()}
+        @image-preview-start=${() => { this.showingOriginal = true; }}
+        @image-preview-end=${() => { this.showingOriginal = false; }}
         @image-swipe=${(event: CustomEvent<{ delta: number }>) => this.go(event.detail.delta)}
       ></pf-image-canvas>
       <header class="bar top" ?hidden=${this.chromeHidden}>

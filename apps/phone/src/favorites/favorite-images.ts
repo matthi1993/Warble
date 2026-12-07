@@ -26,19 +26,25 @@ export class FavoriteImages implements ImageLoadingPort {
     this.photos = new Map(photos.map((photo) => [photo.id, photo]));
     for (const [id, entry] of this.cache) {
       const photo = this.photos.get(id);
-      if (!photo || photo.version !== entry.key) {
-        entry.bitmap.close();
-        this.cache.delete(id);
-      }
+      if (!photo || photo.version !== entry.key) this.cache.delete(id);
     }
   }
 
   loadThumbnail(path: string): ThumbnailRequest {
     let cancelled = false;
-    const promise = this.load(path).then((bitmap) => {
-      if (cancelled) throw new Cancelled();
-      return bitmap;
-    });
+    const photo = this.photos.get(path);
+    if (!photo) {
+      return {
+        promise: Promise.reject(new Error("This photo is no longer on the phone")),
+        cancel: () => { cancelled = true; },
+      };
+    }
+    const promise = this.decode(photo)
+      .then((bitmap) => {
+        if (!cancelled) return bitmap;
+        bitmap.close();
+        throw new Cancelled();
+      });
     return { promise, cancel: () => { cancelled = true; } };
   }
 
@@ -100,12 +106,10 @@ export class FavoriteImages implements ImageLoadingPort {
   }
 
   private remember(path: string, key: string, bitmap: ImageBitmap): void {
-    this.cache.get(path)?.bitmap.close();
     this.cache.delete(path);
     this.cache.set(path, { key, bitmap });
     while (this.cache.size > CACHE_SIZE) {
-      const [oldest, entry] = this.cache.entries().next().value!;
-      entry.bitmap.close();
+      const [oldest] = this.cache.entries().next().value!;
       this.cache.delete(oldest);
     }
   }

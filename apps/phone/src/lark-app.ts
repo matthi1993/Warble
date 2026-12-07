@@ -106,7 +106,9 @@ export class WarbleLark extends LitElement {
               ?loaded=${this.photos.loaded} ?paired=${this.view.paired}
               @photo-open=${(event: CustomEvent<{ index: number }>) => { this.openIndex = event.detail.index; }}
             ></lark-photo-grid>`
-          : html`<lark-sync-view .controller=${this.controller} .view=${this.view}></lark-sync-view>`}
+          : html`<lark-sync-view .controller=${this.controller} .view=${this.view}
+              ?favoritesSyncing=${this.photos.syncing} ?favoritesChecked=${this.photos.checked}
+              .favoritesSyncError=${this.photos.syncError}></lark-sync-view>`}
       </div>
       <nav aria-label="Sections">
         ${this.tabButton("photos", "Photos", "grid")}

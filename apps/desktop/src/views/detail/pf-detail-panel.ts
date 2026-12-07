@@ -79,9 +79,11 @@ export class PfDetailPanel extends LitElement {
   }
 
   private renderPreview(path: string): TemplateResult {
+    // The full view plays the video; a second, hidden player here would be heard as an echo.
+    if (VideoSources.isVideo(path) && this.fullViewOpen) return html`<div class="image-wrap"></div>`;
     return html`<div class="image-wrap">
       ${VideoSources.isVideo(path)
-        ? html`<pf-video-view .path=${path}></pf-video-view>`
+        ? html`<pf-video-view .path=${path} .autoplay=${false}></pf-video-view>`
         : html`<pf-image-canvas .path=${path} fit="contain" background="transparent"></pf-image-canvas>`}
       ${this.panel.offersWindowControls
         ? html`<pf-icon-button
