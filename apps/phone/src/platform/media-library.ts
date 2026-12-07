@@ -56,6 +56,26 @@ export async function deviceName(): Promise<string> {
   }
 }
 
+/** What the Android background worker needs to sync while the app is closed. */
+export interface BackgroundSyncConfig {
+  endpoints: string[];
+  activeEndpoint: string;
+  token: string;
+  albums: string[];
+}
+
+/**
+ * Hands the pairing and folder choice to the native background worker
+ * (Android); `null` turns background sync off. A no-op where unsupported.
+ */
+export async function configureBackgroundSync(config: BackgroundSyncConfig | null): Promise<void> {
+  try {
+    await invoke(`${PLUGIN}|configure_background`, { config });
+  } catch (error) {
+    console.warn("Background sync is unavailable", error);
+  }
+}
+
 export function isNativeApp(): boolean {
   return isTauri();
 }

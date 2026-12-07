@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SyncApi } from "../src/sync-api";
 import { SyncEngine } from "../src/sync-engine";
+import { UPLOAD_CONCURRENCY } from "../src/sync-upload";
 import type { MediaItem } from "../src/media";
 import { FakeMedia, FakeServer, MemoryStorage, photo } from "./support/fakes";
 
@@ -102,7 +103,7 @@ describe("SyncEngine", () => {
     server.failNextUploads = 2;
     server.rejectMedia.add("b");
     await pairAndApprove();
-    expect(server.uploads).toEqual(["Camera/IMG_c.jpg", "Camera/IMG_a.jpg"]);
+    expect(server.uploads.sort()).toEqual(["Camera/IMG_a.jpg", "Camera/IMG_c.jpg"]);
     expect(engine.status.message).toContain("1 could not be sent (Media could not be read)");
   });
 
@@ -142,6 +143,36 @@ describe("SyncEngine", () => {
     engine.setAlbums(["camera-roll", "Screenshots"]);
     await settle();
     expect(server.uploads).toEqual(["Camera/IMG_cam.jpg", "Camera/IMG_shot.jpg"]);
+  });
+
+  it("sends several items at once, but no more than the concurrency limit", async () => {
+    const items = Array.from({ length: 7 }, (_, index) => photo(`p${index}`, index));
+    const { server, engine, pairAndApprove } = setup(items);
+    server.uploadLatencyMs = 5;
+    await pairAndApprove();
+    await vi.waitFor(() => expect(engine.status.phase).toBe("idle"));
+    expect(server.uploads).toHaveLength(7);
+    expect(server.maxInFlight).toBe(UPLOAD_CONCURRENCY);
+  });
+
+  it("reports per-folder progress and keeps confirmations while re-checking everything", async () => {
+    const { server, engine, pairAndApprove } = setup(
+      [photo("a", 1), photo("b", 2), photo("shot", 3)], { Screenshots: ["shot"] },
+    );
+    server.stored.set("hash-shot", 100);
+    engine.setAlbums(["camera-roll", "Screenshots"]);
+    await pairAndApprove();
+    expect(engine.status.folders).toEqual({
+      "camera-roll": { synced: 2, total: 2 }, Screenshots: { synced: 1, total: 1 },
+    });
+
+    server.stored.delete("hash-a");
+    const seen: number[] = [];
+    engine.changes.subscribe((status) => seen.push(status.folders["camera-roll"]?.synced ?? 0));
+    engine.syncNow();
+    await settle();
+    expect(Math.min(...seen)).toBe(1);
+    expect(engine.status.folders["camera-roll"]).toEqual({ synced: 2, total: 2 });
   });
 
   it("restores the pairing and device id after a restart", async () => {

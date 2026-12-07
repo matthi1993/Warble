@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the configure_background command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-configure-background",
+          "markdownDescription": "Enables the configure_background command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the configure_background command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-configure-background",
+          "markdownDescription": "Denies the configure_background command without any pre-configured scope."
+        },
+        {
           "description": "Enables the device_name command without any pre-configured scope.",
           "type": "string",
           "const": "allow-device-name",
@@ -329,6 +341,18 @@
           "type": "string",
           "const": "deny-list-albums",
           "markdownDescription": "Denies the list_albums command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the list_favorites command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-list-favorites",
+          "markdownDescription": "Enables the list_favorites command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the list_favorites command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-list-favorites",
+          "markdownDescription": "Denies the list_favorites command without any pre-configured scope."
         },
         {
           "description": "Enables the list_media command without any pre-configured scope.",
@@ -367,6 +391,18 @@
           "markdownDescription": "Denies the request_access command without any pre-configured scope."
         },
         {
+          "description": "Enables the sync_favorites command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-sync-favorites",
+          "markdownDescription": "Enables the sync_favorites command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the sync_favorites command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-sync-favorites",
+          "markdownDescription": "Denies the sync_favorites command without any pre-configured scope."
+        },
+        {
           "description": "Enables the upload command without any pre-configured scope.",
           "type": "string",
           "const": "allow-upload",
@@ -379,10 +415,10 @@
           "markdownDescription": "Denies the upload command without any pre-configured scope."
         },
         {
-          "description": "Read the photo library and send media to the paired computer.\n#### This default permission set includes:\n\n- `allow-request-access`\n- `allow-list-albums`\n- `allow-list-media`\n- `allow-fingerprint`\n- `allow-request`\n- `allow-upload`\n- `allow-device-name`",
+          "description": "Read the photo library and send media to the paired computer.\n#### This default permission set includes:\n\n- `allow-request-access`\n- `allow-list-albums`\n- `allow-list-media`\n- `allow-fingerprint`\n- `allow-request`\n- `allow-upload`\n- `allow-device-name`\n- `allow-configure-background`\n- `allow-sync-favorites`\n- `allow-list-favorites`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Read the photo library and send media to the paired computer.\n#### This default permission set includes:\n\n- `allow-request-access`\n- `allow-list-albums`\n- `allow-list-media`\n- `allow-fingerprint`\n- `allow-request`\n- `allow-upload`\n- `allow-device-name`"
+          "markdownDescription": "Read the photo library and send media to the paired computer.\n#### This default permission set includes:\n\n- `allow-request-access`\n- `allow-list-albums`\n- `allow-list-media`\n- `allow-fingerprint`\n- `allow-request`\n- `allow-upload`\n- `allow-device-name`\n- `allow-configure-background`\n- `allow-sync-favorites`\n- `allow-list-favorites`"
         }
       ]
     }

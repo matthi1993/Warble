@@ -82,7 +82,8 @@ impl SyncStore {
         ).map_err(|error| error.to_string())?;
         let rows = statement.query_map([], |row| Ok(SyncDevice {
             id: row.get(0)?, name: row.get(1)?, state: row.get(2)?,
-            destination: row.get(3)?, synced_count: row.get(4)?, last_seen_at: row.get(5)?,
+            destination: row.get(3)?, destination_folder_id: None,
+            synced_count: row.get(4)?, last_seen_at: row.get(5)?,
         })).map_err(|error| error.to_string())?;
         rows.collect::<Result<Vec<_>, _>>().map_err(|error| error.to_string())
     }

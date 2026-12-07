@@ -10,6 +10,8 @@ export const SYNC_PATHS = {
   status: "/warble/status",
   manifest: "/warble/manifest",
   media: "/warble/media",
+  /** Laptop → phone: the favorites list; `/{id}/hd` and `/{id}/edits` below it. */
+  favorites: "/warble/favorites",
 } as const;
 
 export const SYNC_HEADERS = {
@@ -47,6 +49,30 @@ export interface ManifestItem {
 export interface ManifestResponse {
   state: RemoteState;
   missing: string[];
+}
+
+/** One favorite photo the computer offers to the phone. */
+export interface FavoriteEntry {
+  /** Stable hash of the library path; also the phone's file name. */
+  id: string;
+  name: string;
+  /** Normalised capture time (sortable), or null when unknown. */
+  takenAt: string | null;
+  /** Changes when the source image changes, so the HD image must be fetched again. */
+  version: string;
+  /** Changes when the Warble sidecar changes, so the edits must be fetched again. */
+  editsVersion: string;
+}
+
+export interface FavoritesResponse {
+  state: RemoteState;
+  items: FavoriteEntry[];
+}
+
+/** `GET /warble/favorites/{id}/edits`: the `edits` and `effects` fields of the Warble sidecar. */
+export interface FavoriteEdits {
+  edits: Record<string, unknown> | null;
+  effects: Record<string, unknown> | null;
 }
 
 export interface HttpRequest {

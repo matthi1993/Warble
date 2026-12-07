@@ -1,6 +1,6 @@
 import { isCancellation } from "@warble/core";
 import type { MediaServices } from "@app/composition/media-services";
-import type { ImageLoadingPort, ThumbnailRequest } from "./image-loading-port";
+import type { ImageLoadingPort, ThumbnailRequest } from "@warble/viewer";
 
 export class MediaImageLoading implements ImageLoadingPort {
   constructor(private readonly media: MediaServices) {}

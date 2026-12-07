@@ -1,7 +1,7 @@
 import { LitElement, html, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { cameraOptions, lensOptions, variantCount, type Photo, type PhotoDayGroup } from "@warble/library";
+import { cameraOptions, lensOptions, variantCount, type Photo, type PhotoMonthGroup } from "@warble/library";
 import { app } from "@app/composition/app";
 import "@warble/ui/controls/pf-slider";
 import { GridColumnsController } from "./grid-columns-controller";
@@ -45,7 +45,7 @@ export class PfPhotoGrid extends LitElement {
     storage: app.platform.storage,
     layout: this.layout,
   });
-  private readonly loadMore = new GridLoadMoreController(this.grid.days);
+  private readonly loadMore = new GridLoadMoreController(this.grid.months);
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -151,28 +151,28 @@ export class PfPhotoGrid extends LitElement {
     </div>`;
   }
 
-  private renderDayGroup(group: PhotoDayGroup): TemplateResult {
-    const { days } = this.grid;
-    const day = days.dayKey(group);
-    const expanded = days.isExpanded(group);
-    return html`<section class="day-group">
+  private renderMonthGroup(group: PhotoMonthGroup): TemplateResult {
+    const { months } = this.grid;
+    const month = months.monthKey(group);
+    const expanded = months.isExpanded(group);
+    return html`<section class="month-group">
       <button
         type="button"
-        class="day-heading"
+        class="month-heading"
         aria-expanded=${expanded}
-        aria-controls=${`day-${day}`}
-        @click=${() => days.toggleDay(group)}
+        aria-controls=${`month-${month}`}
+        @click=${() => months.toggleMonth(group)}
       >
-        <span class="day-title">${days.formatDay(group.date)}</span>
-        <span class="day-count">${group.photos.length} photo${group.photos.length === 1 ? "" : "s"}</span>
-        <span class="day-chevron" aria-hidden="true">⌄</span>
+        <span class="month-title">${months.formatMonth(group.month)}</span>
+        <span class="month-count">${group.photos.length} photo${group.photos.length === 1 ? "" : "s"}</span>
+        <span class="month-chevron" aria-hidden="true">⌄</span>
       </button>
       ${expanded
-        ? html`<div id=${`day-${day}`}>
-            ${this.renderPhotoCards(days.visiblePhotos(group))}
-            ${days.hasMorePhotos(group)
-              ? html`<div class="group-load-more" data-day=${day}>
-                  <button type="button" @click=${() => days.showMoreForDay(day)}>Show more photos</button>
+        ? html`<div id=${`month-${month}`}>
+            ${this.renderPhotoCards(months.visiblePhotos(group))}
+            ${months.hasMorePhotos(group)
+              ? html`<div class="group-load-more" data-month=${month}>
+                  <button type="button" @click=${() => months.showMoreForMonth(month)}>Show more photos</button>
                 </div>`
               : null}
           </div>`
@@ -208,17 +208,17 @@ export class PfPhotoGrid extends LitElement {
   }
 
   render() {
-    const { days, filters } = this.grid;
+    const { months, filters } = this.grid;
     const noMatches = this.grid.filteredPhotos.length === 0 && filters.filtersActive;
     return html`
       ${this.renderHeader()}
       <div class="grid-scroll">
         ${noMatches
           ? html`<div class="empty-filter">No photos match the current filters.</div>`
-          : days.visibleGroups.map((group) => this.renderDayGroup(group))}
-        ${days.hasMoreGroups
+          : months.visibleGroups.map((group) => this.renderMonthGroup(group))}
+        ${months.hasMoreGroups
           ? html`<div class="groups-load-more">
-              <button type="button" @click=${() => days.showMoreGroups()}>Show more days</button>
+              <button type="button" @click=${() => months.showMoreGroups()}>Show more months</button>
             </div>`
           : null}
       </div>

@@ -25,7 +25,11 @@ import { ViewerScene, type ViewerPipeline } from "./viewer-scene";
 import type { ChangedSettings, ViewerHost } from "./viewer-settings";
 import { ViewerSurface } from "./viewer-surface";
 import { ViewportGestures } from "./viewport-gestures";
-import type { JpegExportOptions } from "../views/full-view/full-view-canvas";
+
+export interface JpegExportOptions {
+  readonly includeStyle: boolean;
+  readonly includeFrame: boolean;
+}
 
 /** Everything behind the `pf-image-canvas` element, free of the UI framework. */
 export class ImageViewer {

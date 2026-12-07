@@ -1,36 +1,28 @@
+import {
+  DEFAULT_VIEW_STATE,
+  FRAME_RADII,
+  FRAME_SIZES,
+  PROOFING_SIZES,
+  type BgColor,
+  type SizingMode,
+  type SmoothingQuality,
+  type ViewState,
+} from "@warble/viewer";
 import type { SettingsBackend } from "../platform/settings-backend";
 
-export type BgColor = "black" | "grey" | "white";
-export const FRAME_SIZES = [0, 6, 12, 24, 48] as const;
-export const PROOFING_SIZES = [0, 12, 24, 48, 96] as const;
-export const FRAME_RADII = [0, 8, 20] as const;
-export type FrameSize = (typeof FRAME_SIZES)[number];
-export type ProofingSize = (typeof PROOFING_SIZES)[number];
-export type FrameRadius = (typeof FRAME_RADII)[number];
-export type SizingMode = "fit" | "fill" | "hybrid";
-export type SmoothingQuality = "low" | "medium" | "high";
-
-export interface ViewState {
-  bg: BgColor;
-  proofingSize: ProofingSize;
-  frameSize: FrameSize;
-  frameColor: BgColor;
-  frameRadius: FrameRadius;
-  sizing: SizingMode;
-  autoRotate: boolean;
-  smoothing: SmoothingQuality;
-}
-
-export const DEFAULT_VIEW_STATE: ViewState = {
-  bg: "black",
-  proofingSize: 0,
-  frameSize: 0,
-  frameColor: "white",
-  frameRadius: 0,
-  sizing: "fit",
-  autoRotate: false,
-  smoothing: "high",
-};
+export {
+  DEFAULT_VIEW_STATE,
+  FRAME_RADII,
+  FRAME_SIZES,
+  PROOFING_SIZES,
+  type BgColor,
+  type FrameRadius,
+  type FrameSize,
+  type ProofingSize,
+  type SizingMode,
+  type SmoothingQuality,
+  type ViewState,
+} from "@warble/viewer";
 
 /** Includes the legacy `fit` field and the old "auto" sizing value. */
 export interface PersistedViewState {

@@ -1,8 +1,9 @@
 import { Emitter } from "@warble/core";
 import { SyncCycleStale, SyncHttpError, SyncNetworkError, errorMessage } from "./errors";
-import type { MediaAlbum, MediaLibrary } from "./media";
+import type { MediaAlbum, MediaItem, MediaLibrary } from "./media";
 import type { SyncApi } from "./sync-api";
-import { SYNC_WINDOW, prepareWindow, pruneSnapshot, type QueuedUpload } from "./sync-plan";
+import { SYNC_WINDOW, folderProgress, prepareWindow, pruneSnapshot, type FolderProgress } from "./sync-plan";
+import { uploadQueue } from "./sync-upload";
 import {
   createRandomId, restoreSnapshot,
   type SyncConnection, type SyncSnapshot, type SyncStorage,
@@ -18,6 +19,8 @@ export interface SyncStatus {
   total: number;
   destination: string | null;
   lastSyncedAt: number | null;
+  /** Album id → confirmed/listed counts for the selected albums, once listed. */
+  folders: Record<string, FolderProgress>;
 }
 
 export interface SyncEngineOptions {
@@ -32,13 +35,12 @@ export interface SyncEngineOptions {
 }
 
 export const SYNC_DELAYS = { idle: 20_000, pending: 3_000, error: 30_000, offlineMin: 4_000, offlineMax: 60_000 };
-const UPLOAD_ATTEMPTS = 3;
 const OFFLINE_MESSAGE = "Can't reach your computer. Keep Warble open there and stay on the same Wi-Fi.";
 
 /**
  * Drives pairing and media sync. One cycle at a time: find a reachable
  * endpoint, check approval, fingerprint new media, ask which items are
- * missing, then upload those newest-first with retries.
+ * missing, then upload those newest-first, a few at a time, with retries.
  */
 export class SyncEngine {
   readonly changes = new Emitter<SyncStatus>();
@@ -53,6 +55,8 @@ export class SyncEngine {
   private fullCheck = true;
   private readonly unreadable = new Set<string>();
   private lastSkipReason = "";
+  /** Media listed by the latest cycle, for per-folder progress. */
+  private listed: MediaItem[] = [];
   private readonly now: () => number;
   private readonly schedule: NonNullable<SyncEngineOptions["schedule"]>;
   private readonly sleep: NonNullable<SyncEngineOptions["sleep"]>;
@@ -73,12 +77,14 @@ export class SyncEngine {
 
   get status(): SyncStatus { return this.current; }
   get paired(): boolean { return this.snapshot.connection !== null; }
+  get connection(): Readonly<SyncConnection> | null { return this.snapshot.connection; }
 
   start(): void {
     this.started = true;
     void this.run();
   }
 
+  /** Stops scheduling; a running cycle aborts after its in-flight uploads. */
   stop(): void {
     this.started = false;
     this.cancelTimer?.();
@@ -161,7 +167,7 @@ export class SyncEngine {
     const connection = this.snapshot.connection;
     if (!connection) return null;
     const guard = () => {
-      if (this.snapshot.connection !== connection) throw new SyncCycleStale();
+      if (this.snapshot.connection !== connection || !this.started) throw new SyncCycleStale();
     };
     const endpoint = await this.reachableEndpoint(connection);
     guard();
@@ -178,28 +184,37 @@ export class SyncEngine {
       .sort((left, right) => right.modifiedAt - left.modifiedAt);
     guard();
     pruneSnapshot(this.snapshot, items);
-    if (full) this.snapshot.synced = [];
+    this.listed = items;
     this.persist();
     const context = {
-      api: this.options.api, media: this.options.media, snapshot: this.snapshot,
+      api: this.options.api, media: this.options.media, snapshot: this.snapshot, recheck: full,
       endpoint, token: connection.token, skip: this.unreadable, guard, persist: () => this.persist(),
     };
     let sent = 0;
     let skipped = 0;
+    const sending: string[] = [];
     for (let start = 0; start < items.length; start += SYNC_WINDOW) {
       const progress = { completed: start, total: items.length };
+      const showSending = () => this.setStatus({ phase: "syncing", message: sendingMessage(sending, sent), ...progress });
       this.setStatus({ phase: "checking", message: `Checking ${start + 1}–${Math.min(start + SYNC_WINDOW, items.length)} of ${items.length}`, ...progress });
       const queue = await prepareWindow(context, items.slice(start, start + SYNC_WINDOW));
-      for (const entry of queue) {
-        this.setStatus({ phase: "syncing", message: `Sending ${entry.item.name} (${sent + 1} sent so far)`, ...progress });
-        if (await this.upload(endpoint, connection.token, entry)) {
-          this.addSynced([entry.sourceId]);
+      await uploadQueue({
+        api: this.options.api, endpoint, token: connection.token, sleep: this.sleep, guard,
+        onStart: (entry) => { sending.push(entry.item.name); showSending(); },
+        onSent: (entry) => {
+          sending.splice(sending.indexOf(entry.item.name), 1);
           sent += 1;
-        } else {
+          this.addSynced([entry.sourceId]);
+          showSending();
+        },
+        onSkipped: (entry, reason) => {
+          sending.splice(sending.indexOf(entry.item.name), 1);
           skipped += 1;
-        }
-        guard();
-      }
+          this.unreadable.add(entry.item.id);
+          this.lastSkipReason = reason;
+          console.warn(`Skipping ${entry.item.name}: ${reason}`);
+        },
+      }, queue);
     }
     if (sent > 0 || this.snapshot.lastSyncedAt === null) this.snapshot.lastSyncedAt = this.now();
     this.persist();
@@ -211,26 +226,6 @@ export class SyncEngine {
       message: skipped > 0 ? `${summary} ${skipped} could not be sent (${this.lastSkipReason}).` : summary,
     });
     return SYNC_DELAYS.idle;
-  }
-
-  /** Returns false when this item cannot be sent and should be skipped. */
-  private async upload(endpoint: string, token: string, entry: QueuedUpload): Promise<boolean> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        await this.options.api.upload(endpoint, token, entry.item, entry.sourceId);
-        return true;
-      } catch (error) {
-        if (error instanceof SyncHttpError && !error.unauthorized && !error.transient) {
-          this.unreadable.add(entry.item.id);
-          this.lastSkipReason = error.message;
-          console.warn(`Skipping ${entry.item.name}: ${error.message}`);
-          return false;
-        }
-        const retry = error instanceof SyncNetworkError || (error instanceof SyncHttpError && error.transient);
-        if (!retry || attempt >= UPLOAD_ATTEMPTS) throw error;
-        await this.sleep(1000 * attempt);
-      }
-    }
   }
 
   private recover(error: unknown): number | null {
@@ -268,7 +263,6 @@ export class SyncEngine {
   }
 
   private addSynced(ids: string[]): void {
-    if (ids.length === 0) return;
     this.snapshot.synced = [...new Set([...this.snapshot.synced, ...ids])];
     this.persist();
   }
@@ -276,6 +270,7 @@ export class SyncEngine {
   private dropConnection(message: string): void {
     this.snapshot.connection = null;
     this.snapshot.synced = [];
+    this.listed = [];
     this.persist();
     this.cancelTimer?.();
     this.cancelTimer = null;
@@ -288,7 +283,7 @@ export class SyncEngine {
 
   private compose(partial: Partial<SyncStatus> & Pick<SyncStatus, "phase" | "message">): SyncStatus {
     return {
-      completed: 0, total: 0, lastSyncedAt: this.snapshot.lastSyncedAt,
+      completed: 0, total: 0, lastSyncedAt: this.snapshot.lastSyncedAt, folders: folderProgress(this.snapshot, this.listed),
       destination: partial.destination ?? this.current?.destination ?? null, ...partial,
     };
   }
@@ -297,4 +292,9 @@ export class SyncEngine {
     this.current = this.compose(partial);
     this.changes.emit(this.current);
   }
+}
+
+function sendingMessage(names: string[], sent: number): string {
+  const more = names.length > 1 ? ` and ${names.length - 1} more` : "";
+  return `Sending ${names[0] ?? "photos"}${more} (${sent} sent so far)`;
 }

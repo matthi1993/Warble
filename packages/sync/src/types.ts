@@ -13,6 +13,8 @@ export interface SyncDevice {
   name: string;
   state: DeviceState;
   destination: string | null;
+  /** Portable library folder key for the selected destination. */
+  destinationFolderId: string | null;
   syncedCount: number;
   lastSeenAt: number | null;
 }

@@ -5,7 +5,7 @@ import {
   PhotoFilter,
   type PhotoRating,
   cameraOptions,
-  getDayGroups,
+  getMonthGroups,
   lensOptions,
 } from "../src";
 
@@ -72,12 +72,17 @@ describe("PhotoFilter", () => {
   });
 });
 
-describe("getDayGroups", () => {
-  it("groups by capture day, oldest first, with undated photos last", () => {
-    const groups = getDayGroups([photos[3], photos[1], photos[0], photos[2]]);
-    expect(groups.map((group) => [group.date, group.photos.map((photo) => photo.filename)])).toEqual([
-      ["2026-10-07", ["one", "clip"]],
-      ["2026-10-09", ["two"]],
+describe("getMonthGroups", () => {
+  it("groups by capture month and orders photos newest first with undated photos last", () => {
+    const olderMonth: Photo = {
+      path: "/a/old.jpg",
+      filename: "old",
+      filterInfo: { dateTaken: "2026-09-30" },
+    };
+    const groups = getMonthGroups([photos[3], olderMonth, photos[0], photos[1], photos[2]]);
+    expect(groups.map((group) => [group.month, group.photos.map((photo) => photo.filename)])).toEqual([
+      ["2026-10", ["two", "clip", "one"]],
+      ["2026-09", ["old"]],
       [null, ["pending"]],
     ]);
   });

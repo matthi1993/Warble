@@ -17,12 +17,17 @@ export class SidebarDevices extends LitElement {
         ${this.error ? html`<div class="empty">${this.error}</div>` : ""}
         ${this.devices.map((device) => html`
           <div class="device-row">
-            <pf-icon name="smartphone"></pf-icon>
-            <span><strong>${device.name}</strong><small>${this.label(device)}</small></span>
+            <button type="button" class="device-main"
+              ?disabled=${!device.destination}
+              @click=${() => this.emit("device-select", device.id)}
+              title=${device.destination ?? "Waiting for folder approval"}>
+              <pf-icon name="smartphone"></pf-icon>
+              <span><strong>${device.name}</strong><small>${this.label(device)}</small></span>
+            </button>
             ${device.state === "pending"
-              ? html`<button aria-label=${`Approve ${device.name}`}
+              ? html`<button type="button" class="device-action" aria-label=${`Approve ${device.name}`}
                   @click=${() => this.emit("device-approve", device.id)}>✓</button>`
-              : html`<button aria-label=${`Disconnect ${device.name}`}
+              : html`<button type="button" class="device-action" aria-label=${`Disconnect ${device.name}`}
                   @click=${() => this.emit("device-remove", device.id)}>×</button>`}
           </div>
         `)}

@@ -119,7 +119,13 @@ export class Shell {
     this.menus = new ContextMenusController(state, backend, views);
     this.drag = new PhotoDragController(state, environment, views, this.albums);
     this.windowControl = new WindowController(state, platform.window, environment, views);
-    this.devices = new DevicesController(state, platform.sync, backend, platform.dialogs);
+    this.devices = new DevicesController(
+      state,
+      platform.sync,
+      backend,
+      platform.dialogs,
+      this.folderSelection,
+    );
     this.shortcuts = new ShortcutsController(
       state,
       views,

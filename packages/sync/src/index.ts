@@ -12,3 +12,5 @@ export {
   SYNC_DELAYS, SyncEngine,
   type SyncEngineOptions, type SyncPhase, type SyncStatus,
 } from "./sync-engine";
+export { UPLOAD_CONCURRENCY } from "./sync-upload";
+export type { FolderProgress } from "./sync-plan";

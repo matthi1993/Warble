@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 import { ImageGeometry, PresentationRotator, SourceRotator, type RotatedCanvas } from "@warble/render";
-import { ImageViewer } from "@viewer/image-viewer";
-import type { ChangedSettings } from "@viewer/viewer-settings";
+import { ImageViewer } from "../../src/image-viewer";
+import type { ChangedSettings } from "../../src/viewer-settings";
 import { FakeEdits, FakeHost, FakeImages, FakePipeline } from "./viewer-fakes";
 
 type Listener = (event: never) => void;

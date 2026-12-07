@@ -4,8 +4,9 @@ import {
   type MediaAlbum, type SyncStatus,
 } from "@warble/sync";
 import {
-  NativeMediaLibrary, NativeSyncHttp, deviceName, isNativeApp, requestMediaAccess,
+  NativeMediaLibrary, NativeSyncHttp, configureBackgroundSync, deviceName, isNativeApp, requestMediaAccess,
 } from "./platform/media-library";
+import { FavoritesController } from "./favorites/favorites-controller";
 import {
   CameraPermissionError, cancelScan, onBack, openCameraSettings, scanQrCode,
 } from "./platform/scanner";
@@ -30,13 +31,19 @@ export interface LarkView {
 /** Owns the sync engine and the scan/permission flow for the phone UI. */
 export class LarkController {
   readonly changes = new Emitter<LarkView>();
+  readonly favorites = new FavoritesController();
+  /** Android back for the open photo; returns false when there is nothing to close. */
+  backHandler: (() => boolean) | null = null;
   private engine: SyncEngine | null = null;
   private view: LarkView = {
-    status: { phase: "unpaired", message: "", completed: 0, total: 0, destination: null, lastSyncedAt: null },
+    status: {
+      phase: "unpaired", message: "", completed: 0, total: 0, destination: null, lastSyncedAt: null, folders: {},
+    },
     paired: false, scanning: false, access: "unknown", notice: "", cameraDenied: false,
     albums: null, selectedAlbums: [],
   };
   private readonly cleanups: Array<() => void> = [];
+  private backgroundConfig: string | null = null;
 
   get state(): LarkView { return this.view; }
 
@@ -52,20 +59,36 @@ export class LarkController {
       deviceName: await deviceName(),
     });
     this.engine = engine;
-    this.cleanups.push(engine.changes.subscribe((status) => this.update({ status, paired: engine.paired })));
-    this.update({ status: engine.status, paired: engine.paired, selectedAlbums: engine.albums });
-    const resume = () => {
-      if (document.visibilityState !== "visible") return;
-      if (engine.paired && this.view.access !== "granted") void this.ensureAccess();
-      else {
-        engine.syncNow();
-        void this.loadAlbums();
+    this.cleanups.push(engine.changes.subscribe((status) => {
+      this.update({ status, paired: engine.paired });
+      this.shareWithBackground();
+      // Each finished cycle (every 20 s while open) also asks for changed favorites.
+      if (status.phase === "idle" && engine.connection) {
+        const { activeEndpoint, token } = engine.connection;
+        void this.favorites.sync({ endpoint: activeEndpoint, token });
       }
+    }));
+    void this.favorites.start();
+    this.update({ status: engine.status, paired: engine.paired, selectedAlbums: engine.albums });
+    this.shareWithBackground();
+    // While hidden, the native background worker (Android) takes over.
+    const resume = () => {
+      if (document.visibilityState !== "visible") {
+        engine.stop();
+        return;
+      }
+      // The background worker may have changed the favorites while the app was hidden.
+      void this.favorites.reload();
+      engine.syncNow();
+      engine.start();
+      if (engine.paired && this.view.access !== "granted") void this.ensureAccess();
+      else void this.loadAlbums();
     };
     document.addEventListener("visibilitychange", resume);
     this.cleanups.push(() => document.removeEventListener("visibilitychange", resume));
     this.cleanups.push(await onBack(() => {
       if (this.view.scanning) void this.cancelScan();
+      else this.backHandler?.();
     }));
     if (engine.paired) await this.ensureAccess();
     engine.start();
@@ -135,6 +158,7 @@ export class LarkController {
     const next = selected ? [...current, id] : current;
     this.engine.setAlbums(next);
     this.update({ selectedAlbums: next });
+    this.shareWithBackground();
   }
 
   openSettings(): void {
@@ -153,6 +177,21 @@ export class LarkController {
 
   dismissNotice(): void {
     this.update({ notice: "", cameraDenied: false });
+  }
+
+  /** Sends the pairing and folder choice to the background worker when they change. */
+  private shareWithBackground(): void {
+    const connection = this.engine?.connection;
+    const config = connection && this.engine
+      ? { endpoints: connection.endpoints, activeEndpoint: connection.activeEndpoint, token: connection.token, albums: this.engine.albums }
+      : null;
+    const serialized = JSON.stringify(config);
+    if (serialized === this.backgroundConfig) return;
+    this.backgroundConfig = serialized;
+    // Turning background sync off also removes the synced favorites on the native side.
+    void configureBackgroundSync(config).then(() => {
+      if (!config) void this.favorites.reload();
+    });
   }
 
   private update(partial: Partial<LarkView>): void {

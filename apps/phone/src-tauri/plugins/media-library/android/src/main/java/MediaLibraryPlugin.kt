@@ -2,10 +2,10 @@ package app.warble.lark.media
 
 import android.Manifest
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.ContextCompat
+import android.webkit.WebView
+import androidx.appcompat.app.AppCompatActivity
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
@@ -34,6 +34,20 @@ class FingerprintArgs {
 }
 
 @InvokeArg
+class BackgroundArgs {
+    var endpoints: List<String> = emptyList()
+    var activeEndpoint: String = ""
+    lateinit var token: String
+    var albums: List<String> = emptyList()
+}
+
+@InvokeArg
+class ConfigureArgs {
+    /** null turns background sync off. */
+    var config: BackgroundArgs? = null
+}
+
+@InvokeArg
 class RequestArgs {
     lateinit var url: String
     var method: String = "GET"
@@ -50,6 +64,12 @@ class UploadArgs {
     var timeoutMs: Int = 60_000
 }
 
+@InvokeArg
+class FavoritesArgs {
+    lateinit var endpoint: String
+    lateinit var token: String
+}
+
 @TauriPlugin(
     permissions = [
         Permission(strings = [Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO], alias = "media"),
@@ -60,7 +80,31 @@ class UploadArgs {
 )
 class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
     private val reader = MediaStoreReader(activity)
-    private val io = Executors.newFixedThreadPool(2)
+    // Room for parallel uploads plus manifest and status requests.
+    private val io = Executors.newFixedThreadPool(6)
+
+    override fun load(webView: WebView) {
+        BackgroundSync.enterForeground(activity)
+    }
+
+    override fun onResume(activity: AppCompatActivity) {
+        BackgroundSync.enterForeground(activity)
+    }
+
+    override fun onStop(activity: AppCompatActivity) {
+        BackgroundSync.enterBackground(activity)
+    }
+
+    @Command
+    fun configureBackground(invoke: Invoke) {
+        val config = invoke.parseArgs(ConfigureArgs::class.java).config
+        background(invoke) {
+            BackgroundSync.configure(activity, config?.let {
+                BackgroundConfig(it.endpoints, it.activeEndpoint, it.token, it.albums.toSet())
+            })
+            JSObject()
+        }
+    }
 
     @Command
     fun requestAccess(invoke: Invoke) {
@@ -114,6 +158,7 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
             items.put(JSObject().apply {
                 put("id", entry.id)
                 put("name", entry.name)
+                put("albumId", entry.albumId)
                 put("album", entry.albumName)
                 put("size", entry.size)
                 put("mimeType", entry.mimeType)
@@ -159,6 +204,27 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
     }
 
     @Command
+    fun syncFavorites(invoke: Invoke) {
+        val args = invoke.parseArgs(FavoritesArgs::class.java)
+        background(invoke) {
+            try {
+                JSObject().apply { put("changed", FavoritesStore.sync(activity, args.endpoint, args.token) { false }) }
+            } catch (_: Unauthorized) {
+                // The app's sync engine handles re-pairing.
+                JSObject().apply {
+                    put("changed", false)
+                    put("unauthorized", true)
+                }
+            }
+        }
+    }
+
+    @Command
+    fun listFavorites(invoke: Invoke) = background(invoke) {
+        JSObject().apply { put("items", FavoritesStore.list(activity)) }
+    }
+
+    @Command
     fun deviceName(invoke: Invoke) {
         val name = Settings.Global.getString(activity.contentResolver, Settings.Global.DEVICE_NAME)
             ?: "${Build.MANUFACTURER} ${Build.MODEL}".trim()
@@ -180,15 +246,9 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
         put("body", result.body)
     }
 
-    private fun granted(permission: String) =
-        ContextCompat.checkSelfPermission(activity, permission) == PackageManager.PERMISSION_GRANTED
+    private fun granted(permission: String) = isGranted(activity, permission)
 
-    private fun hasMediaAccess(): Boolean = when {
-        Build.VERSION.SDK_INT >= 34 -> granted(Manifest.permission.READ_MEDIA_IMAGES) ||
-            granted(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-        Build.VERSION.SDK_INT >= 33 -> granted(Manifest.permission.READ_MEDIA_IMAGES)
-        else -> granted(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
+    private fun hasMediaAccess(): Boolean = hasMediaAccess(activity)
 
     private fun hasFullAccess(): Boolean = when {
         Build.VERSION.SDK_INT >= 33 -> granted(Manifest.permission.READ_MEDIA_IMAGES) &&

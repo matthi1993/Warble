@@ -9,11 +9,10 @@ import {
   type ViewState,
   type ViewStateStore,
 } from "@app/state/view-state-store";
+import { colorCss, colorLabel } from "@warble/viewer";
 import type { CanvasAccessor } from "./full-view-canvas";
 import type { MenuController } from "./menu-controller";
 import type { UpdateHost } from "./update-host";
-
-const COLOR_CSS: Record<BgColor, string> = { black: "#000", grey: "#808080", white: "#fff" };
 
 export class ViewStateController {
   private current: ViewState = { ...DEFAULT_VIEW_STATE };
@@ -79,11 +78,11 @@ export class ViewStateController {
   }
 
   colorCss(color: BgColor): string {
-    return COLOR_CSS[color];
+    return colorCss(color);
   }
 
   colorLabel(color: BgColor): string {
-    return color.charAt(0).toUpperCase() + color.slice(1);
+    return colorLabel(color);
   }
 
   /** Choosing the value that is already active recentres the image instead. */

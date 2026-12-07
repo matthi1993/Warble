@@ -46,15 +46,34 @@ export const sidebarSectionStyles = css`
   }
   .device-row {
     display: grid;
-    grid-template-columns: 18px 1fr 24px;
+    grid-template-columns: 1fr 24px;
+    align-items: center;
+    gap: 0;
+    border-radius: var(--pf-radius-md);
+  }
+  .device-row:hover { background: var(--pf-surface-hover); }
+  .device-main {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr);
     align-items: center;
     gap: var(--pf-space-2);
     padding: var(--pf-space-2);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+  .device-main:disabled {
+    cursor: default;
   }
   .device-row span { min-width: 0; display: grid; gap: 2px; }
   .device-row strong { overflow: hidden; text-overflow: ellipsis; font-size: var(--pf-text-sm); }
   .device-row small { color: var(--pf-text-subtle); font-size: var(--pf-text-xs); }
-  .device-row button {
+  .device-action {
+    width: 24px;
+    height: 24px;
     border: 0;
     border-radius: var(--pf-radius-sm);
     background: transparent;

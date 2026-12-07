@@ -60,6 +60,7 @@ export class PfAppSidebar extends LitElement {
       case "folders":
         return html`<pf-sidebar-folders
           .folders=${view.folders} .photoCounts=${view.folderPhotoCounts}
+          .syncDeviceNames=${view.folderSyncDeviceNames}
           .selectedId=${view.selectedFolderId}></pf-sidebar-folders>`;
       case "days":
         return html`<pf-sidebar-days aria-label="Photos by capture date"

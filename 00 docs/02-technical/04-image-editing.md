@@ -17,7 +17,7 @@ image ──► geometry ──► stages on the GPU ──► output
 3. **Stages.** [The render pipeline](../../packages/render/src/pipeline/render-pipeline.ts) runs an ordered list of [stages](../../packages/render/src/pipeline/render-stage.ts). Each stage draws into a frame that the next one reads.
 4. **Output.** [The image view](../../packages/render/src/view/image-view.ts) composites the result onto the screen canvas. [The exporter](../../packages/render/src/export/image-exporter.ts) encodes a JPEG.
 
-The native backend provides image bytes or an embedded RAW preview. [The image viewer](../../apps/desktop/src/viewer/image-viewer.ts) loads them and feeds the pipeline.
+The native backend provides image bytes or an embedded RAW preview. [The image viewer](../../packages/viewer/src/image-viewer.ts) loads them and feeds the pipeline.
 
 ## Stages and effects
 

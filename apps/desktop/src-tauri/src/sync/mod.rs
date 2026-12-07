@@ -1,3 +1,5 @@
+mod favorites;
+mod favorites_server;
 mod manifest;
 mod network;
 mod server;

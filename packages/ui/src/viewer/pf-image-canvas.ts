@@ -1,17 +1,23 @@
 import { LitElement, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import type { CropFrame, ImageSizing, ImageSmoothingQuality } from "@warble/render";
-import { ImageViewer } from "./image-viewer";
+import {
+  ImageViewer,
+  type ChangedSettings,
+  type JpegExportOptions,
+  type ViewerCursor,
+  type ViewerDependencies,
+} from "@warble/viewer";
 import { imageCanvasStyles } from "./pf-image-canvas.styles";
-import { viewerDependencies } from "./viewer-dependencies";
-import type { ChangedSettings, ViewerCursor } from "./viewer-settings";
-import type { JpegExportOptions } from "../views/full-view/full-view-canvas";
 
 export type { CropFrame, ImageSizing, ImageSmoothingQuality } from "@warble/render";
 
 @customElement("pf-image-canvas")
 export class PfImageCanvas extends LitElement {
   static styles = imageCanvasStyles;
+
+  /** Each app sets where images and edits come from before the first canvas is created. */
+  static dependencies: ViewerDependencies | null = null;
 
   @property({ type: String })
   path: string | null = null;
@@ -72,7 +78,7 @@ export class PfImageCanvas extends LitElement {
   @property({ type: Boolean, reflect: true })
   previewOriginal = false;
 
-  private readonly viewer = new ImageViewer(this, viewerDependencies);
+  private readonly viewer = new ImageViewer(this, requireDependencies());
 
   firstUpdated(): void {
     this.viewer.connect(this.renderRoot.querySelector("canvas") as HTMLCanvasElement);
@@ -130,6 +136,11 @@ export class PfImageCanvas extends LitElement {
         : null}
     `;
   }
+}
+
+function requireDependencies(): ViewerDependencies {
+  if (!PfImageCanvas.dependencies) throw new Error("Set PfImageCanvas.dependencies before creating pf-image-canvas");
+  return PfImageCanvas.dependencies;
 }
 
 declare global {

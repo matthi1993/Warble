@@ -22,6 +22,7 @@
     "@warble/render": "workspace:*",
     "@warble/sync": "workspace:*",
     "@warble/ui": "workspace:*",
+    "@warble/viewer": "workspace:*",
     "qrcode": "^1.5.4",
     "lit": "^3.2.0"
   },

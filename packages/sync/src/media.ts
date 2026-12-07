@@ -14,6 +14,8 @@ export interface MediaItem {
   /** Platform identifier (Android MediaStore id, iOS asset identifier). */
   id: string;
   name: string;
+  /** Id of the selected album the item was listed from. */
+  albumId: string;
   /** Album or folder name, used as the destination subfolder. */
   album: string;
   size: number;

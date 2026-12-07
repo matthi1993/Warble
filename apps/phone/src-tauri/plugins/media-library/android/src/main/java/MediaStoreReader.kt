@@ -21,7 +21,7 @@ data class MediaEntry(
     val modifiedAt: Long,
     val bucketId: String,
     val bucketName: String,
-    /** Everything under DCIM/ (camera, burst, screen recordings saved there). */
+    /** Taken with the phone camera: DCIM/Camera or a DCF folder such as DCIM/100ANDRO. */
     val cameraRoll: Boolean,
 ) {
     /** Album the item is synced from; also its destination subfolder. */
@@ -35,7 +35,9 @@ const val CAMERA_ROLL_ID = "camera-roll"
 
 /**
  * Reads photos and videos from MediaStore. Ids are "i<rowId>" or "v<rowId>".
- * The camera roll is one synthetic album; other folders are MediaStore buckets ("b<bucketId>").
+ * The camera roll is one synthetic album of the camera's own folders; every other
+ * folder, including other DCIM folders such as DCIM/Screenshots on Samsung phones,
+ * is a MediaStore bucket ("b<bucketId>").
  */
 class MediaStoreReader(private val context: Context) {
     private val resolver: ContentResolver = context.contentResolver
@@ -84,8 +86,7 @@ class MediaStoreReader(private val context: Context) {
         return resolver.openInputStream(uri)
     }
 
-    private fun granted(permission: String): Boolean =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    private fun granted(permission: String): Boolean = isGranted(context, permission)
 
     private fun uriFor(id: String): Uri {
         val rowId = id.substring(1).toLong()
@@ -126,9 +127,8 @@ class MediaStoreReader(private val context: Context) {
     }
 
     private fun entry(cursor: Cursor, prefix: String): MediaEntry {
-        val location = cursor.getString(7) ?: ""
         // RELATIVE_PATH is "DCIM/Camera/"; legacy DATA is an absolute path.
-        val cameraRoll = location.startsWith("DCIM/") || location.contains("/DCIM/")
+        val cameraRoll = CAMERA_FOLDER.containsMatchIn(cursor.getString(7) ?: "")
         return MediaEntry(
             id = prefix + cursor.getLong(0),
             name = cursor.getString(1) ?: "media-${cursor.getLong(0)}",
@@ -154,5 +154,19 @@ class MediaStoreReader(private val context: Context) {
 
     companion object {
         const val SAMPLE_BYTES = 256 * 1024
+
+        /** Camera apps save to DCIM/Camera; older phones use DCF folders like DCIM/100ANDRO. */
+        private val CAMERA_FOLDER = Regex("(^|/)DCIM/(Camera|\\d{3}[A-Za-z0-9_]{5})(/|$)", RegexOption.IGNORE_CASE)
     }
+}
+
+fun isGranted(context: Context, permission: String): Boolean =
+    ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+/** Full or user-selected photo access, enough to list and read media. */
+fun hasMediaAccess(context: Context): Boolean = when {
+    Build.VERSION.SDK_INT >= 34 -> isGranted(context, android.Manifest.permission.READ_MEDIA_IMAGES) ||
+        isGranted(context, android.Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+    Build.VERSION.SDK_INT >= 33 -> isGranted(context, android.Manifest.permission.READ_MEDIA_IMAGES)
+    else -> isGranted(context, android.Manifest.permission.READ_EXTERNAL_STORAGE)
 }

@@ -10,4 +10,7 @@ permissions = [
   "allow-request",
   "allow-upload",
   "allow-device-name",
+  "allow-configure-background",
+  "allow-sync-favorites",
+  "allow-list-favorites",
 ]

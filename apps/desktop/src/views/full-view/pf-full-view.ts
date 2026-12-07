@@ -9,7 +9,7 @@ import "@warble/ui/controls/pf-effect-toggle";
 import "@warble/ui/controls/pf-icon-button";
 import "@warble/ui/controls/pf-slider";
 import "@warble/ui/icons/pf-icon";
-import "@viewer/pf-image-canvas";
+import "@viewer/image-canvas";
 import "@viewer/pf-video-view";
 import { renderBottombar } from "./bottombar-renderer";
 import { CanvasSlideOverlay } from "./canvas-slide-overlay";

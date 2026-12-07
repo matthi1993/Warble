@@ -30,6 +30,7 @@ export interface SidebarView {
   albums: Album[];
   selectedAlbumId: string | null;
   syncDevices: SyncDevice[];
+  folderSyncDeviceNames: Readonly<Record<string, string[]>>;
   syncError: string;
 }
 
@@ -107,6 +108,11 @@ export class LibraryViewModel {
       albums: state.albums,
       selectedAlbumId: state.selectedAlbumId,
       syncDevices: state.syncDevices,
+      folderSyncDeviceNames: state.syncDevices.reduce<Record<string, string[]>>((byPath, device) => {
+        if (!device.destinationFolderId) return byPath;
+        (byPath[device.destinationFolderId] ??= []).push(device.name);
+        return byPath;
+      }, {}),
       syncError: state.syncError,
     };
   }

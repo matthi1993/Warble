@@ -1,6 +1,6 @@
 export interface LoadMoreTarget {
   showMoreGroups(): void;
-  showMoreForDay(day: string): void;
+  showMoreForMonth(month: string): void;
 }
 
 /** Loads the next page as soon as a "show more" control scrolls near the visible area. */
@@ -36,8 +36,8 @@ export class GridLoadMoreController {
         this.paging.showMoreGroups();
         continue;
       }
-      const day = control.dataset.day;
-      if (day) this.paging.showMoreForDay(day);
+      const month = control.dataset.month;
+      if (month) this.paging.showMoreForMonth(month);
     }
   }
 }

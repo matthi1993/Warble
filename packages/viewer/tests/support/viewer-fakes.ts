@@ -1,8 +1,8 @@
 import type { EffectLayer, ImageSource, LayerId, RenderRequest, RenderedImage } from "@warble/render";
-import type { EditStateListener, EditStatePort, SavedCrop } from "@viewer/edit-state-port";
-import type { ImageLoadingPort, ThumbnailRequest } from "@viewer/image-loading-port";
-import type { ViewerPipeline } from "@viewer/viewer-scene";
-import type { ViewerCursor, ViewerHost } from "@viewer/viewer-settings";
+import type { EditStateListener, EditStatePort, SavedCrop } from "../../src/edit-state-port";
+import type { ImageLoadingPort, ThumbnailRequest } from "../../src/image-loading-port";
+import type { ViewerPipeline } from "../../src/viewer-scene";
+import type { ViewerCursor, ViewerHost } from "../../src/viewer-settings";
 
 export function fakeBitmap(width: number, height: number): ImageBitmap & { closed: boolean } {
   const bitmap = { width, height, closed: false, close: () => void (bitmap.closed = true) };

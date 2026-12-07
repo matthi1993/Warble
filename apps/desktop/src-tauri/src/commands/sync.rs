@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use tauri::{AppHandle, State};
 #[cfg(desktop)]
 use tauri_plugin_dialog::DialogExt;
@@ -17,7 +19,26 @@ pub fn sync_create_pairing(state: State<'_, AppState>) -> Result<Pairing, String
 
 #[tauri::command]
 pub fn sync_devices(state: State<'_, AppState>) -> Result<Vec<SyncDevice>, String> {
-    service(&state)?.devices()
+    let mut devices = service(&state)?.devices()?;
+    let library_id = state.active_library_id()?;
+    let bindings = state.device_storage.bindings_for(&library_id);
+    for device in &mut devices {
+        device.destination_folder_id = device.destination.as_deref()
+            .and_then(|destination| destination_folder_id(destination, &bindings));
+    }
+    Ok(devices)
+}
+
+fn destination_folder_id(
+    destination: &str,
+    bindings: &std::collections::HashMap<String, std::path::PathBuf>,
+) -> Option<String> {
+    let destination = std::fs::canonicalize(Path::new(destination)).ok()?;
+    bindings.iter().find_map(|(root_id, root)| {
+        let root = std::fs::canonicalize(root).ok()?;
+        let relative = destination.strip_prefix(root).ok()?;
+        crate::library::make_portable_key(root_id, relative).ok()
+    })
 }
 
 #[tauri::command]

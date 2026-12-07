@@ -10,7 +10,7 @@ export {
 } from "./photo/variants";
 export type { MediaType } from "./photo/media-type";
 export { photoMediaTypes, variantCount, VIDEO_EXTENSIONS } from "./photo/media-type";
-export { sortPhotosOldestFirst } from "./photo/photo-sort";
+export { sortPhotosNewestFirst, sortPhotosOldestFirst } from "./photo/photo-sort";
 export { VariantStore, type VariantPref } from "./photo/variant-store";
 
 export type { Folder } from "./folder/folder";
@@ -46,6 +46,7 @@ export { dateSelectionLabel, matchesDateSelection, UNDATED_KEY } from "./dates/d
 export { DateTreeIndex, type DateTreeNode } from "./dates/date-tree-index";
 export { DatePhotoIndex, type PhotoEnricher } from "./dates/date-photo-index";
 export { getDayGroups, type PhotoDayGroup } from "./dates/day-groups";
+export { getMonthGroups, type PhotoMonthGroup } from "./dates/month-groups";
 
 export {
   PhotoFilter,

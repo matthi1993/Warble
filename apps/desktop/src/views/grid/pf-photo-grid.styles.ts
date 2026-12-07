@@ -126,10 +126,10 @@ export const photoGridStyles = css`
     grid-template-columns: repeat(auto-fill, minmax(max(100px, calc((100% - (var(--pf-grid-cols, 6) - 1) * 10px) / var(--pf-grid-cols, 6))), 1fr));
     gap: 10px;
   }
-  .day-group {
+  .month-group {
     margin-bottom: var(--pf-space-4);
   }
-  .day-heading {
+  .month-heading {
     display: flex;
     align-items: center;
     width: 100%;
@@ -142,23 +142,23 @@ export const photoGridStyles = css`
     text-align: left;
     cursor: pointer;
   }
-  .day-heading:hover {
+  .month-heading:hover {
     color: var(--pf-accent);
   }
-  .day-heading .day-title {
+  .month-heading .month-title {
     font-size: var(--pf-text-sm);
     font-weight: 600;
   }
-  .day-heading .day-count {
+  .month-heading .month-count {
     color: var(--pf-text-muted);
     font-size: var(--pf-text-xs);
   }
-  .day-heading .day-chevron {
+  .month-heading .month-chevron {
     margin-left: auto;
     font-size: var(--pf-text-sm);
     transition: transform var(--pf-transition);
   }
-  .day-heading[aria-expanded="false"] .day-chevron {
+  .month-heading[aria-expanded="false"] .month-chevron {
     transform: rotate(-90deg);
   }
   @container (max-width: 430px) {

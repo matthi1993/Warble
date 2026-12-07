@@ -14,9 +14,10 @@ Each package has one public entry file and knows nothing about Tauri or the app.
 | `@warble/media` | Decoding, thumbnail and preview caches, request priorities | [the HD cache](../../packages/media/src/previews/hd-image-cache.ts) |
 | `@warble/library` | Photos, folders, albums, ratings, EXIF, filtering | [the entry file](../../packages/library/src/index.ts) |
 | `@warble/sync` | Pairing codes, the wire protocol, and the phone's `SyncEngine` | [the sync engine](../../packages/sync/src/sync-engine.ts) |
-| `@warble/ui` | Design tokens, icons, and shared Lit controls used by both apps | [the entry file](../../packages/ui/src/index.ts) |
+| `@warble/viewer` | The photo viewer without UI framework: loading, gestures, zoom, crop, edit state, and shared frame/view options | [the image viewer](../../packages/viewer/src/image-viewer.ts) |
+| `@warble/ui` | Design tokens, icons, and shared Lit controls used by both apps, including `pf-image-canvas` | [the entry file](../../packages/ui/src/index.ts) |
 
-`editing` builds on `render` and `core`. `media`, `library`, and `sync` build on `core`. `render` and `core` depend on nothing.
+`editing` builds on `render` and `core`. `viewer` builds on `editing` and `render`, and `ui` uses `viewer` for the image canvas. Each app sets `PfImageCanvas.dependencies` to say where images and edits come from. `media`, `library`, and `sync` build on `core`. `render` and `core` depend on nothing.
 
 A package reaches the outside world only through interfaces it declares, such as [the image backend](../../packages/media/src/ports/image-backend.ts) or [the edit repository](../../packages/editing/src/ports/edit-repository.ts). The app supplies the implementations.
 
@@ -29,7 +30,7 @@ A package reaches the outside world only through interfaces it declares, such as
 - [Shell](../../apps/desktop/src/shell/shell.ts) holds the sidebar, footer, menus, device controller, and library navigation. [The app element](../../apps/desktop/src/shell/warble-app.ts) renders them.
 - [Views](../../apps/desktop/src/views/) contain the grid, detail panel, full view, and settings.
 - [Editor](../../apps/desktop/src/editor/tool-cards.ts) draws the editing tools and presets.
-- [Viewer](../../apps/desktop/src/viewer/image-viewer.ts) connects loading, gestures, and edit state.
+- [Viewer](../../apps/desktop/src/viewer/) supplies the desktop's image loading and edits to the shared [`@warble/viewer`](../../packages/viewer/src/) and holds the video view.
 - [State](../../apps/desktop/src/state/) holds app-only settings.
 - Reusable visual controls come from [`@warble/ui`](../../packages/ui/src/).
 

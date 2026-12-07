@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { FULL_IMAGE_DELAY_MS } from "@viewer/full-image-upgrade";
+import { FULL_IMAGE_DELAY_MS } from "../src/full-image-upgrade";
 import { fakeBitmap } from "./support/viewer-fakes";
 import { createViewer, installBrowser, settle, uninstallBrowser } from "./support/viewer-harness";
 

@@ -7,11 +7,17 @@ import {
 } from "@warble/library";
 import type { PhotoListController } from "./photo-list-controller";
 import type { ShellState } from "./shell-state";
+import type { SidebarSection } from "./shell-fields";
 import type { SidebarSectionsController } from "./sidebar-sections-controller";
 
 export type FolderSelectionBackend = Pick<PhotoBackend, "getPhotosInFolder"> &
   Pick<FolderBackend, "indexFolderImages"> &
   Pick<WorkspaceBackend, "getLastFolder" | "setLastFolder">;
+
+export interface FolderSelectionOptions {
+  sidebarTopic?: SidebarSection;
+  includeSubfolders?: boolean;
+}
 
 export class FolderSelectionController {
   constructor(
@@ -38,15 +44,16 @@ export class FolderSelectionController {
     await this.select(id, path);
   }
 
-  async select(id: string, path: string): Promise<void> {
+  async select(id: string, path: string, options: FolderSelectionOptions = {}): Promise<void> {
     const state = this.state;
-    this.sections.select("folders");
+    this.sections.select(options.sidebarTopic ?? "folders");
     const name = findFolderByPath(state.imports, path)?.name ?? path.split("/").filter(Boolean).pop() ?? path;
     state.change({
       mode: "folders",
       pendingRestoreFolderPath: null,
       selectedFolderId: id,
       selectedFolderName: name,
+      ...(options.includeSubfolders === undefined ? {} : { includeSubfolders: options.includeSubfolders }),
     });
     this.requestImageIndex(path, state.includeSubfolders);
     const photos = await this.backend.getPhotosInFolder(path, state.includeSubfolders);

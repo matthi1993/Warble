@@ -16,6 +16,7 @@ use tokio::io::AsyncWriteExt;
 use tower_http::cors::CorsLayer;
 use futures_util::StreamExt;
 
+use super::favorites_server;
 use super::manifest::missing_items;
 use super::network::{is_private, lan_endpoints, SYNC_PORT};
 use super::store::SyncStore;
@@ -27,6 +28,10 @@ const RELATIVE_PATH_HEADER: &str = "x-warble-relative-path";
 
 pub struct SyncService {
     pub store: Arc<SyncStore>,
+    /// Serialises the duplicate check, file naming and rename of finished
+    /// uploads, so parallel uploads never claim the same file name.
+    commit_lock: std::sync::Mutex<()>,
+    pub(super) app: tauri::AppHandle,
 }
 
 impl SyncService {
@@ -61,6 +66,8 @@ pub fn start(app: &tauri::App) -> Result<(), String> {
     db_path.push("device-sync.sqlite");
     let service = Arc::new(SyncService {
         store: Arc::new(SyncStore::open(&db_path)?),
+        commit_lock: std::sync::Mutex::new(()),
+        app: app.handle().clone(),
     });
     let state = app.state::<crate::app_state::AppState>();
     *state.sync.lock().map_err(|error| error.to_string())? = Some(Arc::clone(&service));
@@ -83,6 +90,9 @@ pub fn start(app: &tauri::App) -> Result<(), String> {
             .route("/warble/status", get(status))
             .route("/warble/manifest", post(manifest))
             .route("/warble/media", post(upload))
+            .route("/warble/favorites", get(favorites_server::list))
+            .route("/warble/favorites/{id}/hd", get(favorites_server::hd))
+            .route("/warble/favorites/{id}/edits", get(favorites_server::edits))
             .layer(DefaultBodyLimit::disable())
             .layer(CorsLayer::permissive())
             .with_state(service);
@@ -163,7 +173,7 @@ async fn upload(
     let encoded_path = required_header(&headers, RELATIVE_PATH_HEADER)?;
     let relative = percent_decode_str(&encoded_path).decode_utf8().map_err(|_| bad_request("Invalid path".into()))?;
     let relative = safe_relative_path(&relative)?;
-    let mut target = destination.join(&relative);
+    let target = destination.join(&relative);
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent).map_err(internal)?;
     }
@@ -186,25 +196,41 @@ async fn upload(
     if size != expected_size {
         eprintln!("device sync: {} is {size} bytes, phone expected {expected_size}", relative.display());
     }
-    // A retried upload whose first attempt already landed: keep the original file.
-    if service.store.missing(&device_id, &[source_id.clone()]).map_err(internal)?.is_empty() {
-        let _ = tokio::fs::remove_file(&temp).await;
-        return Ok(Json(json!({ "ok": true, "duplicate": true })));
+    match commit_upload(&service, &device_id, &source_id, &temp, target, &destination, size) {
+        Ok(Some(stored_path)) => Ok(Json(json!({ "ok": true, "path": stored_path }))),
+        // A retried upload whose first attempt already landed: keep the original file.
+        Ok(None) => {
+            let _ = tokio::fs::remove_file(&temp).await;
+            Ok(Json(json!({ "ok": true, "duplicate": true })))
+        }
+        Err(error) => {
+            let _ = tokio::fs::remove_file(&temp).await;
+            Err(error)
+        }
+    }
+}
+
+/// Moves a received upload into place under a free name and records it.
+/// Returns None when the item was already recorded. Runs under the commit
+/// lock so parallel uploads never claim the same name or record twice.
+fn commit_upload(
+    service: &SyncService, device_id: &str, source_id: &str, temp: &Path,
+    mut target: PathBuf, destination: &Path, size: i64,
+) -> Result<Option<String>, (StatusCode, String)> {
+    let _guard = service.commit_lock.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    if service.store.missing(device_id, &[source_id.to_owned()]).map_err(internal)?.is_empty() {
+        return Ok(None);
     }
     if target.exists() {
-        target = collision_path(&target, &source_id);
+        target = collision_path(&target, source_id);
         while target.exists() {
             target = collision_path(&target, &uuid::Uuid::new_v4().to_string());
         }
     }
-    if let Err(error) = tokio::fs::rename(&temp, &target).await {
-        let _ = tokio::fs::remove_file(&temp).await;
-        return Err(internal(error));
-    }
-    let stored_path = target.strip_prefix(&destination).unwrap_or(&target).to_string_lossy();
-    service.store.mark_synced(&device_id, &source_id, &stored_path, size)
-        .map_err(internal)?;
-    Ok(Json(json!({ "ok": true, "path": stored_path })))
+    std::fs::rename(temp, &target).map_err(internal)?;
+    let stored_path = target.strip_prefix(destination).unwrap_or(&target).to_string_lossy().into_owned();
+    service.store.mark_synced(device_id, source_id, &stored_path, size).map_err(internal)?;
+    Ok(Some(stored_path))
 }
 
 /// Streams the request body into `temp`, returning the byte count.
@@ -221,7 +247,7 @@ async fn receive(body: Body, temp: &Path) -> Result<i64, (StatusCode, String)> {
     Ok(size)
 }
 
-fn authenticate(service: &SyncService, headers: &HeaderMap) -> Result<(String, String, Option<String>), (StatusCode, String)> {
+pub(super) fn authenticate(service: &SyncService, headers: &HeaderMap) -> Result<(String, String, Option<String>), (StatusCode, String)> {
     let token = headers.get("authorization")
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
@@ -253,11 +279,11 @@ fn collision_path(path: &Path, source_id: &str) -> PathBuf {
     })
 }
 
-fn reject_remote(ip: IpAddr) -> Result<(), (StatusCode, String)> {
+pub(super) fn reject_remote(ip: IpAddr) -> Result<(), (StatusCode, String)> {
     if is_private(&ip) { Ok(()) } else { Err((StatusCode::FORBIDDEN, "Same-network access only".into())) }
 }
 
 fn bad_request(error: String) -> (StatusCode, String) { (StatusCode::BAD_REQUEST, error) }
-fn internal<E: std::fmt::Display>(error: E) -> (StatusCode, String) {
+pub(super) fn internal<E: std::fmt::Display>(error: E) -> (StatusCode, String) {
     (StatusCode::INTERNAL_SERVER_ERROR, error.to_string())
 }

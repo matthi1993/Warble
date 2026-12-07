@@ -6,6 +6,9 @@ const COMMANDS: &[&str] = &[
     "request",
     "upload",
     "device_name",
+    "configure_background",
+    "sync_favorites",
+    "list_favorites",
 ];
 
 fn main() {

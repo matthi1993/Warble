@@ -12,6 +12,10 @@ export class FakeServer implements SyncHttp {
   manifestCalls = 0;
   failNextUploads = 0;
   rejectMedia = new Set<string>();
+  /** When set, uploads take this long, so overlapping uploads can be observed. */
+  uploadLatencyMs = 0;
+  inFlight = 0;
+  maxInFlight = 0;
   /** Called on every upload, e.g. to observe ordering. */
   onUpload: (mediaId: string) => void = () => undefined;
 
@@ -47,6 +51,10 @@ export class FakeServer implements SyncHttp {
       throw new TypeError("Connection reset");
     }
     this.onUpload(request.mediaId);
+    this.inFlight += 1;
+    this.maxInFlight = Math.max(this.maxInFlight, this.inFlight);
+    if (this.uploadLatencyMs > 0) await new Promise((resolve) => setTimeout(resolve, this.uploadLatencyMs));
+    this.inFlight -= 1;
     if (this.rejectMedia.has(request.mediaId)) return { status: 0, body: "Media could not be read" };
     const sourceId = request.headers["x-warble-source-id"];
     this.stored.set(sourceId, Number(request.headers["x-warble-size"]));
@@ -73,7 +81,10 @@ export class FakeMedia implements MediaLibrary {
 
   async list(albumIds: string[]): Promise<MediaItem[]> {
     this.listCalls.push(albumIds);
-    return this.items.filter((item) => albumIds.some((id) => this.inAlbum(id).includes(item)));
+    return this.items.flatMap((item) => {
+      const albumId = albumIds.find((id) => this.inAlbum(id).includes(item));
+      return albumId ? [{ ...item, albumId }] : [];
+    });
   }
 
   private inAlbum(id: string): MediaItem[] {
@@ -99,7 +110,7 @@ export class MemoryStorage implements SyncStorage {
 }
 
 export function photo(id: string, modifiedAt = 1): MediaItem {
-  return { id, name: `IMG_${id}.jpg`, album: "Camera", size: 100, mimeType: "image/jpeg", modifiedAt };
+  return { id, name: `IMG_${id}.jpg`, albumId: CAMERA_ROLL_ID, album: "Camera", size: 100, mimeType: "image/jpeg", modifiedAt };
 }
 
 function ok(body: string): HttpResponse {

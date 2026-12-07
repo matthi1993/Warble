@@ -1,6 +1,8 @@
 import type { SyncBackend } from "@app/platform/sync-backend";
 import type { LibraryBackend } from "@warble/library";
+import { buildFolderForest, findFolderByPath } from "@warble/library";
 import type { Dialogs } from "@app/platform/desktop";
+import type { FolderSelectionController } from "./folder-selection-controller";
 import type { ShellState } from "./shell-state";
 
 export class DevicesController {
@@ -12,6 +14,7 @@ export class DevicesController {
     private readonly backend: SyncBackend,
     private readonly library: Pick<LibraryBackend, "importFolders">,
     private readonly dialogs: Pick<Dialogs, "confirm" | "message">,
+    private readonly folderSelection: Pick<FolderSelectionController, "select">,
   ) {}
 
   async start(): Promise<void> {
@@ -34,6 +37,23 @@ export class DevicesController {
 
   closePairing(): void {
     this.state.change({ syncPairing: null });
+  }
+
+  async select(deviceId: string): Promise<void> {
+    const device = this.state.syncDevices.find((candidate) => candidate.id === deviceId);
+    if (!device?.destination) return;
+    const folder = device.destinationFolderId
+      ? findFolderByPath(buildFolderForest(this.state.imports), device.destinationFolderId)
+      : null;
+    if (!folder) {
+      this.showError(`Could not open ${device.name}'s sync folder`, "The folder is no longer imported");
+      return;
+    }
+    this.state.change({ syncError: "", mobileSidebarOpen: false });
+    await this.folderSelection.select(folder.id, folder.path, {
+      sidebarTopic: "devices",
+      includeSubfolders: true,
+    });
   }
 
   async approve(deviceId: string): Promise<void> {

@@ -5,7 +5,7 @@ import { VideoSources } from "@warble/media";
 import { app } from "@app/composition/app";
 import { currentSelection } from "@app/views/full-view/variant-selector";
 import "@warble/ui/controls/pf-icon-button";
-import "@viewer/pf-image-canvas";
+import "@viewer/image-canvas";
 import "@viewer/pf-video-view";
 import { DetailPanelController } from "./detail-panel-controller";
 import { detailPanelStyles } from "./pf-detail-panel.styles";

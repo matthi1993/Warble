@@ -1,9 +1,12 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { MediaAlbum } from "@warble/sync";
+import type { FolderProgress, MediaAlbum } from "@warble/sync";
 import "@warble/ui/icons/pf-icon";
 
-/** Checklist of phone folders; emits `album-toggle` with `{ id, selected }`. */
+/**
+ * Checklist of phone folders with how much of each selected folder is on the
+ * computer; emits `album-toggle` with `{ id, selected }`.
+ */
 @customElement("lark-folder-list")
 export class LarkFolderList extends LitElement {
   static styles = css`
@@ -33,7 +36,17 @@ export class LarkFolderList extends LitElement {
       accent-color: var(--pf-accent);
     }
     pf-icon { color: var(--pf-text-muted); }
-    .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .synced {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--pf-space-1);
+      color: var(--pf-text-subtle);
+      font-size: var(--pf-text-sm);
+      font-variant-numeric: tabular-nums;
+    }
+    .synced[data-done] { color: #22c55e; }
     .count {
       color: var(--pf-text-subtle);
       font-size: var(--pf-text-sm);
@@ -45,6 +58,8 @@ export class LarkFolderList extends LitElement {
   /** null while loading. */
   @property({ attribute: false }) albums: MediaAlbum[] | null = null;
   @property({ attribute: false }) selected: string[] = [];
+  /** Album id → synced counts from the latest sync cycle. */
+  @property({ attribute: false }) progress: Record<string, FolderProgress> = {};
 
   render() {
     if (this.albums === null) return html`<p class="empty">Loading folders…</p>`;
@@ -60,13 +75,26 @@ export class LarkFolderList extends LitElement {
               <input type="checkbox" .checked=${selected.has(album.id)}
                 @change=${(event: Event) => this.toggle(album.id, (event.target as HTMLInputElement).checked)} />
               <pf-icon name=${album.cameraRoll ? "image" : "folder"}></pf-icon>
-              <span class="name">${album.name}</span>
+              <span class="text">
+                <span class="name">${album.name}</span>
+                ${selected.has(album.id) ? this.syncedLine(this.progress[album.id]) : nothing}
+              </span>
               <span class="count">${album.count}</span>
             </label>
           </li>
         `)}
       </ul>
       ${selected.size === 0 ? html`<p class="empty">Choose at least one folder to sync.</p>` : nothing}
+    `;
+  }
+
+  private syncedLine(progress: FolderProgress | undefined) {
+    if (!progress) return nothing;
+    const done = progress.total > 0 && progress.synced === progress.total;
+    return html`
+      <span class="synced" ?data-done=${done}>
+        ${done ? html`<pf-icon name="check"></pf-icon>All synced` : `${progress.synced} of ${progress.total} synced`}
+      </span>
     `;
   }
 

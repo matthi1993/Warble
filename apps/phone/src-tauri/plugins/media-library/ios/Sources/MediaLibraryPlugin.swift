@@ -66,18 +66,19 @@ final class MediaLibraryPlugin: Plugin {
     queue.async {
       var seen = Set<String>()
       var items: [[String: Any]] = []
-      let collect = { (assets: PHFetchResult<PHAsset>, album: String) in
+      let collect = { (assets: PHFetchResult<PHAsset>, albumId: String, album: String) in
         assets.enumerateObjects { asset, _, _ in
-          guard !seen.contains(asset.localIdentifier), let item = Self.describe(asset, album: album) else { return }
+          guard !seen.contains(asset.localIdentifier),
+                let item = Self.describe(asset, albumId: albumId, album: album) else { return }
           seen.insert(asset.localIdentifier)
           items.append(item)
         }
       }
       for id in args.albumIds {
         if id == Self.cameraRollId {
-          collect(PHAsset.fetchAssets(with: Self.mediaOptions()), "Camera Roll")
+          collect(PHAsset.fetchAssets(with: Self.mediaOptions()), id, "Camera Roll")
         } else if let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [id], options: nil).firstObject {
-          collect(PHAsset.fetchAssets(in: collection, options: Self.mediaOptions()), collection.localizedTitle ?? "Album")
+          collect(PHAsset.fetchAssets(in: collection, options: Self.mediaOptions()), id, collection.localizedTitle ?? "Album")
         }
       }
       invoke.resolve(["items": items])
@@ -91,14 +92,14 @@ final class MediaLibraryPlugin: Plugin {
     return options
   }
 
-  private static func describe(_ asset: PHAsset, album: String) -> [String: Any]? {
+  private static func describe(_ asset: PHAsset, albumId: String, album: String) -> [String: Any]? {
     guard let resource = primaryResource(asset) else { return nil }
     let size = (resource.value(forKey: "fileSize") as? NSNumber)?.int64Value ?? 0
     guard size > 0 else { return nil }
     let mime = UTType(resource.uniformTypeIdentifier)?.preferredMIMEType ?? "application/octet-stream"
     let modified = asset.modificationDate ?? asset.creationDate ?? Date(timeIntervalSince1970: 0)
     return [
-      "id": asset.localIdentifier, "name": resource.originalFilename, "album": album,
+      "id": asset.localIdentifier, "name": resource.originalFilename, "albumId": albumId, "album": album,
       "size": size, "mimeType": mime, "modifiedAt": Int64(modified.timeIntervalSince1970 * 1000),
     ]
   }
@@ -151,6 +152,20 @@ final class MediaLibraryPlugin: Plugin {
         Self.finish(invoke, data: data, response: response, error: error)
       }.resume()
     }
+  }
+
+  /// Background sync is Android-only; iOS suspends the app when it leaves the screen.
+  @objc func configureBackground(_ invoke: Invoke) {
+    invoke.resolve()
+  }
+
+  /// Favorites mirroring is Android-only for now.
+  @objc func syncFavorites(_ invoke: Invoke) {
+    invoke.resolve(["changed": false])
+  }
+
+  @objc func listFavorites(_ invoke: Invoke) {
+    invoke.resolve(["items": [Any]()])
   }
 
   @objc func deviceName(_ invoke: Invoke) {

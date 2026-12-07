@@ -1,9 +1,7 @@
 import type { EditorCanvas } from "@warble/editing";
+import type { JpegExportOptions } from "@warble/viewer";
 
-export interface JpegExportOptions {
-  readonly includeStyle: boolean;
-  readonly includeFrame: boolean;
-}
+export type { JpegExportOptions };
 
 export interface FullViewCanvas extends EditorCanvas {
   readonly path: string | null;

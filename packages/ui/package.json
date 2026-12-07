@@ -12,6 +12,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
+    "@warble/render": "workspace:*",
+    "@warble/viewer": "workspace:*",
     "lit": "^3.2.0"
   }
 }

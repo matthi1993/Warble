@@ -11,6 +11,9 @@ Read the photo library and send media to the paired computer.
 - `allow-request`
 - `allow-upload`
 - `allow-device-name`
+- `allow-configure-background`
+- `allow-sync-favorites`
+- `allow-list-favorites`
 
 ## Permission Table
 
@@ -20,6 +23,32 @@ Read the photo library and send media to the paired computer.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`media-library:allow-configure-background`
+
+</td>
+<td>
+
+Enables the configure_background command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`media-library:deny-configure-background`
+
+</td>
+<td>
+
+Denies the configure_background command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -102,6 +131,32 @@ Denies the list_albums command without any pre-configured scope.
 <tr>
 <td>
 
+`media-library:allow-list-favorites`
+
+</td>
+<td>
+
+Enables the list_favorites command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`media-library:deny-list-favorites`
+
+</td>
+<td>
+
+Denies the list_favorites command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `media-library:allow-list-media`
 
 </td>
@@ -173,6 +228,32 @@ Enables the request_access command without any pre-configured scope.
 <td>
 
 Denies the request_access command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`media-library:allow-sync-favorites`
+
+</td>
+<td>
+
+Enables the sync_favorites command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`media-library:deny-sync-favorites`
+
+</td>
+<td>
+
+Denies the sync_favorites command without any pre-configured scope.
 
 </td>
 </tr>

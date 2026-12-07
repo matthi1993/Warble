@@ -53,6 +53,9 @@ importers:
       '@warble/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@warble/viewer':
+        specifier: workspace:*
+        version: link:../../packages/viewer
       lit:
         specifier: ^3.2.0
         version: 3.3.2
@@ -78,12 +81,21 @@ importers:
       '@warble/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@warble/editing':
+        specifier: workspace:*
+        version: link:../../packages/editing
+      '@warble/render':
+        specifier: workspace:*
+        version: link:../../packages/render
       '@warble/sync':
         specifier: workspace:*
         version: link:../../packages/sync
       '@warble/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@warble/viewer':
+        specifier: workspace:*
+        version: link:../../packages/viewer
       lit:
         specifier: ^3.2.0
         version: 3.3.2
@@ -125,9 +137,24 @@ importers:
 
   packages/ui:
     dependencies:
+      '@warble/render':
+        specifier: workspace:*
+        version: link:../render
+      '@warble/viewer':
+        specifier: workspace:*
+        version: link:../viewer
       lit:
         specifier: ^3.2.0
         version: 3.3.2
+
+  packages/viewer:
+    dependencies:
+      '@warble/editing':
+        specifier: workspace:*
+        version: link:../editing
+      '@warble/render':
+        specifier: workspace:*
+        version: link:../render
 
 packages:
 

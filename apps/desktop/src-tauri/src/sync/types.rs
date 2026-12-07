@@ -16,6 +16,7 @@ pub struct SyncDevice {
     pub name: String,
     pub state: String,
     pub destination: Option<String>,
+    pub destination_folder_id: Option<String>,
     pub synced_count: i64,
     pub last_seen_at: Option<i64>,
 }

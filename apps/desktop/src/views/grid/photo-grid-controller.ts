@@ -1,7 +1,7 @@
 import type { Photo } from "@warble/library";
 import { GridColumnsController, type ColumnStorage } from "./grid-columns-controller";
-import { GridDaysController } from "./grid-days-controller";
 import { GridFilterController, type FilterRatings } from "./grid-filter-controller";
+import { GridMonthsController } from "./grid-months-controller";
 import { GridSelectionController, type SelectionLayout } from "./grid-selection-controller";
 
 export interface PhotoGridHost {
@@ -28,7 +28,7 @@ export interface PhotoGridChanges {
 export class PhotoGridController {
   readonly columns: GridColumnsController;
   readonly filters: GridFilterController;
-  readonly days: GridDaysController;
+  readonly months: GridMonthsController;
   readonly selection: GridSelectionController;
   private renderedPaths = new Set<string>();
 
@@ -38,10 +38,10 @@ export class PhotoGridController {
   ) {
     this.columns = new GridColumnsController(host, dependencies.storage);
     this.filters = new GridFilterController(host, dependencies.ratings, () =>
-      this.days.resetVisiblePhotoPages(),
+      this.months.resetVisiblePhotoPages(),
     );
-    this.days = new GridDaysController(host, () => this.filteredPhotos);
-    this.selection = new GridSelectionController(host, this.days, dependencies.layout);
+    this.months = new GridMonthsController(host, () => this.filteredPhotos);
+    this.selection = new GridSelectionController(host, this.months, dependencies.layout);
   }
 
   get filteredPhotos(): Photo[] {
@@ -62,7 +62,7 @@ export class PhotoGridController {
 
   hostUpdated(changes: PhotoGridChanges): void {
     if (changes.photos && this.photoSetChanged()) {
-      this.days.reset();
+      this.months.reset();
       this.selection.resetToPrimary();
     }
     if (changes.selectedPath) this.selection.followPrimary();

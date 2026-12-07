@@ -91,6 +91,11 @@ export class PfFolderTreeItem extends LitElement {
       font-size: var(--pf-text-xs);
       font-variant-numeric: tabular-nums;
     }
+    .sync-icon {
+      flex: 0 0 auto;
+      color: var(--pf-accent);
+      font-size: 0.85rem;
+    }
     .children {
       padding-left: var(--pf-space-3);
       margin-top: 2px;
@@ -108,6 +113,9 @@ export class PfFolderTreeItem extends LitElement {
 
   @property({ attribute: false })
   photoCounts: Readonly<Record<string, number>> = {};
+
+  @property({ attribute: false })
+  syncDeviceNames: Readonly<Record<string, string[]>> = {};
 
   @state()
   private expanded = false;
@@ -200,6 +208,8 @@ export class PfFolderTreeItem extends LitElement {
     const hasChildren = this.folder.children.length > 0;
     const isSelected = this.selectedId === this.folder.id;
     const label = this.folder.name;
+    const syncDevices = this.syncDeviceNames[this.folder.path] ?? [];
+    const syncTitle = `Sync folder for ${syncDevices.join(", ")}`;
     return html`
       <div
         class="row ${isSelected ? "selected" : ""} ${this.isRoot ? "root" : ""} ${this.folder.available ? "" : "unavailable"}"
@@ -218,6 +228,10 @@ export class PfFolderTreeItem extends LitElement {
           : html`<span class="chevron placeholder">·</span>`}
         <pf-icon class="folder-icon" name="folder"></pf-icon>
         <span class="name" title=${this.folder.path}>${label}</span>
+        ${syncDevices.length
+          ? html`<pf-icon class="sync-icon" name="smartphone" title=${syncTitle}
+              aria-label=${syncTitle}></pf-icon>`
+          : null}
         <span class="count" title="Photos including subfolders">${this.photoCounts[this.folder.id]?.toLocaleString() ?? "…"}</span>
         ${this.folder.scanning
           ? html`<span class="spinner" title="Scanning folder" aria-label="Scanning folder"></span>`
@@ -231,6 +245,7 @@ export class PfFolderTreeItem extends LitElement {
                 <pf-folder-tree-item
                   .folder=${child}
                   .photoCounts=${this.photoCounts}
+                  .syncDeviceNames=${this.syncDeviceNames}
                   selected-id=${this.selectedId ?? ""}
                 ></pf-folder-tree-item>
               `

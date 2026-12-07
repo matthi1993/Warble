@@ -109,6 +109,7 @@ export class WarbleApp extends LitElement {
           @album-context-menu=${(event: CustomEvent) => shell.menus.openAlbumMenu(event.detail)}
           @album-create=${() => shell.albums.openDialog("new")}
           @device-add=${() => shell.devices.add()}
+          @device-select=${(event: CustomEvent<string>) => shell.devices.select(event.detail)}
           @device-approve=${(event: CustomEvent<string>) => shell.devices.approve(event.detail)}
           @device-remove=${(event: CustomEvent<string>) => shell.devices.remove(event.detail)}></pf-app-sidebar>
         <pf-device-pairing-dialog .pairing=${shell.state.syncPairing}

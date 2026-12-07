@@ -14,4 +14,4 @@ Start in [the detail panel](../../apps/desktop/src/views/detail/pf-detail-panel.
 
 The grid loads thumbnails; larger previews arrive when a photo is opened. RAW viewing uses an embedded preview when available. The footer shows active image and library work, while Settings controls parallel workers, preview quality, and cache limits.
 
-Start in [the image canvas](../../apps/desktop/src/viewer/pf-image-canvas.ts) for display. See [Background work](04-background-work.md) for what loads first and [Images and background work](../02-technical/03-images-and-background-work.md) for implementation.
+Start in [the image canvas](../../packages/ui/src/viewer/pf-image-canvas.ts) for display. See [Background work](04-background-work.md) for what loads first and [Images and background work](../02-technical/03-images-and-background-work.md) for implementation.

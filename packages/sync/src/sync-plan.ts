@@ -8,6 +8,9 @@ export const SYNC_WINDOW = 50;
 
 export interface QueuedUpload { item: MediaItem; sourceId: string }
 
+/** How many items of one album the computer has confirmed. */
+export interface FolderProgress { synced: number; total: number }
+
 export interface WindowContext {
   api: SyncApi;
   media: MediaLibrary;
@@ -16,6 +19,8 @@ export interface WindowContext {
   token: string;
   /** Media ids that failed this session and should not be retried yet. */
   skip: ReadonlySet<string>;
+  /** Ask about confirmed items too; any the computer lost are queued again. */
+  recheck: boolean;
   /** Throws when the cycle became stale (connection changed, approval revoked). */
   guard(): void;
   persist(): void;
@@ -23,8 +28,9 @@ export interface WindowContext {
 
 /**
  * Fingerprints the window's new media (cached by id/size/mtime), then asks
- * the computer which of the not-yet-confirmed items it is missing. Items it
- * already has are recorded as synced; the rest are returned for upload.
+ * the computer which of the not-yet-confirmed items (all items when
+ * rechecking) it is missing. Items it has are recorded as synced; the rest
+ * lose their confirmation and are returned for upload.
  */
 export async function prepareWindow(context: WindowContext, window: MediaItem[]): Promise<QueuedUpload[]> {
   const { snapshot } = context;
@@ -42,7 +48,8 @@ export async function prepareWindow(context: WindowContext, window: MediaItem[])
   const candidates: QueuedUpload[] = [];
   for (const item of window) {
     const sourceId = fingerprints[mediaKey(item)];
-    if (!sourceId || synced.has(sourceId) || seen.has(sourceId) || context.skip.has(item.id)) continue;
+    if (!sourceId || seen.has(sourceId) || context.skip.has(item.id)) continue;
+    if (synced.has(sourceId) && !context.recheck) continue;
     seen.add(sourceId);
     candidates.push({ item, sourceId });
   }
@@ -55,11 +62,22 @@ export async function prepareWindow(context: WindowContext, window: MediaItem[])
   if (response.state !== "connected") throw new SyncCycleStale();
   const missing = new Set(response.missing);
   const present = candidates.filter(({ sourceId }) => !missing.has(sourceId)).map(({ sourceId }) => sourceId);
-  if (present.length > 0) {
-    snapshot.synced = [...new Set([...snapshot.synced, ...present])];
-    context.persist();
-  }
+  snapshot.synced = [...new Set([...snapshot.synced.filter((id) => !missing.has(id)), ...present])];
+  context.persist();
   return candidates.filter(({ sourceId }) => missing.has(sourceId));
+}
+
+/** Per-album counts of listed items and those the computer has confirmed. */
+export function folderProgress(snapshot: SyncSnapshot, items: MediaItem[]): Record<string, FolderProgress> {
+  const synced = new Set(snapshot.synced);
+  const folders: Record<string, FolderProgress> = {};
+  for (const item of items) {
+    const folder = folders[item.albumId] ??= { synced: 0, total: 0 };
+    folder.total += 1;
+    const sourceId = snapshot.fingerprints[mediaKey(item)];
+    if (sourceId && synced.has(sourceId)) folder.synced += 1;
+  }
+  return folders;
 }
 
 /** Forget fingerprints and confirmations of media no longer in the selected albums. */

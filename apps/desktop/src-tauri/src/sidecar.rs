@@ -134,7 +134,7 @@ pub fn legacy_warble_path(source: &Path) -> PathBuf {
     append_filename(source, ".warble.json")
 }
 
-fn existing_warble_path(source: &Path) -> PathBuf {
+pub fn existing_warble_path(source: &Path) -> PathBuf {
     let hidden = warble_path(source);
     if hidden.exists() {
         hidden
@@ -216,6 +216,20 @@ pub fn write_edits(source: &Path, edits: &PhotoEdits) -> Result<(), String> {
 /// retained when image bytes change, unlike cached EXIF.
 pub fn read_effects(source: &Path) -> Option<Option<serde_json::Value>> {
     Some(read_warble(source)?.effects)
+}
+
+/// Edits and effects for sharing with other devices. Like `read_effects`,
+/// they stay valid when the image bytes change. Style/frame modes other than
+/// "custom" are normalised to "global".
+pub fn read_portable(source: &Path) -> Option<(PhotoEdits, Option<serde_json::Value>)> {
+    let sidecar = read_warble(source)?;
+    let mut edits = sidecar.edits;
+    for mode in [&mut edits.style_mode, &mut edits.frame_mode] {
+        if mode != "custom" {
+            *mode = "global".to_string();
+        }
+    }
+    Some((edits, sidecar.effects))
 }
 
 /// Persist per-photo sharpening/grain (whose detailed schema is owned by the
