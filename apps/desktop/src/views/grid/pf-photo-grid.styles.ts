@@ -125,7 +125,7 @@ export const photoGridStyles = css`
   .grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(max(100px, calc((100% - (var(--pf-grid-cols, 6) - 1) * 10px) / var(--pf-grid-cols, 6))), 1fr));
-    gap: 10px;
+    gap: 0;
   }
   .month-group {
     margin-bottom: var(--pf-space-4);

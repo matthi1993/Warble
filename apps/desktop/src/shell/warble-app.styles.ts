@@ -98,8 +98,8 @@ export const warbleAppStyles = css`
   aside.detail {
     grid-area: detail;
     margin: var(--pf-space-3) var(--pf-space-3) var(--pf-space-2) 0;
-    border: 1px solid var(--pf-border);
     border-radius: var(--pf-radius-lg);
+    border-left: 1px solid var(--pf-border);
     overflow: hidden;
     min-width: 0;
   }

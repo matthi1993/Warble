@@ -88,8 +88,8 @@ export class PfFolderTreeItem extends LitElement {
     .grow { flex: 1 0 0; }
     .analysis-dot {
       flex: 0 0 auto;
-      width: 7px;
-      height: 7px;
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
       background: #f58a1f;
     }

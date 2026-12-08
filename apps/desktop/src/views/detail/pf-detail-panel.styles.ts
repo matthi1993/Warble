@@ -5,15 +5,12 @@ export const detailPanelStyles = css`
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--pf-surface);
     color: var(--pf-text);
     overflow: hidden;
   }
   .image-wrap {
     flex: 0 0 auto;
     position: relative;
-    background: var(--pf-surface);
-    padding: var(--pf-space-3);
     min-height: 0;
     height: min(34vh, 260px);
   }
@@ -22,7 +19,6 @@ export const detailPanelStyles = css`
     height: 100%;
     border-radius: var(--pf-radius-md);
     overflow: hidden;
-    background: var(--pf-surface-2);
   }
   .expand-btn {
     position: absolute;

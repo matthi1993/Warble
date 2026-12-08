@@ -140,7 +140,6 @@ export class PfThumbnailCard extends LitElement {
           ${this.renderBadge()}
           <pf-rating-overlay .path=${this.path}></pf-rating-overlay>
         </div>
-        <div class="filename" title=${this.filename}>${this.filename}</div>
       </div>
     `;
   }

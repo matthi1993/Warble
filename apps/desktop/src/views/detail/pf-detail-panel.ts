@@ -73,9 +73,6 @@ export class PfDetailPanel extends LitElement {
       <div class="image-wrap">
         <pf-image-canvas .path=${null} fit="contain" background="transparent"></pf-image-canvas>
       </div>
-      <div class="meta">
-        <div class="filename" style="color: var(--pf-text-muted); font-weight: 400;">No photo selected</div>
-      </div>
     `;
   }
 
@@ -161,10 +158,6 @@ export class PfDetailPanel extends LitElement {
           <h3>${section.title}</h3>
           <dl>${section.rows.map((row) => html`<div class="info-row"><dt>${row.label}</dt><dd>${row.value}</dd></div>`)}</dl>
         </section>`)}
-        <div class="info-section">
-          <h3>File path</h3>
-          <div class="path">${photo.path}</div>
-        </div>
       </div>
     `;
   }

@@ -10,8 +10,7 @@ export const thumbnailCardStyles = css`
     flex-direction: column;
     align-items: stretch;
     gap: 0;
-    padding: 4px;
-    border-radius: var(--pf-radius-md);
+    border-radius: 0;
     background: var(--pf-surface-2);
     border: 1px solid var(--pf-border);
     cursor: pointer;
@@ -26,7 +25,6 @@ export const thumbnailCardStyles = css`
   }
   :host([selected]) .card {
     border-color: var(--pf-accent);
-    box-shadow: 0 0 0 1px var(--pf-accent);
   }
   .selection-check {
     position: absolute;
@@ -37,7 +35,6 @@ export const thumbnailCardStyles = css`
     height: 17px;
     display: grid;
     place-items: center;
-    border-radius: 2px;
     background: #f58a1f;
     color: #fff;
     font-size: 13px;
@@ -46,19 +43,19 @@ export const thumbnailCardStyles = css`
   }
   .indicators {
     position: absolute;
-    left: 6px;
-    bottom: 6px;
-    z-index: 2;
+    left: 0;
+    bottom: 0;
+    padding: 6px;
+    z-index: 0;
     display: flex;
     align-items: center;
     gap: 5px;
   }
   .analysis-dot {
-    width: 9px;
-    height: 9px;
+    width: 5px;
+    height: 5px;
     border-radius: 50%;
     background: #f58a1f;
-    box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55);
   }
   .hidden-indicator {
     width: 18px;
@@ -76,21 +73,20 @@ export const thumbnailCardStyles = css`
     align-items: center;
     justify-content: center;
     background: var(--pf-bg);
-    border-radius: var(--pf-radius-sm);
     overflow: hidden;
     position: relative;
     color: var(--pf-text-subtle);
   }
   .thumb img {
-    width: 100%;
-    height: 100%;
+    width: 105%;
+    height: 105%;
     object-fit: cover;
     display: block;
     -webkit-user-drag: none;
   }
   .thumb video {
-    width: 100%;
-    height: 100%;
+    width: 105%;
+    height: 105%;
     object-fit: cover;
     pointer-events: none;
   }
