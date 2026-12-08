@@ -1,15 +1,15 @@
 # Background work
 
-Warble prepares a photo when you need it rather than loading the whole library at once.
+Warble loads the saved catalog and metadata index first, then prepares missing data as needed.
 
 ## What appears first
 
-The folder tree appears before its photos are fully processed. When you open a folder, the grid can show photos while metadata and thumbnails are still arriving. Opening a photo asks for a larger preview; you do not have to wait for the rest of the folder.
+The folder tree, photo list, Days view, and filters can appear from SQLite. The grid does not wait for every image to be opened.
 
-Start in [the library photos controller](../../app/src/shell/library-photos-controller.ts) for folder loading and [the image loader](../../app/src/viewer/image-loader.ts) for the open photo.
+If metadata is missing or stale, Warble reads it in the background. A photo opened by the user gets a larger preview immediately.
 
 ## What gets attention
 
-The photo you are viewing comes before visible grid thumbnails. Filter metadata and preparation of thumbnails you have not viewed yet run in the background. If you change folders or move to another photo, work for the old selection can be cancelled. A previously prepared image can be reused.
+The open photo comes first, then visible thumbnails. Missing metadata and thumbnail warmup run in the background. Obsolete work is cancelled when the selection changes.
 
-The footer shows the most important active work; Details shows active and recent tasks. See [Images and background work](../02-technical/03-images-and-background-work.md) for how work is queued and run.
+The footer and Details show active tasks. See [Images and background work](../02-technical/03-images-and-background-work.md) for priorities.

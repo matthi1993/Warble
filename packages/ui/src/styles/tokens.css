@@ -1,0 +1,156 @@
+/* Design tokens — Warble (Australian magpie) palette: deep black, crisp
+   white, with a vibrant orange "shutter eye" accent inspired by the
+   logo. Custom properties on :root cascade through shadow DOM, so Lit
+   components reference them directly via var(--pf-…). */
+
+:root {
+  --wa-color-surface-raised: var(--pf-surface);
+  --wa-color-surface-default: var(--pf-surface);
+  --wa-color-surface-lowered: var(--pf-surface-2);
+  --wa-color-surface-border: var(--pf-border);
+  --wa-color-text-normal: var(--pf-text);
+  --wa-color-text-quiet: var(--pf-text-muted);
+  --wa-color-focus: var(--pf-accent);
+  --wa-color-brand-fill-quiet: var(--pf-accent-soft);
+  --wa-color-brand-fill-normal: var(--pf-accent-soft);
+  --wa-color-brand-fill-loud: var(--pf-accent);
+  --wa-color-brand-border-normal: var(--pf-accent);
+  --wa-color-brand-border-loud: var(--pf-accent);
+  --wa-color-brand-on-quiet: var(--pf-accent);
+  --wa-color-brand-on-normal: var(--pf-accent);
+  --wa-color-brand-on-loud: var(--pf-on-accent);
+  --wa-color-neutral-fill-quiet: var(--pf-surface-2);
+  --wa-color-neutral-fill-normal: var(--pf-surface-2);
+  --wa-color-neutral-border-quiet: var(--pf-border);
+  --wa-color-neutral-border-normal: var(--pf-border-strong);
+  --wa-color-neutral-on-quiet: var(--pf-text);
+  --wa-color-neutral-on-normal: var(--pf-text);
+  --wa-color-neutral-fill-loud: var(--pf-surface-2);
+  --wa-color-neutral-border-loud: var(--pf-border-strong);
+  --wa-color-neutral-on-loud: var(--pf-text);
+  --wa-form-control-background-color: var(--pf-surface-2);
+  --wa-form-control-border-color: var(--pf-border);
+  --wa-form-control-value-color: var(--pf-text);
+  --wa-form-control-label-color: var(--pf-text-muted);
+  --wa-border-radius-scale: 0.35;
+  --wa-font-family-body: var(--pf-font-sans);
+  --wa-font-family-heading: var(--pf-font-serif);
+
+  /* Spacing */
+  --pf-space-1: 0.25rem;
+  --pf-space-2: 0.5rem;
+  --pf-space-3: 0.75rem;
+  --pf-space-4: 1rem;
+  --pf-space-5: 1.25rem;
+  --pf-space-6: 1.5rem;
+
+  /* Radii */
+  --pf-radius-sm: 2px;
+  --pf-radius-md: 3px;
+  --pf-radius-lg: 4px;
+
+  /* Typography */
+  --pf-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    Inter, sans-serif;
+  --pf-font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+    "Noto Serif", Georgia, serif;
+  --pf-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --pf-text-xs: 0.7rem;
+  --pf-text-sm: 0.8125rem;
+  --pf-text-base: 0.9375rem;
+  --pf-text-lg: 1.0625rem;
+  --pf-text-xl: 1.25rem;
+
+  /* Shadows */
+  --pf-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --pf-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.12);
+
+  /* Motion */
+  --pf-transition: 140ms ease;
+}
+
+/* Light theme — magpie white side: clean off-white plumage with
+   black ink and an orange-eye accent. */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --pf-bg: #f5f5f4;
+  --pf-surface: #ffffff;
+  --pf-surface-2: #ebebe9;
+  --pf-surface-hover: rgba(234, 88, 12, 0.08);
+
+  --pf-border: #d4d4d2;
+  --pf-border-strong: #a8a8a4;
+
+  --pf-text: #0a0a0a;
+  --pf-text-muted: #525252;
+  --pf-text-subtle: #737373;
+
+  --pf-accent: #ea580c;        /* orange-600 — magpie eye */
+  --pf-accent-hover: #c2410c;  /* orange-700 */
+  --pf-accent-soft: rgba(234, 88, 12, 0.14);
+  --pf-on-accent: #ffffff;
+
+  --pf-warn: #d97706;          /* amber-600 */
+  --pf-danger: #b91c1c;
+}
+
+/* Dark theme — magpie black side: deep ink with warm orange accent.
+   Applied either when OS prefers dark and no manual choice, or when
+   the user explicitly selects dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+
+    --pf-bg: #0b0d0e;
+    --pf-surface: #111415;
+    --pf-surface-2: #1a1e20;
+    --pf-surface-hover: rgba(249, 115, 22, 0.12);
+
+    --pf-border: #262b2d;
+    --pf-border-strong: #3b4244;
+
+    --pf-text: #fafafa;
+    --pf-text-muted: #a3a3a3;
+    --pf-text-subtle: #737373;
+
+    --pf-accent: #f97316;        /* orange-500 */
+    --pf-accent-hover: #fb923c;  /* orange-400 */
+    --pf-accent-soft: rgba(249, 115, 22, 0.18);
+    --pf-on-accent: #1a0a02;
+
+    --pf-warn: #fbbf24;
+    --pf-danger: #f87171;
+
+    --pf-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --pf-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --pf-bg: #0b0d0e;
+  --pf-surface: #111415;
+  --pf-surface-2: #1a1e20;
+  --pf-surface-hover: rgba(249, 115, 22, 0.12);
+
+  --pf-border: #262b2d;
+  --pf-border-strong: #3b4244;
+
+  --pf-text: #fafafa;
+  --pf-text-muted: #a3a3a3;
+  --pf-text-subtle: #737373;
+
+  --pf-accent: #f97316;
+  --pf-accent-hover: #fb923c;
+  --pf-accent-soft: rgba(249, 115, 22, 0.18);
+  --pf-on-accent: #1a0a02;
+
+  --pf-warn: #fbbf24;
+  --pf-danger: #f87171;
+
+  --pf-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --pf-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.6);
+}

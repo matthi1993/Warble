@@ -3,4 +3,5 @@ export interface Album {
   name: string;
   description: string;
   photoCount: number;
+  hidden?: boolean;
 }

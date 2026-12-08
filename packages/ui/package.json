@@ -1,0 +1,20 @@
+{
+  "name": "@warble/ui",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@awesome.me/webawesome": "^3.15.0",
+    "@warble/render": "workspace:*",
+    "@warble/viewer": "workspace:*",
+    "lit": "^3.2.0"
+  }
+}

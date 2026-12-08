@@ -23,6 +23,9 @@ export interface PhotoFilterMetadata extends PhotoFilterInfo {
 export interface Photo {
   path: string;
   filename: string;
+  hidden?: boolean;
+  /** True when the photo itself was hidden, excluding inherited folder visibility. */
+  directHidden?: boolean;
   /** Lowercase extensions of every file sharing this photo's stem. */
   extensions?: string[];
   files?: PhotoFile[];

@@ -1,0 +1,33 @@
+[package]
+name = "warble-lark"
+version = "0.1.0"
+description = "Warble Lark — sends phone photos and videos to Warble over the local network"
+authors = ["you"]
+edition = "2021"
+
+[lib]
+name = "warble_lark_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["protocol-asset"] }
+tauri-plugin-barcode-scanner = "2"
+tauri-plugin-media-library = { path = "plugins/media-library" }
+
+# Keep dev builds quick to compile and small enough to install fast.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# The phone app only shows a small UI and moves bytes; optimise for size.
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -40,9 +40,19 @@ export class RecipeBuilder {
   }
 
   postLayer(path: string | null): EffectLayer {
-    const { post } = this.context;
+    const { photoEdits, post } = this.context;
+    const custom = path && photoEdits.styleMode(path) === "custom" ? photoEdits.effectiveStyle(path) : null;
+    if (custom) {
+      if (!custom.enabled) return {};
+      return this.layer("post", path, (id) => custom[id], true);
+    }
     if (!post.enabled) return {};
     return this.layer("post", path, (id) => post.effect(id));
+  }
+
+  postEnabled(path: string | null): boolean {
+    const custom = path && this.context.photoEdits.styleMode(path) === "custom";
+    return custom ? this.context.photoEdits.styleEnabled(path) : this.context.post.enabled;
   }
 
   crop(path: string | null, options: RecipeOptions = {}): CropEdit | null {
@@ -61,11 +71,20 @@ export class RecipeBuilder {
     return photoEdits.hasEdits(path) || !effects.registry.isLayerNeutral(this.postLayer(path));
   }
 
-  private layer(scope: LayerId, path: string | null, read: ReadEffect): EffectLayer {
+  private layer(
+    scope: LayerId,
+    path: string | null,
+    read: ReadEffect,
+    customStyle = false,
+  ): EffectLayer {
     const { effects, toggles } = this.context;
     const layer: Partial<Record<EffectId, unknown>> = {};
     for (const id of effects.ids) {
-      if (!toggles.isEnabled(scope, path, id)) continue;
+      const enabled =
+        customStyle && path
+          ? this.context.photoEdits.styleEffectEnabled(path, id)
+          : toggles.isEnabled(scope, path, id);
+      if (!enabled) continue;
       const settings = read(id);
       if (settings) layer[id] = id === "tone" ? this.toggledTone(scope, path, settings as ToneEdit) : settings;
     }
@@ -76,10 +95,11 @@ export class RecipeBuilder {
     const { effects, toggles } = this.context;
     const neutral = effects.defaults("tone");
     const result = { ...tone };
-    if (!toggles.isEnabled(scope, path, BASE_TONE_TOGGLE)) {
+    const custom = scope === "post" && path && this.context.photoEdits.styleMode(path) === "custom";
+    if (!(custom ? this.context.photoEdits.styleEffectEnabled(path, BASE_TONE_TOGGLE) : toggles.isEnabled(scope, path, BASE_TONE_TOGGLE))) {
       for (const key of BASE_TONE_KEYS) result[key] = neutral[key];
     }
-    if (!toggles.isEnabled(scope, path, DYNAMIC_RANGE_TOGGLE)) {
+    if (!(custom ? this.context.photoEdits.styleEffectEnabled(path, DYNAMIC_RANGE_TOGGLE) : toggles.isEnabled(scope, path, DYNAMIC_RANGE_TOGGLE))) {
       for (const key of DYNAMIC_RANGE_KEYS) result[key] = neutral[key];
     }
     return result;

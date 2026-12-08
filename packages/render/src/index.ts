@@ -64,7 +64,7 @@ export {
 export { PresentationRotator } from "./geometry/presentation-rotator";
 export { ImageGeometry, type DisplayImage, type GeometryRequest } from "./geometry/image-geometry";
 
-export { imageViewScale, type ImageSizing } from "./view/image-sizing";
+export { DEFAULT_HYBRID_MAX_ZOOM, imageViewScale, type ImageSizing } from "./view/image-sizing";
 export { Viewport, type ViewportBounds } from "./view/viewport";
 export { ViewLayout } from "./view/view-layout";
 export { RenderQuality, INTERACTION_RENDER_SCALE } from "./view/render-quality";

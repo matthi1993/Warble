@@ -4,13 +4,13 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const MAX_LINES = 300;
-const SOURCE_ROOTS = ["app/src", "app/tests", "packages"];
+const SOURCE_ROOTS = ["apps/desktop/src", "apps/desktop/tests", "apps/phone/src", "packages"];
 const IGNORED_DIRECTORIES = new Set(["node_modules", "dist"]);
 
 const RULES = [
   {
-    message: "packages must not import lit",
-    applies: (file) => file.startsWith("packages/"),
+    message: "packages other than packages/ui must not import lit",
+    applies: (file) => file.startsWith("packages/") && !file.startsWith("packages/ui/"),
     pattern: /from\s+["']lit(\/[^"']*)?["']/,
   },
   {
@@ -19,18 +19,18 @@ const RULES = [
     pattern: /from\s+["']@tauri-apps\//,
   },
   {
-    message: "Tauri may only be imported in app/src/platform",
-    applies: (file) => file.startsWith("app/src/") && !file.startsWith("app/src/platform/"),
+    message: "Tauri may only be imported in apps/*/src/platform",
+    applies: (file) => /^apps\/[^/]+\/src\//.test(file) && !file.includes("/src/platform/"),
     pattern: /from\s+["']@tauri-apps\//,
   },
   {
     message: "state, platform and composition must not import lit",
-    applies: (file) => /^app\/src\/(state|platform|composition)\//.test(file),
+    applies: (file) => /^apps\/[^/]+\/src\/(state|platform|composition)\//.test(file),
     pattern: /from\s+["']lit(\/[^"']*)?["']/,
   },
   {
     message: "controllers and models must not import lit",
-    applies: (file) => /^app\/src\/.*-(controller|model)\.ts$/.test(file),
+    applies: (file) => /^apps\/[^/]+\/src\/.*-(controller|model)\.ts$/.test(file),
     pattern: /from\s+["']lit(\/[^"']*)?["']/,
   },
 ];

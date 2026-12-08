@@ -22,7 +22,7 @@ export type EffectId = keyof EffectSettingsMap;
 export type LayerId = "photo" | "post";
 export type EffectLayer = { readonly [K in EffectId]?: EffectSettingsMap[K] | null };
 
-/** What to do with an image: the photo's own edits, then the global look. */
+/** What to do with an image: the photo's base edits, then its selected style. */
 export interface RenderRecipe {
   readonly photo: EffectLayer;
   readonly post: EffectLayer;

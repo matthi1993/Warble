@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSCameraUsageDescription</key>
+  <string>Warble Lark uses the camera to scan the pairing code shown on your computer.</string>
+  <key>NSPhotoLibraryUsageDescription</key>
+  <string>Warble Lark sends your photos and videos to Warble on your computer.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Warble Lark connects to Warble on your computer over your local network.</string>
+  <!-- Sync talks plain HTTP to a private LAN address only. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
+</dict>
+</plist>

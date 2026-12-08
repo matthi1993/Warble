@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Warble",
+  "version": "0.1.0",
+  "identifier": "com.mhighp.warble.app",
+  "build": {
+    "beforeDevCommand": "pnpm --dir ../.. dev:desktop",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm --dir ../.. build:desktop",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Warble",
+        "width": 1440,
+        "height": 900,
+        "maximized": true
+      }
+    ],
+    "security": {
+      "csp": null,
+      "assetProtocol": { "enable": true, "scope": [] }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "iOS": {
+      "infoPlist": "Info.ios.plist"
+    },
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ]
+  }
+}

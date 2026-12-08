@@ -1,0 +1,12 @@
+@import "@warble/ui/styles/global.css";
+
+html,
+body {
+  height: 100%;
+}
+
+/* While scanning, the native camera preview sits behind the webview. */
+html.lark-scanning,
+html.lark-scanning body {
+  background: transparent !important;
+}
