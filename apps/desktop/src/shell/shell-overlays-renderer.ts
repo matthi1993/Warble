@@ -24,6 +24,8 @@ export class ShellOverlaysRenderer {
         void albums.addPhotos(event.detail.albumId, event.detail.paths);
       }}
       @metadata-edit=${() => menus.editMetadata()}
+      @photo-hidden-toggle=${(event: CustomEvent<{ paths: string[]; hidden: boolean }>) =>
+        void this.toggleHidden("photo", event.detail.paths, event.detail.hidden)}
       @photo-reveal=${(event: CustomEvent<{ path: string }>) => menus.revealInFileManager(event.detail.path)}
     ></pf-photo-context-menu>`;
   }
@@ -40,6 +42,8 @@ export class ShellOverlaysRenderer {
         menus.closeFolderMenu();
         void folders.reconnect(event.detail.rootId);
       }}
+      @folder-hidden-toggle=${(event: CustomEvent<{ id: string; hidden: boolean }>) =>
+        void this.toggleHidden("folder", [event.detail.id], event.detail.hidden)}
       @folder-remove=${(event: CustomEvent<{ rootId: string }>) => folders.remove(event.detail.rootId)}
     ></pf-folder-context-menu>`;
   }
@@ -53,8 +57,23 @@ export class ShellOverlaysRenderer {
       .album=${album}
       @menu-close=${() => menus.closeAlbumMenu()}
       @album-edit=${() => albums.openDialog(album)}
+      @album-hidden-toggle=${(event: CustomEvent<{ id: string; hidden: boolean }>) =>
+        void this.toggleHidden("album", [event.detail.id], event.detail.hidden)}
       @album-delete=${() => void albums.delete(album.id)}
     ></pf-album-context-menu>`;
+  }
+
+  private async toggleHidden(
+    kind: "photo" | "folder" | "album",
+    ids: readonly string[],
+    hidden: boolean,
+  ): Promise<void> {
+    try {
+      await this.shell.menus.setHidden(kind, ids, hidden);
+      await this.shell.refreshHiddenItems();
+    } catch (error) {
+      console.error("Failed to update hidden items", error);
+    }
   }
 
   private renderAlbumDialog(): TemplateResult | null {

@@ -13,19 +13,22 @@ pub struct AlbumDto {
     name: String,
     description: String,
     photo_count: i64,
+    hidden: bool,
 }
 
 #[tauri::command]
 pub fn list_albums(state: State<'_, AppState>) -> Result<Vec<AlbumDto>, String> {
+    let hidden = state.repository()?.hidden_items("album")?;
     Ok(state
         .repository()?
         .albums()?
         .into_iter()
         .map(|(id, name, description, photo_count)| AlbumDto {
-            id,
+            id: id.clone(),
             name,
             description,
             photo_count,
+            hidden: hidden.contains(&id),
         })
         .collect())
 }
@@ -72,11 +75,23 @@ pub fn get_album_photos(id: String, state: State<'_, AppState>) -> Result<Vec<Ph
         .into_iter()
         .collect();
     let catalog = state.catalog.lock().map_err(|e| e.to_string())?;
-    Ok(catalog
+    let mut photos: Vec<Photo> = catalog
         .all_photos()
         .into_iter()
         .filter(|photo| paths.contains(&photo.path))
-        .collect())
+        .collect();
+    drop(catalog);
+    let hidden_photos = state.repository()?.hidden_items("photo")?;
+    let hidden_folders = state.repository()?.hidden_items("folder")?;
+    for photo in &mut photos {
+        photo.direct_hidden = hidden_photos.contains(&photo.path);
+        photo.hidden = crate::library::LibraryRepository::photo_hidden_by(
+            &photo.path,
+            &hidden_photos,
+            &hidden_folders,
+        );
+    }
+    Ok(photos)
 }
 
 #[tauri::command]

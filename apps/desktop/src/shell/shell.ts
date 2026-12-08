@@ -1,4 +1,5 @@
 import type { Unsubscribe } from "@warble/core";
+import { findFolderByPath, type Folder } from "@warble/library";
 import type { AppContext } from "@app/composition/app-context";
 import { AlbumsController } from "./albums-controller";
 import { AppViewController } from "./app-view-controller";
@@ -30,6 +31,7 @@ import { WindowController } from "./window-controller";
 export type ShellServices = Pick<AppContext, "platform" | "library" | "editing" | "media" | "tasks" | "busy">;
 
 export class Shell {
+  private hiddenResetTimer: number | null = null;
   readonly environment = new BrowserEnvironment();
   readonly state: ShellState;
   readonly viewModel: LibraryViewModel;
@@ -151,6 +153,8 @@ export class Shell {
     await this.folderSelection.restoreLast();
     await this.appView.restore();
     await this.devices.start();
+    this.state.change({ showHidden: false });
+    this.hiddenResetTimer = window.setInterval(() => this.setShowHidden(false), 30 * 60 * 1000);
   }
 
   stop(): void {
@@ -161,6 +165,8 @@ export class Shell {
     this.stopRatingUpdates = null;
     this.photoList.stopBackgroundWork();
     this.devices.stop();
+    if (this.hiddenResetTimer !== null) window.clearInterval(this.hiddenResetTimer);
+    this.hiddenResetTimer = null;
   }
 
   afterUpdate(changes: ShellChanges): void {
@@ -176,5 +182,45 @@ export class Shell {
       this.photoView.syncFullView();
     }
     this.appView.persistChanges(changes);
+  }
+
+  setShowHidden(show: boolean): void {
+    this.state.change({ showHidden: show });
+    this.photoList.visibilityChanged();
+    if (!show) this.clearHiddenSelection();
+  }
+
+  async refreshHiddenItems(): Promise<void> {
+    await Promise.all([
+      this.folders.loadImported(),
+      this.albums.load(),
+      this.libraryPhotos.refresh(),
+      this.counts.refresh(),
+    ]);
+    if (this.state.mode === "folders") await this.folderSelection.refreshFromIndex();
+    if (this.state.mode === "albums") await this.albums.refreshPhotos();
+    if (!this.state.showHidden) this.clearHiddenSelection();
+  }
+
+  private findFolder(id: string): Folder | undefined {
+    return findFolderByPath(this.state.imports, id) ?? undefined;
+  }
+
+  private clearHiddenSelection(): void {
+    if (
+      this.state.mode === "folders" &&
+      this.state.selectedFolderId &&
+      this.findFolder(this.state.selectedFolderId)?.hidden
+    ) {
+      this.folderSelection.clear();
+    }
+    if (
+      this.state.mode === "albums" &&
+      this.state.selectedAlbumId &&
+      this.state.albums.find((album) => album.id === this.state.selectedAlbumId)?.hidden
+    ) {
+      this.state.change({ selectedAlbumId: null, selectedPhoto: null, fullViewIndex: null });
+      this.photoList.setPhotos([], false);
+    }
   }
 }

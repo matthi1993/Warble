@@ -15,6 +15,11 @@ pub struct PhotoFile {
 pub struct Photo {
     pub path: String,
     pub filename: String,
+    #[serde(default)]
+    pub hidden: bool,
+    #[serde(default)]
+    #[serde(rename = "directHidden")]
+    pub direct_hidden: bool,
     /// All file extensions (lowercase, no dot) belonging to the same stem in
     /// the same folder. Sidecar pairs (e.g. `IMG_0001.jpg` + `IMG_0001.RAF`)
     /// share one entry, with viewable formats listed first.

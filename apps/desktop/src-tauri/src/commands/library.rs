@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::app_state::AppState;
+use crate::library::LibraryRepository;
 use crate::library::{Folder, Photo};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -367,7 +368,45 @@ pub fn list_imported_folders(state: State<'_, AppState>) -> Result<Vec<Folder>, 
 
 fn list_imported_folders_inner(state: &AppState) -> Result<Vec<Folder>, String> {
     let catalog = state.catalog.lock().map_err(|e| e.to_string())?;
-    Ok(catalog.roots())
+    let hidden = state.repository()?.hidden_items("folder")?;
+    let mut folders = catalog.roots();
+    mark_folders_hidden(&mut folders, &hidden, false);
+    Ok(folders)
+}
+
+fn mark_folders_hidden(
+    folders: &mut [Folder],
+    hidden: &std::collections::HashSet<String>,
+    parent: bool,
+) {
+    for folder in folders {
+        folder.direct_hidden = hidden.contains(&folder.id);
+        folder.hidden = parent || folder.direct_hidden;
+        mark_folders_hidden(&mut folder.children, hidden, folder.hidden);
+    }
+}
+
+fn mark_photos_hidden(repo: &LibraryRepository, photos: &mut [Photo]) -> Result<(), String> {
+    let photo_ids = repo.hidden_items("photo")?;
+    let folder_ids = repo.hidden_items("folder")?;
+    for photo in photos {
+        photo.direct_hidden = photo_ids.contains(&photo.path);
+        photo.hidden = LibraryRepository::photo_hidden_by(&photo.path, &photo_ids, &folder_ids);
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn set_hidden(
+    kind: String,
+    id: String,
+    hidden: bool,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    if !matches!(kind.as_str(), "photo" | "folder" | "album") {
+        return Err("Unknown hidden item type".into());
+    }
+    state.repository()?.set_hidden(&kind, &id, hidden)
 }
 
 /// Re-scan every previously imported root from disk. Used by the
@@ -566,7 +605,12 @@ pub fn get_photos_in_folder(
     state: State<'_, AppState>,
 ) -> Result<Vec<Photo>, String> {
     let catalog = state.catalog.lock().map_err(|e| e.to_string())?;
-    Ok(catalog.photos_in_folder_filtered(Path::new(&folder_path), recursive.unwrap_or(false)))
+    let mut photos =
+        catalog.photos_in_folder_filtered(Path::new(&folder_path), recursive.unwrap_or(false));
+    drop(catalog);
+    let repo = state.repository()?;
+    mark_photos_hidden(repo.as_ref(), &mut photos)?;
+    Ok(photos)
 }
 
 #[tauri::command]
@@ -574,11 +618,48 @@ pub fn get_folder_photo_counts(
     state: State<'_, AppState>,
 ) -> Result<std::collections::HashMap<String, usize>, String> {
     let catalog = state.catalog.lock().map_err(|error| error.to_string())?;
-    Ok(catalog.folder_photo_counts())
+    let photos = catalog.all_photos();
+    drop(catalog);
+    let repo = state.repository()?;
+    let mut counts = repo_folders_with_counts(&photos, &repo)?;
+    let folder_keys = state
+        .catalog
+        .lock()
+        .map_err(|error| error.to_string())?
+        .folder_photo_counts();
+    for (key, _) in folder_keys {
+        counts.entry(key).or_insert(0);
+    }
+    Ok(counts)
+}
+
+fn repo_folders_with_counts(
+    photos: &[Photo],
+    repo: &LibraryRepository,
+) -> Result<std::collections::HashMap<String, usize>, String> {
+    let mut visible = photos.to_vec();
+    mark_photos_hidden(repo, &mut visible)?;
+    let mut counts = std::collections::HashMap::new();
+    for photo in visible.into_iter().filter(|photo| !photo.hidden) {
+        let path = Path::new(&photo.path);
+        for ancestor in path.ancestors().skip(1) {
+            if let Some(key) = ancestor.to_str() {
+                if key.is_empty() {
+                    break;
+                }
+                *counts.entry(key.to_string()).or_insert(0) += 1;
+            }
+        }
+    }
+    Ok(counts)
 }
 
 #[tauri::command]
 pub fn get_all_photos(state: State<'_, AppState>) -> Result<Vec<Photo>, String> {
     let catalog = state.catalog.lock().map_err(|error| error.to_string())?;
-    Ok(catalog.all_photos())
+    let mut photos = catalog.all_photos();
+    drop(catalog);
+    let repo = state.repository()?;
+    mark_photos_hidden(repo.as_ref(), &mut photos)?;
+    Ok(photos)
 }

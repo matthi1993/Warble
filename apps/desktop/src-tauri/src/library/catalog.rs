@@ -161,6 +161,8 @@ impl LibraryCatalog {
             path: root_id.to_string(),
             name: name.to_string(),
             children: Vec::new(),
+            hidden: false,
+            direct_hidden: false,
             available: false,
             scanning: false,
         });
@@ -179,6 +181,8 @@ impl LibraryCatalog {
             path: root_id.to_string(),
             name: name.to_string(),
             children: Vec::new(),
+            hidden: false,
+            direct_hidden: false,
             available: true,
             scanning: true,
         });
@@ -513,6 +517,8 @@ fn inspect_directory(
                 id,
                 name,
                 children: Vec::new(),
+                hidden: false,
+                direct_hidden: false,
                 available: true,
                 scanning: false,
             });
@@ -808,6 +814,8 @@ fn merge_sidecar_group(members: Vec<&Photo>) -> Photo {
     Photo {
         path: primary_path,
         filename: primary_filename,
+        hidden: false,
+        direct_hidden: false,
         extensions,
         files,
     }
@@ -869,6 +877,8 @@ fn scan_directory_tree(path: &Path, root: &Path, root_id: &str) -> Result<Folder
         id,
         name,
         children,
+        hidden: false,
+        direct_hidden: false,
         available: true,
         scanning: false,
     })
@@ -927,6 +937,8 @@ fn photo_from_path(entry_path: &Path, root: &Path, root_id: &str) -> Option<Phot
     Some(Photo {
         path,
         filename,
+        hidden: false,
+        direct_hidden: false,
         extensions: vec![ext],
         files: Vec::new(),
     })

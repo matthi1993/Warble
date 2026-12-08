@@ -9,6 +9,7 @@ export interface PhotoMenu {
   path: string;
   filename: string;
   paths: string[];
+  hidden: boolean;
   x: number;
   y: number;
 }
@@ -19,6 +20,7 @@ export interface FolderMenu {
   name: string;
   isRoot: boolean;
   available: boolean;
+  hidden: boolean;
   x: number;
   y: number;
 }
@@ -42,7 +44,9 @@ export class ShellFields {
   readonly includeSubfolders: boolean = false;
 
   readonly photos: Photo[] = [];
+  readonly sourcePhotos: Photo[] = [];
   readonly libraryPhotos: Photo[] = [];
+  readonly showHidden: boolean = false;
   readonly restoringCachedDates: boolean = false;
   readonly filterMetadataLoading: boolean = false;
 

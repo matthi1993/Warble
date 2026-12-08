@@ -5,6 +5,11 @@ pub struct Folder {
     pub path: String,
     pub name: String,
     pub children: Vec<Folder>,
+    #[serde(default)]
+    pub hidden: bool,
+    #[serde(default)]
+    #[serde(rename = "directHidden")]
+    pub direct_hidden: bool,
     pub available: bool,
     /// True while a background scan is building this root's tree.
     #[serde(default)]

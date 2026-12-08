@@ -24,9 +24,14 @@ export class PfFolderContextMenu extends LitElement {
           this.emit("menu-close");
         }}></div>
       <div class="ctx-menu" role="menu" aria-label=${`Actions for ${menu.name}`}
-        style=${new MenuPlacement(230, menu.isRoot ? 164 : 110).style(menu)}>
+        style=${new MenuPlacement(230, menu.isRoot ? 210 : 156).style(menu)}>
         <button role="menuitem"
           @click=${() => this.emit("folder-sync", { path: menu.path, name: menu.name })}>Sync Folder</button>
+        <button role="menuitem"
+          @click=${() => this.emit("folder-hidden-toggle", {
+            id: menu.folderId,
+            hidden: !menu.hidden,
+          })}>${menu.hidden ? "Unhide folder" : "Hide folder"}</button>
         ${menu.available ? null : html`<button role="menuitem"
           @click=${() => this.emit("folder-reconnect", { rootId })}>Reconnect Folder…</button>`}
         ${menu.isRoot ? html`<button class="danger" role="menuitem"

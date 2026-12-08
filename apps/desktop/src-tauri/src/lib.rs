@@ -57,6 +57,7 @@ pub fn run() {
             commands::get_photos_in_folder,
             commands::get_folder_photo_counts,
             commands::get_all_photos,
+            commands::set_hidden,
             commands::get_thumbnail,
             commands::get_video_source,
             commands::get_full_image_bytes,

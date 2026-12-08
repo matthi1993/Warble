@@ -44,6 +44,18 @@ export const thumbnailCardStyles = css`
     font-weight: 700;
     pointer-events: none;
   }
+  .hidden-indicator {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    z-index: 2;
+    width: 18px;
+    height: 18px;
+    padding: 2px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+  }
   /* A square of the cell width, so the grid's column count drives the thumbnail size. */
   .thumb {
     width: 100%;

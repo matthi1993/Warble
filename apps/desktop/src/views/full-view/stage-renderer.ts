@@ -1,6 +1,7 @@
 import { html, type TemplateResult } from "lit";
 import { VideoSources } from "@warble/media";
 import type { FullViewController } from "./full-view-controller";
+import "@warble/ui/icons/pf-icon";
 
 type PathEvent = CustomEvent<{ path: string }>;
 
@@ -75,6 +76,7 @@ export function renderStage(view: FullViewController, path: string): TemplateRes
   const { stage, controls, host } = view;
   const videoPath = stage.activeVideoPath;
   const offersLivePhoto = stage.liveVideoPath && !VideoSources.isVideo(path) && !stage.presenting;
+  const hidden = host.photos.find((photo) => photo.path === path)?.hidden;
   return html`
     <div class="stage">
       ${offersLivePhoto
@@ -83,6 +85,10 @@ export function renderStage(view: FullViewController, path: string): TemplateRes
           </button>`
         : null}
       ${videoPath ? renderVideo(view, videoPath) : renderImage(view, path)}
+      ${hidden
+        ? html`<pf-icon class="hidden-indicator" name="eye-off" title="Hidden"
+            aria-label="Hidden"></pf-icon>`
+        : null}
       <canvas class="slideshow-overlay" aria-hidden="true" @transitionend=${hideWhenFaded}></canvas>
       ${!videoPath && path
         ? html`<pf-rating-overlay

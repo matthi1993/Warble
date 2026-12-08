@@ -41,8 +41,23 @@ function libraryFixture() {
     navigation,
   };
 }
-
 describe("PhotoListController", () => {
+  it("keeps hidden photos available while excluding them from the active list", () => {
+    const { state, photoList } = createShellFixture();
+    const visible = photo("/visible.jpg");
+    const hidden = { ...photo("/hidden.jpg"), hidden: true, directHidden: true };
+    photoList.setPhotos([visible, hidden], false);
+    expect(paths(state.photos)).toEqual(["/visible.jpg"]);
+
+    state.change({ showHidden: true });
+    photoList.visibilityChanged();
+    expect(paths(state.photos)).toEqual(["/hidden.jpg", "/visible.jpg"]);
+
+    state.change({ showHidden: false });
+    photoList.visibilityChanged();
+    expect(paths(state.photos)).toEqual(["/visible.jpg"]);
+  });
+
   it("opens and navigates only within the grid's filtered display order", () => {
     const { state } = createShellFixture();
     const photos = [photo("/new-image.jpg"), photo("/movie.mov"), photo("/old-image.jpg")];

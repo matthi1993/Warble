@@ -25,6 +25,10 @@ export class PfThumbnailCard extends LitElement {
   @property({ type: Number })
   variantCount = 1;
 
+  @property({ type: Boolean })
+  hidden = false;
+  @property({ type: Boolean }) directHidden = false;
+
   @property({ type: Boolean, reflect: true })
   selected = false;
 
@@ -117,6 +121,10 @@ export class PfThumbnailCard extends LitElement {
             ? html`<span class="selection-check" aria-label="Selected">✓</span>`
             : null}
           ${this.renderMedia()}
+          ${this.hidden
+            ? html`<pf-icon class="hidden-indicator" name="eye-off" title="Hidden"
+                aria-label="Hidden"></pf-icon>`
+            : null}
           ${this.renderBadge()}
           <pf-rating-overlay .path=${this.path}></pf-rating-overlay>
         </div>

@@ -30,4 +30,5 @@ export const sidebarAlbumsStyles = css`
   }
   .album-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .album-count { color: var(--pf-text-muted); font-size: var(--pf-text-xs); }
+  .hidden-icon { flex: 0 0 auto; color: var(--pf-text-muted); font-size: 0.85rem; }
 `;

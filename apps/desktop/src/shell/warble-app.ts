@@ -213,7 +213,10 @@ export class WarbleApp extends LitElement {
           }}></pf-app-footer>
       </footer>
       ${this.overlays.render()}
-      <pf-settings @workspace-reset-starting=${() => shell.photoList.stopBackgroundWork()}></pf-settings>
+      <pf-settings .showHidden=${state.showHidden}
+        @show-hidden-changed=${(event: CustomEvent<{ show: boolean }>) =>
+          shell.setShowHidden(event.detail.show)}
+        @workspace-reset-starting=${() => shell.photoList.stopBackgroundWork()}></pf-settings>
       <pf-busy-overlay></pf-busy-overlay>
     `;
   }

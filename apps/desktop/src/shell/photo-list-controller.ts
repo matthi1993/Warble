@@ -22,20 +22,21 @@ export class PhotoListController {
   ) {}
 
   setPhotos(photos: Photo[], restartMetadata = true): void {
-    this.state.change({ photos: sortPhotosOldestFirst(this.pipeline.enrich(photos)) });
+    const sourcePhotos = sortPhotosOldestFirst(this.pipeline.enrich(photos));
+    this.state.change({ sourcePhotos, photos: this.visible(sourcePhotos) });
     if (restartMetadata) this.startBackgroundWork();
   }
 
   startBackgroundWork(): void {
     const state = this.state;
     this.pipeline.start(
-      [...state.photos, ...state.libraryPhotos],
+      [...state.sourcePhotos, ...state.libraryPhotos],
       (results) => {
         this.dates.updateMetadata(state.libraryPhotos, results);
         this.dates.invalidatePhotos();
         state.refresh();
       },
-      () => state.photos.map((photo) => photo.path),
+      () => state.sourcePhotos.map((photo) => photo.path),
       (loading) => {
         state.change({ filterMetadataLoading: loading });
         this.dates.syncTree(state.libraryPhotos);
@@ -52,15 +53,16 @@ export class PhotoListController {
 
   applyPhotoMetadata(): void {
     const state = this.state;
-    const photos = this.pipeline.enrich(state.photos);
-    if (photos.every((photo, index) => photo === state.photos[index])) return;
-    const enriched = sortPhotosOldestFirst(photos);
-    state.change({ photos: enriched });
+    const source = this.pipeline.enrich(state.sourcePhotos);
+    if (source.every((photo, index) => photo === state.sourcePhotos[index])) return;
+    const enrichedSource = sortPhotosOldestFirst(source);
+    const photos = this.visible(enrichedSource);
+    state.change({ sourcePhotos: enrichedSource, photos });
     const selectedPath = state.selectedPhoto?.path;
     if (!selectedPath) return;
-    state.change({ selectedPhoto: enriched.find((photo) => photo.path === selectedPath) ?? state.selectedPhoto });
+    state.change({ selectedPhoto: photos.find((photo) => photo.path === selectedPath) ?? state.selectedPhoto });
     if (state.fullViewIndex === null) return;
-    const sortedIndex = enriched.findIndex((photo) => photo.path === selectedPath);
+    const sortedIndex = photos.findIndex((photo) => photo.path === selectedPath);
     if (sortedIndex >= 0) state.change({ fullViewIndex: sortedIndex });
   }
 
@@ -74,7 +76,7 @@ export class PhotoListController {
     const selectedPath = state.selectedPhoto?.path;
     const previousIndex = state.fullViewIndex;
     if (state.mode === "days") {
-      state.change({ photos: this.dates.photosFor(state.libraryPhotos, state.selectedDateKey) });
+      this.setPhotos(this.dates.photosFor(state.libraryPhotos, state.selectedDateKey), restartMetadata);
     } else {
       this.setPhotos(state.mode === "favorites" ? this.favorites() : state.libraryPhotos, restartMetadata);
     }
@@ -107,5 +109,27 @@ export class PhotoListController {
 
   private isFavorite(path: string): boolean {
     return this.ratings.get(path).rating >= 1;
+  }
+
+  visibilityChanged(): void {
+    const state = this.state;
+    const selectedPath = state.selectedPhoto?.path;
+    const previousIndex = state.fullViewIndex;
+    const photos = this.visible(state.sourcePhotos);
+    state.change({ photos });
+    const selectedIndex = selectedPath ? photos.findIndex((photo) => photo.path === selectedPath) : -1;
+    if (selectedIndex >= 0) {
+      state.change({ selectedPhoto: photos[selectedIndex] });
+      if (previousIndex !== null) state.change({ fullViewIndex: selectedIndex });
+    } else if (previousIndex !== null && photos.length > 0) {
+      const index = Math.min(previousIndex, photos.length - 1);
+      state.change({ selectedPhoto: photos[index], fullViewIndex: index });
+    } else {
+      state.change({ selectedPhoto: null, fullViewIndex: null });
+    }
+  }
+
+  private visible(photos: Photo[]): Photo[] {
+    return this.state.showHidden ? photos : photos.filter((photo) => !photo.hidden);
   }
 }

@@ -203,6 +203,8 @@ export class PfPhotoGrid extends LitElement {
             .filename=${photo.filename}
             .extensions=${photo.extensions ?? []}
             .variantCount=${variantCount(photo)}
+            .hidden=${photo.hidden ?? false}
+            .directHidden=${photo.directHidden ?? false}
             ?selected=${selection.isSelected(photo.path)}
             .showSelectionCheck=${!this.fullViewOpen}
           ></pf-thumbnail-card>

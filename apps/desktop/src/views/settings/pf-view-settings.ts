@@ -1,5 +1,5 @@
 import { LitElement, css, html } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { app } from "@app/composition/app";
 import {
   DEFAULT_VIEW_STATE, FRAME_RADII, FRAME_SIZES, HYBRID_RATIOS, PROOFING_SIZES, type ViewState,
@@ -37,6 +37,7 @@ export class PfViewSettings extends LitElement {
   `];
 
   @state() private view: ViewState = { ...DEFAULT_VIEW_STATE };
+  @property({ type: Boolean }) showHidden = false;
   private unsubscribe: (() => void) | null = null;
 
   connectedCallback(): void {
@@ -73,6 +74,17 @@ export class PfViewSettings extends LitElement {
   render() {
     const view = this.view;
     return html`
+      <section>
+        <div class="heading"><h3>Library</h3><p class="note">Hidden photos, folders, and albums are kept on this device but excluded from device sync.</p></div>
+        <div class="row"><label for="showHidden">Show hidden items<small>Automatically turns off after 30 minutes or when Warble starts</small></label>
+          <wa-switch id="showHidden" .checked=${this.showHidden} aria-label="Show hidden items"
+            @change=${(event: Event) => this.dispatchEvent(new CustomEvent("show-hidden-changed", {
+              detail: { show: (event.target as HTMLElementTagNameMap["wa-switch"]).checked },
+              bubbles: true,
+              composed: true,
+            }))}
+          ></wa-switch></div>
+      </section>
       <section>
         <div class="heading"><h3>Stage</h3><p class="note">The area around each photo in the full view. Changes here apply right away.</p></div>
         ${this.select("bg", "Background", "Colour behind the photo", colors(BACKGROUNDS))}

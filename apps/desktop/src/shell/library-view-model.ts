@@ -97,15 +97,19 @@ export class LibraryViewModel {
       albumDropMode: state.albumDropMode,
       allCount,
       favoriteCount: allCount === null ? null : this.favoriteCount,
-      folders: buildFolderForest(state.imports),
-      folderPhotoCounts: state.folderPhotoCounts,
+      folders: this.visibleFolders(buildFolderForest(state.imports)),
+      folderPhotoCounts: state.showHidden
+        ? { ...state.folderPhotoCounts, ...this.allFolderCounts(state.libraryPhotos) }
+        : state.folderPhotoCounts,
       selectedFolderId: state.selectedFolderId,
-      dateNodes: state.sidebarTopic === "days" ? this.dates.nodes(state.libraryPhotos) : [],
+      dateNodes: state.sidebarTopic === "days"
+        ? this.dates.nodes(this.visiblePhotos(state.libraryPhotos))
+        : [],
       selectedDateKey: state.selectedDateKey,
       datesLoading: state.filterMetadataLoading,
       restoringCachedDates: state.restoringCachedDates,
       hasPhotos: state.libraryPhotos.length > 0,
-      albums: state.albums,
+      albums: state.showHidden ? state.albums : state.albums.filter((album) => !album.hidden),
       selectedAlbumId: state.selectedAlbumId,
       syncDevices: state.syncDevices,
       folderSyncDeviceNames: state.syncDevices.reduce<Record<string, string[]>>((byPath, device) => {
@@ -122,11 +126,35 @@ export class LibraryViewModel {
     const counts = this.state.folderPhotoCounts;
     const roots = this.state.imports.filter((root) => root.available);
     return roots.every((root) => counts[root.id] !== undefined)
-      ? roots.reduce((total, root) => total + counts[root.id], 0)
+      ? this.visiblePhotos(this.state.libraryPhotos).length
       : null;
   }
 
   private get favoriteCount(): number {
-    return this.state.libraryPhotos.filter((photo) => this.ratings.get(photo.path).rating >= 1).length;
+    return this.visiblePhotos(this.state.libraryPhotos)
+      .filter((photo) => this.ratings.get(photo.path).rating >= 1).length;
+  }
+
+  private visiblePhotos<T extends { hidden?: boolean }>(items: T[]): T[] {
+    return this.state.showHidden ? items : items.filter((item) => !item.hidden);
+  }
+
+  private visibleFolders(folders: Folder[]): Folder[] {
+    if (this.state.showHidden) return folders;
+    return folders
+      .filter((folder) => !folder.hidden)
+      .map((folder) => ({ ...folder, children: this.visibleFolders(folder.children) }));
+  }
+
+  private allFolderCounts(photos: readonly { path: string }[]): Readonly<Record<string, number>> {
+    const counts: Record<string, number> = {};
+    for (const photo of photos) {
+      const parts = photo.path.split("/");
+      for (let length = 1; length < parts.length; length++) {
+        const key = parts.slice(0, length).join("/");
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+    }
+    return counts;
   }
 }

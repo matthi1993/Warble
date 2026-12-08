@@ -227,11 +227,71 @@ impl LibraryRepository {
             migrate_to_v12(&mut conn)?;
         }
 
-        if current < 13 {
+        let has_v13 = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM schema_version WHERE version = 13)",
+                [],
+                |row| row.get::<_, bool>(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if !has_v13 {
             migrate_to_v13(&mut conn)?;
         }
 
+        if current < 14 {
+            conn.execute_batch(
+                "CREATE TABLE IF NOT EXISTS hidden_items (
+                    item_type TEXT NOT NULL,
+                    item_id TEXT NOT NULL,
+                    PRIMARY KEY (item_type, item_id)
+                );
+                INSERT OR IGNORE INTO schema_version (version) VALUES (14);",
+            )
+            .map_err(|e| e.to_string())?;
+        }
+
         Ok(())
+    }
+
+    pub fn hidden_items(&self, item_type: &str) -> Result<HashSet<String>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut stmt = conn
+            .prepare("SELECT item_id FROM hidden_items WHERE item_type = ?1")
+            .map_err(|e| e.to_string())?;
+        let values = stmt
+            .query_map(params![item_type], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<HashSet<_>, _>>()
+            .map_err(|e| e.to_string())?;
+        Ok(values)
+    }
+
+    pub fn set_hidden(&self, item_type: &str, item_id: &str, hidden: bool) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let result = if hidden {
+            conn.execute(
+                "INSERT OR IGNORE INTO hidden_items (item_type, item_id) VALUES (?1, ?2)",
+                params![item_type, item_id],
+            )
+        } else {
+            conn.execute(
+                "DELETE FROM hidden_items WHERE item_type = ?1 AND item_id = ?2",
+                params![item_type, item_id],
+            )
+        };
+        result.map_err(|e| e.to_string())?;
+        Ok(())
+    }
+
+    pub fn photo_hidden_by(
+        path: &str,
+        hidden_photos: &HashSet<String>,
+        hidden_folders: &HashSet<String>,
+    ) -> bool {
+        hidden_photos.contains(path)
+            || hidden_folders
+                .iter()
+                .any(|folder| path == folder || path.starts_with(&format!("{folder}/")))
     }
 
     pub fn catalog_roots(&self) -> Result<Vec<super::LibraryCatalog>, String> {
@@ -272,7 +332,14 @@ impl LibraryRepository {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut stmt = conn
             .prepare(
-                "SELECT a.id, a.name, a.description, COUNT(p.photo_path)
+                "SELECT a.id, a.name, a.description,
+                    COUNT(CASE WHEN p.photo_path IS NOT NULL AND NOT EXISTS (
+                        SELECT 1 FROM hidden_items h
+                        WHERE (h.item_type = 'photo' AND h.item_id = p.photo_path)
+                           OR (h.item_type = 'folder'
+                               AND (p.photo_path = h.item_id
+                                    OR p.photo_path LIKE h.item_id || '/%'))
+                    ) THEN 1 END)
              FROM albums a LEFT JOIN album_photos p ON p.album_id = a.id
              GROUP BY a.id ORDER BY a.name COLLATE NOCASE, a.id",
             )
@@ -683,6 +750,11 @@ impl LibraryRepository {
                     params![key],
                 )
                 .map_err(|error| error.to_string())?;
+                tx.execute(
+                    "DELETE FROM hidden_items WHERE item_type = 'photo' AND item_id = ?1",
+                    params![key],
+                )
+                .map_err(|error| error.to_string())?;
                 removed = true;
             }
             Ok(removed)
@@ -806,6 +878,11 @@ impl LibraryRepository {
                     return Err(error.to_string());
                 }
             }
+            tx.execute(
+                "DELETE FROM hidden_items WHERE item_id = ?1 OR item_id LIKE ?2",
+                params![root_id, prefix],
+            )
+            .map_err(|e| e.to_string())?;
         }
         tx.execute(
             "DELETE FROM album_photos WHERE photo_path = ?1 OR photo_path LIKE ?2",
@@ -848,6 +925,7 @@ impl LibraryRepository {
         ] {
             rewrite_root_paths(&tx, table, new_root_id, rewrites)?;
         }
+        rewrite_hidden_paths(&tx, new_root_id, rewrites)?;
         for (old_root_id, relative_prefix) in rewrites {
             let like = format!("{old_root_id}/%");
             let memberships: Vec<(String, String)> = {
@@ -914,6 +992,7 @@ impl LibraryRepository {
             for table in [
                 "album_photos",
                 "albums",
+                "hidden_items",
                 "media_roots",
                 "photo_variants",
                 "photo_edits",
@@ -1021,6 +1100,46 @@ impl LibraryRepository {
             .map_err(|e| e.to_string())?;
         Ok(())
     }
+}
+
+fn rewrite_hidden_paths(
+    tx: &rusqlite::Transaction<'_>,
+    new_root_id: &str,
+    rewrites: &[(String, String)],
+) -> Result<(), String> {
+    for (old_root_id, relative_prefix) in rewrites {
+        let like = format!("{old_root_id}/%");
+        let rows: Vec<(String, String)> = {
+            let mut stmt = tx
+                .prepare(
+                    "SELECT item_type, item_id FROM hidden_items
+                 WHERE item_type IN ('photo', 'folder') AND (item_id = ?1 OR item_id LIKE ?2)",
+                )
+                .map_err(|e| e.to_string())?;
+            let matches = stmt
+                .query_map(params![old_root_id, like], |row| {
+                    Ok((row.get(0)?, row.get(1)?))
+                })
+                .map_err(|e| e.to_string())?
+                .collect::<Result<Vec<_>, _>>()
+                .map_err(|e| e.to_string())?;
+            matches
+        };
+        for (item_type, old_id) in rows {
+            let new_id = remap_root_path(&old_id, old_root_id, new_root_id, relative_prefix)?;
+            tx.execute(
+                "INSERT OR IGNORE INTO hidden_items (item_type, item_id) VALUES (?1, ?2)",
+                params![item_type, new_id],
+            )
+            .map_err(|e| e.to_string())?;
+            tx.execute(
+                "DELETE FROM hidden_items WHERE item_type = ?1 AND item_id = ?2",
+                params![item_type, old_id],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 fn rewrite_root_paths(
@@ -1381,6 +1500,45 @@ fn write_setting(tx: &rusqlite::Transaction<'_>, key: &str, value: &str) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hidden_items_persist_and_cover_photos_below_hidden_folders() {
+        let dir = std::env::temp_dir().join(format!("warble-hidden-{}", uuid::Uuid::new_v4()));
+        let repo = LibraryRepository::open(&dir.join("library.warble")).unwrap();
+        repo.set_hidden("photo", "root/direct.jpg", true).unwrap();
+        repo.set_hidden("folder", "root/private", true).unwrap();
+
+        let photos = repo.hidden_items("photo").unwrap();
+        let folders = repo.hidden_items("folder").unwrap();
+        assert!(LibraryRepository::photo_hidden_by(
+            "root/direct.jpg",
+            &photos,
+            &folders
+        ));
+        assert!(LibraryRepository::photo_hidden_by(
+            "root/private/nested/photo.jpg",
+            &photos,
+            &folders,
+        ));
+        assert!(!LibraryRepository::photo_hidden_by(
+            "root/public/photo.jpg",
+            &photos,
+            &folders,
+        ));
+        assert_eq!(
+            repo.hidden_items("folder").unwrap(),
+            HashSet::from(["root/private".into()])
+        );
+
+        repo.set_hidden("photo", "root/direct.jpg", false).unwrap();
+        assert!(!LibraryRepository::photo_hidden_by(
+            "root/direct.jpg",
+            &repo.hidden_items("photo").unwrap(),
+            &folders,
+        ));
+        drop(repo);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn indexes_filter_metadata_with_full_exif_cache() {

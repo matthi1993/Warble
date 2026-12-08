@@ -23,7 +23,7 @@ export class PfPhotoContextMenu extends LitElement {
   }
 
   private get placement(): MenuPlacement {
-    const height = this.albumPickerOpen ? Math.min(400, 195 + this.albums.length * 38) : 112;
+    const height = this.albumPickerOpen ? Math.min(440, 239 + this.albums.length * 38) : 154;
     return new MenuPlacement(240, height);
   }
 
@@ -53,6 +53,10 @@ export class PfPhotoContextMenu extends LitElement {
         </button>
         ${this.albumPickerOpen ? this.renderAlbumPicker() : null}
         <button role="menuitem" @click=${() => this.emit("metadata-edit")}>Edit metadata…</button>
+        <button role="menuitem" @click=${() => this.emit("photo-hidden-toggle", {
+          paths: menu.paths,
+          hidden: !menu.hidden,
+        })}>${menu.hidden ? "Unhide" : "Hide"} ${menu.paths.length > 1 ? `${menu.paths.length} photos` : "photo"}</button>
         <button role="menuitem" @click=${() => this.emit("photo-reveal", { path: menu.path })}>
           ${this.revealLabel}
         </button>

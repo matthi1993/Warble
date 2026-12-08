@@ -60,6 +60,7 @@ export { PhotoProcessingPipeline } from "./processing/photo-processing-pipeline"
 export type { AlbumBackend } from "./ports/album-backend";
 export type { BackendRequests } from "./ports/backend-requests";
 export type { FolderBackend, FolderImportResult } from "./ports/folder-backend";
+export type { HiddenBackend, HiddenItemKind } from "./ports/hidden-backend";
 export type { LibraryBackend } from "./ports/library-backend";
 export type {
   FolderImageUpdate,

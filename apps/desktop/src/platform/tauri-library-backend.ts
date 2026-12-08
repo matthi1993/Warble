@@ -19,10 +19,15 @@ import type {
   PhotoIndexUpdate,
   PhotoMetadataChanges,
   PhotoVariantSave,
+  HiddenItemKind,
 } from "@warble/library";
 import type { FolderImportResult } from "@warble/library";
 
 export class TauriLibraryBackend implements LibraryBackend {
+  setHidden(kind: HiddenItemKind, id: string, hidden: boolean): Promise<void> {
+    return invoke("set_hidden", { kind, id, hidden });
+  }
+
   getPhotoRatings(): Promise<PersistedPhotoRating[]> {
     return invoke<PersistedPhotoRating[]>("get_photo_ratings");
   }

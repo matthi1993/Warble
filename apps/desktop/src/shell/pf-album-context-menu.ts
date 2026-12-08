@@ -12,8 +12,8 @@ export class PfAlbumContextMenu extends LitElement {
   @property({ attribute: false }) menu!: AlbumMenu;
   @property({ attribute: false }) album!: Album;
 
-  private emit(name: string): void {
-    this.dispatchEvent(new CustomEvent(name, { detail: { album: this.album } }));
+  private emit(name: string, detail: unknown = { album: this.album }): void {
+    this.dispatchEvent(new CustomEvent(name, { detail }));
   }
 
   render() {
@@ -24,8 +24,12 @@ export class PfAlbumContextMenu extends LitElement {
           this.emit("menu-close");
         }}></div>
       <div class="ctx-menu" role="menu" aria-label=${`Actions for ${this.album.name}`}
-        style=${new MenuPlacement(230, 100).style(this.menu)}>
+        style=${new MenuPlacement(230, 146).style(this.menu)}>
         <button role="menuitem" @click=${() => this.emit("album-edit")}>Edit album…</button>
+        <button role="menuitem" @click=${() => this.emit("album-hidden-toggle", {
+          id: this.album.id,
+          hidden: !this.album.hidden,
+        })}>${this.album.hidden ? "Unhide album" : "Hide album"}</button>
         <button class="danger" role="menuitem" @click=${() => this.emit("album-delete")}>Delete album</button>
       </div>
     `;

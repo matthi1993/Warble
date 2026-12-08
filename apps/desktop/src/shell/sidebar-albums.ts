@@ -46,6 +46,9 @@ export class SidebarAlbums extends LitElement {
           }}>
           <pf-icon name="image"></pf-icon>
           <span class="album-name">${album.name}</span>
+          ${album.hidden
+            ? html`<pf-icon class="hidden-icon" name="eye-off" title="Hidden" aria-label="Hidden"></pf-icon>`
+            : null}
           <span class="album-count">${album.photoCount}</span>
         </button>`)
         : html`<div class="empty">No albums yet.</div>`}

@@ -1,5 +1,5 @@
 import { LitElement, html, nothing } from "lit";
-import { customElement } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { app } from "@app/composition/app";
 import type { CacheSettings } from "@app/state/cache-settings-store";
 import { settingsStyles } from "./pf-settings.styles";
@@ -11,6 +11,7 @@ const WORKER_COUNTS = Array.from({ length: 16 }, (_, index) => index + 1);
 @customElement("pf-settings")
 export class PfSettings extends LitElement implements SettingsHost {
   static styles = settingsStyles;
+  @property({ type: Boolean }) showHidden = false;
 
   private readonly settings = new SettingsController(this, {
     cacheSettings: app.cacheSettings,
@@ -114,7 +115,7 @@ export class PfSettings extends LitElement implements SettingsHost {
           <wa-tab panel="storage">Storage</wa-tab>
           <wa-tab panel="presets">Presets</wa-tab>
           <wa-tab panel="workspace">Workspace</wa-tab>
-          <wa-tab-panel name="view"><pf-view-settings></pf-view-settings></wa-tab-panel>
+          <wa-tab-panel name="view"><pf-view-settings .showHidden=${this.showHidden}></pf-view-settings></wa-tab-panel>
           <wa-tab-panel name="performance">
           <section>
             <div class="heading"><h3>Performance</h3><p class="note">Balance background speed, memory use, and battery life.</p></div>

@@ -96,6 +96,11 @@ export class PfFolderTreeItem extends LitElement {
       color: var(--pf-accent);
       font-size: 0.85rem;
     }
+    .hidden-icon {
+      flex: 0 0 auto;
+      color: var(--pf-text-muted);
+      font-size: 0.85rem;
+    }
     .children {
       padding-left: var(--pf-space-3);
       margin-top: 2px;
@@ -164,6 +169,7 @@ export class PfFolderTreeItem extends LitElement {
           name: this.folder.name,
           isRoot: this.isRoot,
           available: this.folder.available,
+          hidden: this.folder.directHidden === true,
           x: clientX,
           y: clientY,
         },
@@ -231,6 +237,10 @@ export class PfFolderTreeItem extends LitElement {
         ${syncDevices.length
           ? html`<pf-icon class="sync-icon" name="smartphone" title=${syncTitle}
               aria-label=${syncTitle}></pf-icon>`
+          : null}
+        ${this.folder.hidden
+          ? html`<pf-icon class="hidden-icon" name="eye-off" title="Hidden"
+              aria-label="Hidden"></pf-icon>`
           : null}
         <span class="count" title="Photos including subfolders">${this.photoCounts[this.folder.id]?.toLocaleString() ?? "…"}</span>
         ${this.folder.scanning

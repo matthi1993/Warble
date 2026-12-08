@@ -8,6 +8,8 @@ const TOUCH_SCROLL_DISTANCE_PX = 10;
 export interface CardGestureHost {
   readonly path: string;
   readonly filename: string;
+  readonly hidden?: boolean;
+  readonly directHidden?: boolean;
   dispatchEvent(event: Event): boolean;
 }
 
@@ -145,6 +147,7 @@ export class CardGestureController {
       filename: this.host.filename,
       x,
       y,
+      hidden: this.host.directHidden === true,
       longPress,
     });
   }

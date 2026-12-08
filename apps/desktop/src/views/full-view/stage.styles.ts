@@ -23,6 +23,18 @@ export const stageStyles = css`
     position: absolute;
     inset: 0;
   }
+  .hidden-indicator {
+    position: absolute;
+    z-index: 12;
+    left: 16px;
+    bottom: 16px;
+    width: 22px;
+    height: 22px;
+    padding: 4px;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.72);
+    color: #fff;
+  }
   .live-toggle {
     position: absolute;
     z-index: 4;

@@ -101,7 +101,9 @@ describe("CardGestureController", () => {
     vi.advanceTimersByTime(SUPPRESSION_MS + 1);
     gestures.onContextMenu(pointer({ pointerType: "mouse", clientX: 12, clientY: 34 }));
     expect(events[0].type).toBe("photo-context-menu");
-    expect(events[0].detail).toEqual({ path: "photo.jpg", filename: "photo.jpg", x: 12, y: 34, longPress: false });
+    expect(events[0].detail).toEqual({
+      path: "photo.jpg", filename: "photo.jpg", x: 12, y: 34, longPress: false, hidden: false,
+    });
   });
 
   it("selects with modifier keys on click and opens on a double tap", () => {

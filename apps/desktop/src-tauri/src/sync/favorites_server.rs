@@ -115,6 +115,8 @@ async fn load_favorites(service: &SyncService, only: Option<String>) -> Result<V
 /// Current favorites whose source files are reachable, newest first.
 fn collect_favorites(state: &AppState, only: Option<&str>) -> Result<Vec<Favorite>, String> {
     let repo = state.repository()?;
+    let hidden_photos = repo.hidden_items("photo")?;
+    let hidden_folders = repo.hidden_items("folder")?;
     let mut capture_times: HashMap<String, String> = repo
         .all_indexed_photo_filter_metadata()?
         .into_iter()
@@ -124,6 +126,13 @@ fn collect_favorites(state: &AppState, only: Option<&str>) -> Result<Vec<Favorit
     let mut favorites: Vec<Favorite> = repo
         .all_photo_ratings()?
         .into_iter()
+        .filter(|(key, ..)| {
+            !crate::library::LibraryRepository::photo_hidden_by(
+                key,
+                &hidden_photos,
+                &hidden_folders,
+            )
+        })
         .filter(|(key, rating, label, _)| is_favorite(*rating, label) && !is_video(key))
         .filter(|(key, ..)| only.is_none_or(|id| favorite_id(key) == id))
         .filter_map(|(key, ..)| {
