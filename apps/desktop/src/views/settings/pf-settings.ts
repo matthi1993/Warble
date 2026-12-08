@@ -3,6 +3,7 @@ import { customElement } from "lit/decorators.js";
 import { app } from "@app/composition/app";
 import type { CacheSettings } from "@app/state/cache-settings-store";
 import { settingsStyles } from "./pf-settings.styles";
+import "./pf-view-settings";
 import { SettingsController, type SettingsHost } from "./settings-controller";
 
 const WORKER_COUNTS = Array.from({ length: 16 }, (_, index) => index + 1);
@@ -108,10 +109,12 @@ export class PfSettings extends LitElement implements SettingsHost {
         <header><h2 id="settings-title">Settings</h2><wa-button appearance="plain" ?disabled=${saving} @click=${this.close} aria-label="Close settings">✕</wa-button></header>
         <main>
           <wa-tab-group class="settings-tabs" placement="start">
+          <wa-tab panel="view">View</wa-tab>
           <wa-tab panel="performance">Performance</wa-tab>
           <wa-tab panel="storage">Storage</wa-tab>
           <wa-tab panel="presets">Presets</wa-tab>
           <wa-tab panel="workspace">Workspace</wa-tab>
+          <wa-tab-panel name="view"><pf-view-settings></pf-view-settings></wa-tab-panel>
           <wa-tab-panel name="performance">
           <section>
             <div class="heading"><h3>Performance</h3><p class="note">Balance background speed, memory use, and battery life.</p></div>

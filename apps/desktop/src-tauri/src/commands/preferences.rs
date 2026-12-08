@@ -150,6 +150,8 @@ pub struct ViewState {
     pub frame_radius: Option<u32>,
     #[serde(default)]
     pub sizing: Option<String>,
+    #[serde(default, rename = "hybridRatio")]
+    pub hybrid_ratio: Option<f64>,
     #[serde(default, rename = "autoRotate")]
     pub auto_rotate: Option<bool>,
     #[serde(default)]

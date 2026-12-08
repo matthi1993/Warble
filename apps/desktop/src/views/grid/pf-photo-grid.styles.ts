@@ -69,9 +69,10 @@ export const photoGridStyles = css`
   }
   .folder-title {
     margin: 0;
+    font-family: var(--pf-font-serif);
     font-size: clamp(1.25rem, 2.6vw, 1.65rem);
-    font-weight: 700;
-    letter-spacing: -0.035em;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--pf-text);
     flex: 0 1 auto;
     min-width: 0;

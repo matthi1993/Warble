@@ -3,6 +3,7 @@ import {
   type BgColor,
   type FrameRadius,
   type FrameSize,
+  type HybridRatio,
   type ProofingSize,
   type SizingMode,
   type SmoothingQuality,
@@ -67,6 +68,19 @@ export class ViewStateController {
 
   setSizing(sizing: SizingMode): void {
     this.changeOrResetView({ sizing });
+  }
+
+  setHybridRatio(hybridRatio: HybridRatio): void {
+    this.change({ hybridRatio });
+  }
+
+  /** Follows a state saved elsewhere without saving it again. */
+  adopt(view: ViewState): void {
+    if (!this.hydrated) return;
+    const changed = (Object.keys(view) as (keyof ViewState)[]).some((key) => view[key] !== this.current[key]);
+    if (!changed) return;
+    this.current = { ...view };
+    this.host.requestUpdate();
   }
 
   toggleAutoRotate(): void {

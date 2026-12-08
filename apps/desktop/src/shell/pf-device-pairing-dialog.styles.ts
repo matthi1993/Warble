@@ -20,7 +20,7 @@ export const pairingDialogStyles = css`
     box-shadow: 0 24px 70px rgb(0 0 0 / 0.35);
     text-align: center;
   }
-  h2 { margin: 0 0 8px; }
+  h2 { margin: 0 0 8px; font-family: var(--pf-font-serif); }
   p { margin: 0 0 20px; color: var(--pf-text-muted); line-height: 1.5; }
   img { width: 260px; height: 260px; max-width: 100%; border-radius: 12px; background: white; }
   pf-button { display: block; margin-top: 20px; }

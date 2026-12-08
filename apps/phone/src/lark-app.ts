@@ -7,6 +7,7 @@ import { LarkController, type LarkView } from "./lark-controller";
 import { larkAppStyles } from "./lark-app.styles";
 import { PHASES } from "./lark-phases";
 import "./lark-scanner-overlay";
+import "./lark-settings-view";
 import "./lark-sync-view";
 import "./photos/lark-photo-grid";
 import "./photos/lark-photo-viewer";
@@ -15,7 +16,9 @@ import { ViewSettingsController } from "./photos/view-settings-controller";
 
 const APP_ICON_URL = new URL("../src-tauri/icons/128x128@2x.png", import.meta.url).href;
 
-type Tab = "photos" | "sync";
+type Tab = "photos" | "sync" | "settings";
+
+const TITLES: Record<Tab, string> = { photos: "Favorites", sync: "Warble Lark", settings: "Settings" };
 
 @customElement("warble-lark")
 export class WarbleLark extends LitElement {
@@ -97,7 +100,7 @@ export class WarbleLark extends LitElement {
       <div class="shell ${this.tab}">
         <header>
           <img src=${APP_ICON_URL} alt="" />
-          <h1>${this.tab === "photos" ? "Favorites" : "Warble Lark"}</h1>
+          <h1>${TITLES[this.tab]}</h1>
           <span class="pill" data-tone=${phase.tone}><i></i>${phase.label}</span>
         </header>
         ${this.notice()}
@@ -106,13 +109,15 @@ export class WarbleLark extends LitElement {
               ?loaded=${this.photos.loaded} ?paired=${this.view.paired}
               @photo-open=${(event: CustomEvent<{ index: number }>) => { this.openIndex = event.detail.index; }}
             ></lark-photo-grid>`
-          : html`<lark-sync-view .controller=${this.controller} .view=${this.view}
-              ?favoritesSyncing=${this.photos.syncing} ?favoritesChecked=${this.photos.checked}
-              .favoritesSyncError=${this.photos.syncError}></lark-sync-view>`}
+          : this.tab === "sync"
+            ? html`<lark-sync-view .controller=${this.controller} .view=${this.view}
+                .favorites=${this.photos}></lark-sync-view>`
+            : html`<lark-settings-view .settings=${this.settings}></lark-settings-view>`}
       </div>
       <nav aria-label="Sections">
         ${this.tabButton("photos", "Photos", "grid")}
         ${this.tabButton("sync", "Sync", "refresh")}
+        ${this.tabButton("settings", "Settings", "settings")}
       </nav>
       ${this.openIndex !== null
         ? html`<lark-photo-viewer .photos=${this.photos.photos} .index=${this.openIndex}

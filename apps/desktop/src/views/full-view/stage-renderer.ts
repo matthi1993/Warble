@@ -6,7 +6,7 @@ type PathEvent = CustomEvent<{ path: string }>;
 
 function renderVideo(view: FullViewController, videoPath: string): TemplateResult {
   const { stage, viewState, slideshow } = view;
-  const { proofingSize, frameSize, frameColor, frameRadius, sizing } = viewState.value;
+  const { proofingSize, frameSize, frameColor, frameRadius, sizing, hybridRatio } = viewState.value;
   return html`<pf-video-view
     .path=${videoPath}
     .presenting=${stage.presenting}
@@ -15,6 +15,7 @@ function renderVideo(view: FullViewController, videoPath: string): TemplateResul
     .frameColor=${viewState.colorCss(frameColor)}
     .frameRadius=${frameRadius}
     .sizing=${sizing}
+    .hybridMaxZoom=${hybridRatio}
     .background=${viewState.backgroundCss}
     @video-playing=${(event: PathEvent) => slideshow.videoPlaying(event.detail.path)}
     @video-ended=${(event: PathEvent) => slideshow.videoEnded(event.detail.path)}
@@ -27,7 +28,7 @@ function renderVideo(view: FullViewController, videoPath: string): TemplateResul
 
 function renderImage(view: FullViewController, path: string): TemplateResult {
   const { stage, viewState, editing, compare, slideshow } = view;
-  const { proofingSize, sizing, autoRotate, smoothing } = viewState.value;
+  const { proofingSize, sizing, hybridRatio, autoRotate, smoothing } = viewState.value;
   const frame = editing.effectiveFrame(path, {
     size: viewState.value.frameSize,
     color: viewState.value.frameColor,
@@ -42,6 +43,7 @@ function renderImage(view: FullViewController, path: string): TemplateResult {
     .frameColor=${viewState.colorCss(frame.color)}
     .frameRadius=${frame.radius}
     .sizing=${overrides.sizing ?? sizing}
+    .hybridMaxZoom=${hybridRatio}
     .autoRotate=${autoRotate}
     .smoothingQuality=${smoothing}
     .cropMode=${overrides.cropMode ?? false}

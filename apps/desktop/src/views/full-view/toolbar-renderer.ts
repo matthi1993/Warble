@@ -49,6 +49,10 @@ export function renderToolbar(view: FullViewController, photo: Photo): TemplateR
   return html`
     <div class="toolbar">
       <div class="toolbar-left">
+        ${host.sidebarCollapsed && !stage.presenting
+          ? html`<pf-icon-button class="sidebar-open-button" icon="panel-left-open" label="Show sidebar"
+              @click=${() => view.events.toggleSidebar()}></pf-icon-button>`
+          : null}
         <span class="filename" title=${photo.filename}>${photo.filename}</span>
         <span class="counter">${stage.index + 1} / ${stage.photos.length}</span>
       </div>

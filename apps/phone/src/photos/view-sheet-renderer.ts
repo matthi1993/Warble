@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import {
-  FRAME_COLORS, FRAME_RADII, FRAME_SIZES, colorCss, colorLabel,
+  FRAME_COLORS, FRAME_RADII, FRAME_SIZES, HYBRID_RATIOS, colorCss, colorLabel,
   type BgColor, type SizingMode, type SmoothingQuality, type ViewState,
 } from "@warble/viewer";
 
@@ -57,6 +57,10 @@ export function renderSheet(
   return html`
     ${group("Background", colorOptions(BACKGROUNDS), state.bg, (bg) => change({ bg }))}
     ${group("Scale", SCALES.map(({ mode, label }) => ({ value: mode, label })), state.sizing, (sizing) => change({ sizing }))}
+    ${state.sizing === "hybrid"
+      ? group("Hybrid ratio", HYBRID_RATIOS.map((ratio) => ({ value: ratio, label: `${ratio}×` })),
+        state.hybridRatio, (hybridRatio) => change({ hybridRatio }))
+      : null}
     ${group("Orientation", [{ value: true, label: "Auto rotate" }, { value: false, label: "Off" }],
       state.autoRotate, (autoRotate) => change({ autoRotate }))}
     ${group("Quality", QUALITIES.map((quality) => ({ value: quality, label: quality.charAt(0).toUpperCase() + quality.slice(1) })),

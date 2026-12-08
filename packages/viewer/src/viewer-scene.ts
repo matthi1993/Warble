@@ -63,7 +63,7 @@ export class ViewerScene {
   }
 
   fit(): void {
-    this.viewport.fit(this.settings.sizing, this.bounds());
+    this.viewport.fit(this.settings.sizing, this.bounds(), this.settings.hybridMaxZoom);
   }
 
   showImage(): void {

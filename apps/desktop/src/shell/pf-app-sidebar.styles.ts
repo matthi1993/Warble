@@ -32,6 +32,9 @@ export const appSidebarStyles = css`
     letter-spacing: -0.03em;
   }
   .sidebar-brand-name {
+    font-family: var(--pf-font-serif);
+    font-size: var(--pf-text-lg);
+    letter-spacing: -0.01em;
     display: inline-flex;
     align-items: center;
     gap: var(--pf-space-2);

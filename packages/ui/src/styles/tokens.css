@@ -34,7 +34,7 @@
   --wa-form-control-label-color: var(--pf-text-muted);
   --wa-border-radius-scale: 0.35;
   --wa-font-family-body: var(--pf-font-sans);
-  --wa-font-family-heading: var(--pf-font-sans);
+  --wa-font-family-heading: var(--pf-font-serif);
 
   /* Spacing */
   --pf-space-1: 0.25rem;
@@ -52,6 +52,8 @@
   /* Typography */
   --pf-font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
     Inter, sans-serif;
+  --pf-font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua",
+    "Noto Serif", Georgia, serif;
   --pf-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --pf-text-xs: 0.7rem;
   --pf-text-sm: 0.8125rem;

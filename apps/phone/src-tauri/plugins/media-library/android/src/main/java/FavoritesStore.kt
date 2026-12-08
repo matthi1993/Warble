@@ -26,8 +26,16 @@ object FavoritesStore {
     /**
      * Brings the mirror up to date; returns whether anything changed. Throws
      * [Unauthorized] on 401 and IOException when the computer is unreachable.
+     * [progress] receives how many favorites are current on the phone out of
+     * all of them, once at the start and after each favorite.
      */
-    fun sync(context: Context, endpoint: String, token: String, cancelled: () -> Boolean): Boolean = synchronized(lock) {
+    fun sync(
+        context: Context,
+        endpoint: String,
+        token: String,
+        cancelled: () -> Boolean,
+        progress: (synced: Int, total: Int) -> Unit = { _, _ -> },
+    ): Boolean = synchronized(lock) {
         val headers = mapOf("authorization" to "Bearer $token")
         val response = JSONObject(fetch("$endpoint/warble/favorites", headers))
         if (response.optString("state") != "connected") return false
@@ -46,17 +54,22 @@ object FavoritesStore {
         }
 
         var pending = 0
+        var synced = 0
+        progress(synced, remote.size)
         try {
             for (item in remote) {
                 if (cancelled()) break
-                val updated = update(dir, entries[item.id], item, endpoint, headers) ?: continue
-                if (updated === entries[item.id]) continue
-                entries[item.id] = updated
-                changed = true
-                if (++pending >= SAVE_EVERY) {
-                    save(dir, entries, order)
-                    pending = 0
+                val updated = update(dir, entries[item.id], item, endpoint, headers)
+                if (updated != null) synced++
+                if (updated != null && updated !== entries[item.id]) {
+                    entries[item.id] = updated
+                    changed = true
+                    if (++pending >= SAVE_EVERY) {
+                        save(dir, entries, order)
+                        pending = 0
+                    }
                 }
+                progress(synced, remote.size)
             }
         } finally {
             if (changed) save(dir, entries, order)

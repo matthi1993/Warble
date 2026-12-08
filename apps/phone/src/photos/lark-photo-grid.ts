@@ -37,7 +37,7 @@ export class LarkPhotoGrid extends LitElement {
       color: var(--pf-text-muted);
     }
     .empty pf-icon { width: 36px; height: 36px; color: var(--pf-text-subtle); }
-    .empty h2 { margin: 0; font-size: var(--pf-text-lg); color: var(--pf-text); }
+    .empty h2 { margin: 0; font-family: var(--pf-font-serif); font-size: var(--pf-text-lg); color: var(--pf-text); }
     .empty p { margin: 0; }
   `;
 

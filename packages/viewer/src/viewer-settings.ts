@@ -10,6 +10,8 @@ export interface ViewerSettings {
   readonly frameColor: string;
   readonly frameRadius: number;
   readonly sizing: ImageSizing;
+  /** Largest cover / contain zoom at which hybrid sizing still covers the view. */
+  readonly hybridMaxZoom: number;
   readonly autoRotate: boolean;
   readonly smoothingQuality: ImageSmoothingQuality;
   readonly background: string;

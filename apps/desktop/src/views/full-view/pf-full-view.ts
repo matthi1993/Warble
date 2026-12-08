@@ -45,6 +45,9 @@ export class PfFullView extends LitElement {
   @property({ type: Boolean })
   windowFullscreen = false;
 
+  @property({ type: Boolean })
+  sidebarCollapsed = false;
+
   @property({ type: Boolean, reflect: true, attribute: "controls-hidden" })
   controlsHidden = false;
 

@@ -1,7 +1,9 @@
+import { Emitter } from "@warble/core";
 import {
   DEFAULT_VIEW_STATE,
   FRAME_RADII,
   FRAME_SIZES,
+  HYBRID_RATIOS,
   PROOFING_SIZES,
   type BgColor,
   type SizingMode,
@@ -14,10 +16,12 @@ export {
   DEFAULT_VIEW_STATE,
   FRAME_RADII,
   FRAME_SIZES,
+  HYBRID_RATIOS,
   PROOFING_SIZES,
   type BgColor,
   type FrameRadius,
   type FrameSize,
+  type HybridRatio,
   type ProofingSize,
   type SizingMode,
   type SmoothingQuality,
@@ -33,11 +37,15 @@ export interface PersistedViewState {
   frameColor?: string | null;
   frameRadius?: number | null;
   sizing?: string | null;
+  hybridRatio?: number | null;
   autoRotate?: boolean | null;
   smoothing?: string | null;
 }
 
 export class ViewStateStore {
+  /** Every saved state, so open views follow changes made elsewhere (for example in Settings). */
+  readonly changes = new Emitter<ViewState>();
+
   constructor(private readonly backend: SettingsBackend) {}
 
   async load(): Promise<Partial<ViewState>> {
@@ -51,6 +59,7 @@ export class ViewStateStore {
   }
 
   async save(view: ViewState): Promise<void> {
+    this.changes.emit(view);
     try {
       await this.backend.setViewState(view);
     } catch (error) {
@@ -69,6 +78,7 @@ export class ViewStateStore {
       frameColor: this.color(persisted.frameColor) ?? DEFAULT_VIEW_STATE.frameColor,
       frameRadius: FRAME_RADII.find((radius) => radius === persisted.frameRadius) ?? DEFAULT_VIEW_STATE.frameRadius,
       sizing: this.sizing(persisted.sizing) ?? DEFAULT_VIEW_STATE.sizing,
+      hybridRatio: HYBRID_RATIOS.find((ratio) => ratio === persisted.hybridRatio) ?? DEFAULT_VIEW_STATE.hybridRatio,
       autoRotate: persisted.autoRotate ?? persisted.sizing === "auto",
       ...(smoothing ? { smoothing } : {}),
     };

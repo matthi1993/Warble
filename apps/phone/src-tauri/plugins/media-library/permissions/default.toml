@@ -13,4 +13,5 @@ permissions = [
   "allow-configure-background",
   "allow-sync-favorites",
   "allow-list-favorites",
+  "allow-set-status-bar-hidden",
 ]

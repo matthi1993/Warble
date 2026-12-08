@@ -65,6 +65,10 @@ export class RecordingEvents implements FullViewEvents {
     this.requests.push("toggle-immersive-view");
   }
 
+  toggleSidebar(): void {
+    this.requests.push("sidebar-toggle");
+  }
+
   controlsVisibility(hidden: boolean): void {
     this.controlsHidden.push(hidden);
   }

@@ -4,6 +4,7 @@ import { colorCss } from "@warble/viewer";
 import "@warble/ui/icons/pf-icon";
 import "@warble/ui/viewer/pf-image-canvas.ts";
 import type { FavoritesController } from "../favorites/favorites-controller";
+import { setStatusBarHidden } from "../platform/status-bar";
 import type { FavoritePhoto } from "../favorites/favorite-photo";
 import { photoViewerStyles } from "./lark-photo-viewer.styles";
 import type { ViewSettingsController } from "./view-settings-controller";
@@ -29,11 +30,13 @@ export class LarkPhotoViewer extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.unsubscribe = this.settings.changes.subscribe(() => this.requestUpdate());
+    void setStatusBarHidden(true);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.unsubscribe?.();
+    void setStatusBarHidden(false);
   }
 
   /** Android back: closes the sheet first. Returns false when there was nothing to close. */
@@ -66,6 +69,7 @@ export class LarkPhotoViewer extends LitElement {
         .frameColor=${colorCss(frame.color)}
         .frameRadius=${frame.radius}
         .sizing=${view.sizing}
+        .hybridMaxZoom=${view.hybridRatio}
         .autoRotate=${view.autoRotate}
         .smoothingQuality=${view.smoothing}
         .enableFullRes=${false}

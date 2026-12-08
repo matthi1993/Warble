@@ -6,11 +6,15 @@ import android.os.Build
 import android.provider.Settings
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
 import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
+import app.tauri.plugin.Channel
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
@@ -68,6 +72,13 @@ class UploadArgs {
 class FavoritesArgs {
     lateinit var endpoint: String
     lateinit var token: String
+    /** Receives `{ synced, total }` while favorites are downloaded. */
+    var onProgress: Channel? = null
+}
+
+@InvokeArg
+class StatusBarArgs {
+    var hidden: Boolean = false
 }
 
 @TauriPlugin(
@@ -208,7 +219,24 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(FavoritesArgs::class.java)
         background(invoke) {
             try {
-                JSObject().apply { put("changed", FavoritesStore.sync(activity, args.endpoint, args.token) { false }) }
+                var synced = 0
+                // Stays -1 when the computer did not hand out its favorites.
+                var total = -1
+                val changed = FavoritesStore.sync(activity, args.endpoint, args.token, { false }) { done, all ->
+                    synced = done
+                    total = all
+                    args.onProgress?.send(JSObject().apply {
+                        put("synced", done)
+                        put("total", all)
+                    })
+                }
+                JSObject().apply {
+                    put("changed", changed)
+                    if (total >= 0) {
+                        put("synced", synced)
+                        put("total", total)
+                    }
+                }
             } catch (_: Unauthorized) {
                 // The app's sync engine handles re-pairing.
                 JSObject().apply {
@@ -222,6 +250,23 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun listFavorites(invoke: Invoke) = background(invoke) {
         JSObject().apply { put("items", FavoritesStore.list(activity)) }
+    }
+
+    /** Hides the status bar (clock, notifications, battery); a swipe from the top shows it briefly. */
+    @Command
+    fun setStatusBarHidden(invoke: Invoke) {
+        val args = invoke.parseArgs(StatusBarArgs::class.java)
+        activity.runOnUiThread {
+            val window = activity.window
+            val controller = WindowCompat.getInsetsController(window, window.decorView)
+            if (args.hidden) {
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                controller.hide(WindowInsetsCompat.Type.statusBars())
+            } else {
+                controller.show(WindowInsetsCompat.Type.statusBars())
+            }
+            invoke.resolve()
+        }
     }
 
     @Command

@@ -44,12 +44,12 @@ export class Viewport {
     this.userInteracted = false;
   }
 
-  fit(sizing: ImageSizing, bounds: ViewportBounds): void {
+  fit(sizing: ImageSizing, bounds: ViewportBounds, hybridMaxZoom?: number): void {
     if (!bounds.image) {
       this.fitScale = 1;
       return;
     }
-    this.fitScale = imageViewScale(sizing, bounds.image, bounds.view);
+    this.fitScale = imageViewScale(sizing, bounds.image, bounds.view, hybridMaxZoom);
     if (this.fitForced) {
       this.snapToFit();
       this.fitForced = false;

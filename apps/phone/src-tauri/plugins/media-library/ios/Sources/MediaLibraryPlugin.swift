@@ -168,6 +168,11 @@ final class MediaLibraryPlugin: Plugin {
     invoke.resolve(["items": [Any]()])
   }
 
+  /// The photo viewer is Android-only for now, so the status bar stays.
+  @objc func setStatusBarHidden(_ invoke: Invoke) {
+    invoke.resolve()
+  }
+
   @objc func deviceName(_ invoke: Invoke) {
     DispatchQueue.main.async { invoke.resolve(["name": UIDevice.current.name]) }
   }

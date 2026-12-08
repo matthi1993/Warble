@@ -28,6 +28,7 @@ export const larkAppStyles = css`
     border-radius: 9px;
   }
   header h1 {
+    font-family: var(--pf-font-serif);
     flex: 1;
     margin: 0;
     font-size: var(--pf-text-xl);
@@ -68,12 +69,14 @@ export const larkAppStyles = css`
     box-shadow: var(--pf-shadow-sm);
   }
   .panel h2 {
+    font-family: var(--pf-font-serif);
     margin: 0;
     font-size: 1.6rem;
     line-height: 1.15;
     letter-spacing: -0.02em;
   }
   .panel h3 {
+    font-family: var(--pf-font-serif);
     margin: 0;
     font-size: var(--pf-text-lg);
   }

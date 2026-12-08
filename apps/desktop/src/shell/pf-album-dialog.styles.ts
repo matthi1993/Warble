@@ -25,7 +25,7 @@ export const albumDialogStyles = css`
     background: var(--pf-surface);
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
   }
-  .album-dialog h2 { margin: 0; font-size: var(--pf-text-lg); }
+  .album-dialog h2 { margin: 0; font-family: var(--pf-font-serif); font-size: var(--pf-text-lg); }
   .album-dialog-actions { display: flex; justify-content: flex-end; gap: var(--pf-space-2); }
   wa-textarea { --textarea-height: 85px; }
   .album-error { margin: 0; color: var(--pf-danger, #e86a6a); font-size: var(--pf-text-sm); }

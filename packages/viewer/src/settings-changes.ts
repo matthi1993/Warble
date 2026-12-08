@@ -24,6 +24,7 @@ export class SettingsChanges {
       changed.has("frameSize") ||
       changed.has("proofingSize") ||
       changed.has("sizing") ||
+      changed.has("hybridMaxZoom") ||
       changed.has("autoRotate") ||
       changed.has("editing")
     ) {

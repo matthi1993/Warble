@@ -391,6 +391,18 @@
           "markdownDescription": "Denies the request_access command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_status_bar_hidden command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-status-bar-hidden",
+          "markdownDescription": "Enables the set_status_bar_hidden command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_status_bar_hidden command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-status-bar-hidden",
+          "markdownDescription": "Denies the set_status_bar_hidden command without any pre-configured scope."
+        },
+        {
           "description": "Enables the sync_favorites command without any pre-configured scope.",
           "type": "string",
           "const": "allow-sync-favorites",
@@ -415,10 +427,10 @@
           "markdownDescription": "Denies the upload command without any pre-configured scope."
         },
         {
-          "description": "Read the photo library and send media to the paired computer.\n#### This default permission set includes:\n\n- `allow-request-access`\n- `allow-list-albums`\n- `allow-list-media`\n- `allow-fingerprint`\n- `allow-request`\n- `allow-upload`\n- `allow-device-name`\n- `allow-configure-background`\n- `allow-sync-favorites`\n- `allow-list-favorites`",
+          "description": "Read the photo library and send media to the paired computer.\n#### This default permission set includes:\n\n- `allow-request-access`\n- `allow-list-albums`\n- `allow-list-media`\n- `allow-fingerprint`\n- `allow-request`\n- `allow-upload`\n- `allow-device-name`\n- `allow-configure-background`\n- `allow-sync-favorites`\n- `allow-list-favorites`\n- `allow-set-status-bar-hidden`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Read the photo library and send media to the paired computer.\n#### This default permission set includes:\n\n- `allow-request-access`\n- `allow-list-albums`\n- `allow-list-media`\n- `allow-fingerprint`\n- `allow-request`\n- `allow-upload`\n- `allow-device-name`\n- `allow-configure-background`\n- `allow-sync-favorites`\n- `allow-list-favorites`"
+          "markdownDescription": "Read the photo library and send media to the paired computer.\n#### This default permission set includes:\n\n- `allow-request-access`\n- `allow-list-albums`\n- `allow-list-media`\n- `allow-fingerprint`\n- `allow-request`\n- `allow-upload`\n- `allow-device-name`\n- `allow-configure-background`\n- `allow-sync-favorites`\n- `allow-list-favorites`\n- `allow-set-status-bar-hidden`"
         }
       ]
     }

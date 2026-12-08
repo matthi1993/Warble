@@ -51,6 +51,17 @@ describe("ViewStateController", () => {
     expect(menus.open).toBeNull();
     expect(controller.backgroundCss).toBe("#808080");
   });
+
+  it("adopts states saved elsewhere without saving them again", async () => {
+    const { controller, saved } = createViewState({});
+    controller.adopt({ ...DEFAULT_VIEW_STATE, hybridRatio: 3 });
+    expect(controller.value.hybridRatio).toBe(DEFAULT_VIEW_STATE.hybridRatio);
+
+    await controller.hydrate();
+    controller.adopt({ ...DEFAULT_VIEW_STATE, sizing: "hybrid", hybridRatio: 3 });
+    expect(controller.value).toMatchObject({ sizing: "hybrid", hybridRatio: 3 });
+    expect(saved).toEqual([]);
+  });
 });
 
 describe("HdPreloadController", () => {

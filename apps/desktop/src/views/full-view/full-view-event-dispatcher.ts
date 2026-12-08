@@ -20,6 +20,10 @@ export class FullViewEventDispatcher implements FullViewEvents {
     this.dispatch("toggle-immersive-view");
   }
 
+  toggleSidebar(): void {
+    this.dispatch("sidebar-toggle");
+  }
+
   controlsVisibility(hidden: boolean): void {
     this.dispatch("full-view-controls-visibility", { hidden });
   }

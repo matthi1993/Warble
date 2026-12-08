@@ -12,7 +12,7 @@ export const metadataEditorStyles = css`
     gap: var(--pf-space-3); padding: var(--pf-space-3) var(--pf-space-4); }
   header { border-bottom: 1px solid var(--pf-border); }
   footer { border-top: 1px solid var(--pf-border); justify-content: flex-end; }
-  h2 { font-size: var(--pf-text-lg); margin: 0; }
+  h2 { font-family: var(--pf-font-serif); font-size: var(--pf-text-lg); margin: 0; }
   main { display: grid; gap: var(--pf-space-3); padding: var(--pf-space-4); }
   p { color: var(--pf-text-muted); font-size: var(--pf-text-sm); margin: 0; }
   wa-input { width: 100%; }

@@ -89,6 +89,8 @@ export class PfAppSidebar extends LitElement {
       <div class="sidebar-header">
         <div class="sidebar-brand">
           <span class="sidebar-brand-name">
+            <pf-icon-button class="sidebar-toggle" icon="panel-left-close" label="Hide sidebar"
+              @click=${() => this.emit("sidebar-toggle")}></pf-icon-button>
             <img src=${APP_ICON_URL} alt="" />
             <span>Warble</span>
           </span>

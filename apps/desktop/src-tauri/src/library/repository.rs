@@ -227,6 +227,10 @@ impl LibraryRepository {
             migrate_to_v12(&mut conn)?;
         }
 
+        if current < 13 {
+            migrate_to_v13(&mut conn)?;
+        }
+
         Ok(())
     }
 
@@ -1096,6 +1100,32 @@ fn migrate_to_v12(conn: &mut Connection) -> Result<(), String> {
     tx.commit().map_err(|e| e.to_string())
 }
 
+/// Photos indexed before file-name dates existed get their day from the name.
+fn migrate_to_v13(conn: &mut Connection) -> Result<(), String> {
+    let tx = conn.transaction().map_err(|e| e.to_string())?;
+    let undated = {
+        let mut stmt = tx
+            .prepare("SELECT path FROM photo_metadata_index WHERE date_taken IS NULL")
+            .map_err(|e| e.to_string())?;
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?
+    };
+    for path in undated {
+        if let Some(day) = crate::imaging::filter_metadata::date_from_filename(&path) {
+            tx.execute(
+                "UPDATE photo_metadata_index SET date_taken = ?1 WHERE path = ?2",
+                params![day, path],
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
+    tx.execute("INSERT INTO schema_version (version) VALUES (13)", [])
+        .map_err(|e| e.to_string())?;
+    tx.commit().map_err(|e| e.to_string())
+}
+
 fn rewrite_root_settings(
     tx: &rusqlite::Transaction<'_>,
     new_root_id: &str,
@@ -1399,7 +1429,7 @@ mod tests {
         let conn = Connection::open(&path).unwrap();
         conn.execute("DROP TABLE photo_metadata_index", [])
             .unwrap();
-        conn.execute("DELETE FROM schema_version WHERE version = 12", [])
+        conn.execute("DELETE FROM schema_version WHERE version >= 12", [])
             .unwrap();
         drop(conn);
 
@@ -1411,6 +1441,32 @@ mod tests {
             indexed[0].capture_time.as_deref(),
             Some("2024-07-09 10:11:12")
         );
+        drop(repo);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn migration_dates_undated_photos_from_their_file_names() {
+        let dir =
+            std::env::temp_dir().join(format!("warble-name-dates-{}", uuid::Uuid::new_v4()));
+        let path = dir.join("library.warble");
+        let repo = LibraryRepository::open(&path).unwrap();
+        repo.set_photo_exif("root/IMG-20220816-WA0000.jpg", 10, 20, 1, "{}").unwrap();
+        repo.set_photo_exif("root/IMG-20220817-WA0001.jpg", 10, 20, 1, r#"{"dateTaken":"2021:01:02 03:04:05"}"#)
+            .unwrap();
+        drop(repo);
+
+        let conn = Connection::open(&path).unwrap();
+        conn.execute("UPDATE photo_metadata_index SET date_taken = NULL WHERE path LIKE '%WA0000%'", [])
+            .unwrap();
+        conn.execute("DELETE FROM schema_version WHERE version = 13", []).unwrap();
+        drop(conn);
+
+        let repo = LibraryRepository::open(&path).unwrap();
+        let mut indexed = repo.all_indexed_photo_filter_metadata().unwrap();
+        indexed.sort_by(|a, b| a.path.cmp(&b.path));
+        let days: Vec<_> = indexed.iter().map(|row| row.date_taken.as_deref()).collect();
+        assert_eq!(days, [Some("2022-08-16"), Some("2021-01-02")]);
         drop(repo);
         std::fs::remove_dir_all(dir).unwrap();
     }

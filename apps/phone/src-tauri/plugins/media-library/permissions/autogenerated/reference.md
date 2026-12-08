@@ -14,6 +14,7 @@ Read the photo library and send media to the paired computer.
 - `allow-configure-background`
 - `allow-sync-favorites`
 - `allow-list-favorites`
+- `allow-set-status-bar-hidden`
 
 ## Permission Table
 
@@ -228,6 +229,32 @@ Enables the request_access command without any pre-configured scope.
 <td>
 
 Denies the request_access command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`media-library:allow-set-status-bar-hidden`
+
+</td>
+<td>
+
+Enables the set_status_bar_hidden command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`media-library:deny-set-status-bar-hidden`
+
+</td>
+<td>
+
+Denies the set_status_bar_hidden command without any pre-configured scope.
 
 </td>
 </tr>

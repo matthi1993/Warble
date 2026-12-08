@@ -9,6 +9,7 @@ const COMMANDS: &[&str] = &[
     "configure_background",
     "sync_favorites",
     "list_favorites",
+    "set_status_bar_hidden",
 ];
 
 fn main() {

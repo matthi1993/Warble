@@ -9,6 +9,7 @@ export const libraryPlaceholderStyles = css`
     min-height: 0;
   }
   h1 {
+    font-family: var(--pf-font-serif);
     margin: 0 0 var(--pf-space-4);
     font-size: var(--pf-text-xl);
     font-weight: 600;

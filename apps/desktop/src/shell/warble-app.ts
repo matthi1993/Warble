@@ -6,7 +6,6 @@ import "@app/views/full-view";
 import "@app/views/grid";
 import "@app/views/settings";
 import type { PfSettings } from "@app/views/settings";
-import "@warble/ui/controls/pf-icon-button";
 import type { PhotoCatalogChange } from "./photo-changes-controller";
 import "./pf-album-context-menu";
 import "./pf-album-dialog";
@@ -87,6 +86,7 @@ export class WarbleApp extends LitElement {
     return html`
       <aside class="sidebar">
         <pf-app-sidebar .view=${shell.viewModel.sidebar}
+          @sidebar-toggle=${() => shell.panels.toggleSidebar()}
           @folders-refresh=${() => shell.folders.refreshAll()}
           @all-photos-select=${() => shell.navigation.selectAllPhotos()}
           @favorites-select=${() => shell.navigation.selectFavorites()}
@@ -151,6 +151,7 @@ export class WarbleApp extends LitElement {
         @photo-context-menu=${(event: CustomEvent) => shell.menus.openPhotoMenu(event.detail)}
         @toggle-include-subfolders=${() => shell.folderSelection.toggleIncludeSubfolders()}>
         <pf-content-topbar .breadcrumb=${shell.viewModel.breadcrumb}
+          ?sidebarCollapsed=${state.sidebarCollapsed}
           .showDetailToggle=${state.selectedPhoto !== null} .detailOpen=${state.detailOpen}
           @sidebar-toggle=${() => shell.panels.toggleSidebar()}
           @detail-toggle=${() => shell.panels.toggleDetail()}></pf-content-topbar>
@@ -180,6 +181,7 @@ export class WarbleApp extends LitElement {
       .index=${shown >= 0 ? shown : state.fullViewIndex}
       ?immersive=${state.immersiveView}
       ?windowFullscreen=${state.windowFullscreen}
+      ?sidebarCollapsed=${state.sidebarCollapsed}
       .editPanelOpenWindowed=${state.editPanelOpen}
       @full-view-navigate=${(event: CustomEvent) => shell.photoView.navigate(event.detail.index)}
       @slideshow-start=${() => void shell.windowControl.startSlideshow()}
@@ -189,6 +191,7 @@ export class WarbleApp extends LitElement {
         this.classList.toggle("fs-controls-hidden", event.detail.hidden)}
       @toggle-window-fullscreen=${() => void shell.windowControl.toggleFullscreen()}
       @toggle-immersive-view=${() => shell.windowControl.toggleImmersive()}
+      @sidebar-toggle=${() => shell.panels.toggleSidebar()}
     ></pf-full-view>`;
   }
 
@@ -198,13 +201,6 @@ export class WarbleApp extends LitElement {
     return html`
       <div class="mobile-backdrop" @click=${() => shell.panels.closeMobileSidebar()}></div>
       <div class="detail-backdrop" @click=${() => shell.panels.closeDetail()}></div>
-      <div class="sidebar-rail">
-        <pf-icon-button
-          icon=${state.sidebarCollapsed ? "panel-left-open" : "panel-left-close"}
-          label=${state.sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-          @click=${() => shell.panels.toggleSidebar()}
-        ></pf-icon-button>
-      </div>
       ${this.renderSidebar()}
       ${this.renderMain()}
       ${this.renderFullView()}

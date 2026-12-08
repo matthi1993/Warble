@@ -29,7 +29,7 @@ export const taskDetailsStyles = css`
     padding: var(--pf-space-3) var(--pf-space-4);
     border-bottom: 1px solid var(--pf-border);
   }
-  h2 { flex: 1; margin: 0; font-size: var(--pf-text-base); font-weight: 600; }
+  h2 { flex: 1; margin: 0; font-family: var(--pf-font-serif); font-size: var(--pf-text-base); font-weight: 600; }
   .count { color: var(--pf-text-muted); font-size: var(--pf-text-xs); }
   .tasks { overflow: auto; padding: var(--pf-space-1) var(--pf-space-4); }
   .task {

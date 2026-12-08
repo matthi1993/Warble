@@ -11,11 +11,11 @@ export const settingsStyles = css`
     gap: 12px; padding: 16px 18px; z-index: 1; }
   header { top: 0; border-bottom: 1px solid var(--pf-border); }
   footer { bottom: 0; justify-content: flex-end; border-top: 1px solid var(--pf-border); }
-  h2 { margin: 0; flex: 1; font-size: var(--pf-text-lg); }
+  h2 { margin: 0; flex: 1; font-family: var(--pf-font-serif); font-size: var(--pf-text-lg); }
   main { padding: 20px; display: grid; gap: 16px; background: var(--pf-bg); }
   section { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--pf-border);
     border-radius: var(--pf-radius-lg); background: var(--pf-surface); }
-  h3 { margin: 0; font-size: var(--pf-text-sm); font-weight: 650; }
+  h3 { margin: 0; font-family: var(--pf-font-serif); font-size: var(--pf-text-base); font-weight: 650; }
   .heading { display: grid; gap: 5px; }
   .row + .row { border-top: 1px solid var(--pf-border); padding-top: 12px; }
   .storage-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

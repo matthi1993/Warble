@@ -1,6 +1,6 @@
 import { Emitter } from "@warble/core";
 import {
-  DEFAULT_VIEW_STATE, FRAME_RADII, FRAME_SIZES, type BgColor, type SizingMode, type SmoothingQuality, type ViewState,
+  DEFAULT_VIEW_STATE, FRAME_RADII, FRAME_SIZES, HYBRID_RATIOS, type BgColor, type SizingMode, type SmoothingQuality, type ViewState,
 } from "@warble/viewer";
 
 const STORAGE_KEY = "warble-lark-view-v1";
@@ -46,6 +46,7 @@ export class ViewSettingsController {
       frameColor: pick(COLORS, stored.frameColor, defaults.frameColor),
       frameRadius: pick(FRAME_RADII, stored.frameRadius, defaults.frameRadius),
       sizing: pick(SIZINGS, stored.sizing, defaults.sizing),
+      hybridRatio: pick(HYBRID_RATIOS, stored.hybridRatio, defaults.hybridRatio),
       autoRotate: typeof stored.autoRotate === "boolean" ? stored.autoRotate : defaults.autoRotate,
       smoothing: pick(QUALITIES, stored.smoothing, defaults.smoothing),
     };

@@ -24,7 +24,8 @@ export const contentTopbarStyles = css`
     color: var(--pf-text);
   }
   .breadcrumb-separator { color: var(--pf-text-subtle); }
-  .mobile-menu-button, .detail-toggle { display: none; }
+  .sidebar-open-button, .detail-toggle { display: none; }
+  :host([sidebarcollapsed]) .sidebar-open-button { display: inline-flex; flex: 0 0 auto; }
   .topbar-spacer { flex: 1; }
   .detail-toggle {
     align-items: center;
@@ -44,19 +45,7 @@ export const contentTopbarStyles = css`
     .detail-toggle { display: inline-flex; }
   }
   @media (max-width: 700px) {
-    .mobile-menu-button {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 36px;
-      height: 36px;
-      flex: 0 0 auto;
-      border: 1px solid var(--pf-border);
-      border-radius: var(--pf-radius-md);
-      background: var(--pf-surface);
-      color: var(--pf-text);
-      font: inherit;
-    }
+    .sidebar-open-button { display: inline-flex; flex: 0 0 auto; }
     .content-topbar { min-height: 52px; }
   }
 `;

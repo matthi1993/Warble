@@ -1,7 +1,7 @@
 import { Emitter } from "@warble/core";
 import { EditingContext, RecipeBuilder } from "@warble/editing";
 import { EditingEditState, type ViewerDependencies } from "@warble/viewer";
-import { nativeFavorites, type FavoritesNative } from "../platform/favorites";
+import { nativeFavorites, type FavoritesNative, type FavoritesProgress } from "../platform/favorites";
 import { FavoriteEditRepository } from "./favorite-edit-repository";
 import { FavoriteImages } from "./favorite-images";
 import { renderKey, sortFavorites, type FavoritePhoto } from "./favorite-photo";
@@ -16,7 +16,13 @@ export interface FavoritesView {
   syncing: boolean;
   checked: boolean;
   syncError: string | null;
+  /** Favorites on the phone out of those on the computer; null until a sync has counted them. */
+  progress: FavoritesProgress | null;
+  /** ISO time of the last finished favorites sync. */
+  lastSyncedAt: string | null;
 }
+
+const STORAGE_KEY = "warble-lark-favorites-v1";
 
 export interface SyncTarget {
   endpoint: string;
@@ -40,11 +46,16 @@ export class FavoritesController {
   private readonly thumbnailKeys = new Map<string, string>();
   private current: FavoritesView = {
     photos: [], thumbnails: {}, loaded: false, syncing: false, checked: false, syncError: null,
+    progress: null, lastSyncedAt: null,
   };
   private rendering = false;
   private syncing = false;
 
-  constructor(private readonly native: FavoritesNative = nativeFavorites) {
+  constructor(
+    private readonly native: FavoritesNative = nativeFavorites,
+    private readonly storage: Pick<Storage, "getItem" | "setItem"> | null = globalThis.localStorage ?? null,
+  ) {
+    this.current = { ...this.current, ...this.loadStatus() };
     this.images = new FavoriteImages((file) => native.fileUrl(file));
     this.editing = EditingContext.create(this.repository, null);
     this.recipes = new RecipeBuilder(this.editing);
@@ -68,8 +79,13 @@ export class FavoritesController {
     this.syncing = true;
     this.update({ syncing: true, syncError: null });
     try {
-      const result = await this.native.sync(target.endpoint, target.token);
-      if (!result.unauthorized) this.update({ checked: true });
+      const result = await this.native.sync(target.endpoint, target.token, (progress) => this.update({ progress }));
+      if (!result.unauthorized) {
+        const progress = result.total === undefined ? this.current.progress
+          : { synced: result.synced ?? 0, total: result.total };
+        this.update({ checked: true, progress, lastSyncedAt: new Date().toISOString() });
+        this.saveStatus();
+      }
       if (result.changed || !this.current.loaded) await this.reload();
     } catch (error) {
       console.warn("Favorites sync stopped", error);
@@ -135,6 +151,29 @@ export class FavoritesController {
       }
     } finally {
       this.rendering = false;
+    }
+  }
+
+  private loadStatus(): Pick<FavoritesView, "progress" | "lastSyncedAt"> {
+    try {
+      const stored = JSON.parse(this.storage?.getItem(STORAGE_KEY) ?? "{}") ?? {};
+      const progress = stored.progress;
+      return {
+        progress: typeof progress?.synced === "number" && typeof progress?.total === "number"
+          ? { synced: progress.synced, total: progress.total } : null,
+        lastSyncedAt: typeof stored.lastSyncedAt === "string" ? stored.lastSyncedAt : null,
+      };
+    } catch {
+      return { progress: null, lastSyncedAt: null };
+    }
+  }
+
+  private saveStatus(): void {
+    const { progress, lastSyncedAt } = this.current;
+    try {
+      this.storage?.setItem(STORAGE_KEY, JSON.stringify({ progress, lastSyncedAt }));
+    } catch (error) {
+      console.warn("Could not save the favorites sync status", error);
     }
   }
 

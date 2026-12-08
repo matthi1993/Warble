@@ -26,6 +26,7 @@ export class FakeHost implements ViewerHost {
   frameColor = "#fff";
   frameRadius = 0;
   sizing: ViewerHost["sizing"] = "fit";
+  hybridMaxZoom = 1.5;
   autoRotate = false;
   smoothingQuality: ViewerHost["smoothingQuality"] = "high";
   background = "transparent";

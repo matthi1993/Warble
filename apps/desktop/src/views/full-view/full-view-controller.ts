@@ -132,6 +132,7 @@ export class FullViewController {
         this.host.requestUpdate();
       }),
       this.app.cacheSettings.subscribe(() => this.host.requestUpdate()),
+      this.app.viewState.changes.subscribe((view) => this.viewState.adopt(view)),
     ];
     this.editing.connect();
     void this.viewState.hydrate();

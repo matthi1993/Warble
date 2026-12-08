@@ -1,5 +1,6 @@
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import "@warble/ui/controls/pf-icon-button";
 import "@warble/ui/icons/pf-icon";
 import { contentTopbarStyles } from "./pf-content-topbar.styles";
 
@@ -10,6 +11,8 @@ export class PfContentTopbar extends LitElement {
   @property({ attribute: false }) breadcrumb: string | null = null;
   @property({ type: Boolean }) showDetailToggle = false;
   @property({ type: Boolean }) detailOpen = false;
+  /** Small screens always show the button; wider ones only while the sidebar is collapsed. */
+  @property({ type: Boolean, reflect: true }) sidebarCollapsed = false;
 
   private emit(name: string): void {
     this.dispatchEvent(new CustomEvent(name));
@@ -18,10 +21,8 @@ export class PfContentTopbar extends LitElement {
   render() {
     return html`
       <nav class="content-topbar" aria-label="Current folder">
-        <button class="mobile-menu-button" type="button" aria-label="Open folders"
-          @click=${() => this.emit("sidebar-toggle")}>
-          <pf-icon name="panel-left-open"></pf-icon>
-        </button>
+        <pf-icon-button class="sidebar-open-button" icon="panel-left-open" label="Show sidebar"
+          @click=${() => this.emit("sidebar-toggle")}></pf-icon-button>
         <pf-icon name="folder"></pf-icon>
         <span>Library</span>
         ${this.breadcrumb

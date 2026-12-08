@@ -4,10 +4,10 @@ export const warbleAppStyles = css`
   :host {
     display: grid;
     grid-template-rows: minmax(0, 1fr) auto;
-    grid-template-columns: 36px 260px minmax(0, 1fr) 304px;
+    grid-template-columns: 260px minmax(0, 1fr) 304px;
     grid-template-areas:
-      "rail sidebar main detail"
-      "footer footer footer footer";
+      "sidebar main detail"
+      "footer footer footer";
     width: 100%;
     height: 100%;
     max-height: 100%;
@@ -22,7 +22,7 @@ export const warbleAppStyles = css`
     font-size: var(--pf-text-base);
   }
   :host(.sidebar-collapsed) {
-    grid-template-columns: 36px 0 minmax(0, 1fr) 304px;
+    grid-template-columns: 0 minmax(0, 1fr) 304px;
   }
   :host(.sidebar-collapsed) aside.sidebar {
     display: none;
@@ -33,24 +33,17 @@ export const warbleAppStyles = css`
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "fullview" "footer";
     padding: 0;
-    --pf-fullview-left-inset: 296px;
+    --pf-fullview-left-inset: 260px;
   }
   :host(.fs-fullview.sidebar-collapsed) {
-    --pf-fullview-left-inset: 36px;
-  }
-  :host(.fs-fullview) > .sidebar-rail {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 36px;
-    z-index: 40;
+    --pf-fullview-left-inset: 0px;
   }
   :host(.fs-fullview) > aside.sidebar {
     position: absolute;
-    inset: 0 auto 0 36px;
+    inset: 0 auto 0 0;
     width: 260px;
     z-index: 40;
   }
-  :host(.fs-fullview.fs-controls-hidden) > .sidebar-rail,
   :host(.fs-fullview.fs-controls-hidden) > aside.sidebar {
     opacity: 0;
     pointer-events: none;
@@ -64,16 +57,6 @@ export const warbleAppStyles = css`
     grid-area: fullview;
     grid-row: 1;
     grid-column: 1;
-  }
-  /* The rail keeps its column while the sidebar is collapsed, so the toggle never overlaps the content. */
-  .sidebar-rail {
-    grid-area: rail;
-    background: var(--pf-surface);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-top: var(--pf-space-3);
-    box-sizing: border-box;
   }
   aside.sidebar {
     grid-area: sidebar;
@@ -122,7 +105,7 @@ export const warbleAppStyles = css`
   }
   pf-full-view {
     grid-row: 1;
-    grid-column: 3 / -1;
+    grid-column: 2 / -1;
     min-width: 0;
     min-height: 0;
   }
@@ -143,27 +126,12 @@ export const warbleAppStyles = css`
     font-size: var(--pf-text-xs);
     min-height: 44px;
   }
-  @media (pointer: coarse) {
-    :host {
-      grid-template-columns: 44px 260px minmax(0, 1fr) 304px;
-    }
-    :host(.sidebar-collapsed) {
-      grid-template-columns: 44px 0 minmax(0, 1fr) 304px;
-    }
-    :host(.fs-fullview), :host(.fs-fullview.sidebar-collapsed) {
-      grid-template-columns: minmax(0, 1fr);
-      --pf-fullview-left-inset: 304px;
-    }
-    :host(.fs-fullview.sidebar-collapsed) { --pf-fullview-left-inset: 44px; }
-    :host(.fs-fullview) > .sidebar-rail { width: 44px; }
-    :host(.fs-fullview) > aside.sidebar { left: 44px; }
-  }
   @media (max-width: 1080px) {
     :host, :host(.sidebar-collapsed) {
-      grid-template-columns: 36px 260px minmax(0, 1fr);
-      grid-template-areas: "rail sidebar main" "footer footer footer";
+      grid-template-columns: 260px minmax(0, 1fr);
+      grid-template-areas: "sidebar main" "footer footer";
     }
-    :host(.sidebar-collapsed) { grid-template-columns: 36px 0 minmax(0, 1fr); }
+    :host(.sidebar-collapsed) { grid-template-columns: 0 minmax(0, 1fr); }
     :host(.fs-fullview), :host(.fs-fullview.sidebar-collapsed) {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: "fullview" "footer";
@@ -186,21 +154,14 @@ export const warbleAppStyles = css`
       background: rgba(0,0,0,.55);
     }
     :host(.detail-open) .detail-backdrop { display: block; }
-    pf-full-view { grid-column: 3; }
-  }
-  @media (pointer: coarse) and (min-width: 701px) and (max-width: 1080px) {
-    :host { grid-template-columns: 44px 260px minmax(0, 1fr); }
-    :host(.sidebar-collapsed) { grid-template-columns: 44px 0 minmax(0, 1fr); }
-    :host(.fs-fullview), :host(.fs-fullview.sidebar-collapsed) {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    pf-full-view { grid-column: 2; }
   }
   @media (max-width: 700px) {
     :host, :host(.sidebar-collapsed) {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: "main" "footer";
     }
-    :host > .sidebar-rail, :host > aside.sidebar { display: none; }
+    :host > aside.sidebar { display: none; }
     :host(.fs-fullview) { --pf-fullview-left-inset: 0px; }
     :host(.mobile-sidebar-open) > aside.sidebar {
       display: flex;

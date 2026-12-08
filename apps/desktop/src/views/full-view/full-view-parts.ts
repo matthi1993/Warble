@@ -8,6 +8,7 @@ import type { UpdateHost } from "./update-host";
 export interface FullViewHost extends PhotoSequence, UpdateHost {
   readonly immersive: boolean;
   readonly windowFullscreen: boolean;
+  readonly sidebarCollapsed: boolean;
   readonly updateComplete: Promise<unknown>;
 }
 

@@ -1,7 +1,7 @@
 import { LitElement, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { imageViewScale } from "@warble/render";
+import { DEFAULT_HYBRID_MAX_ZOOM, imageViewScale } from "@warble/render";
 import { app } from "@app/composition/app";
 import { videoViewStyles } from "./pf-video-view.styles";
 import { VideoControlsController } from "./video-controls-controller";
@@ -30,6 +30,9 @@ export class PfVideoView extends LitElement {
 
   @property({ type: String, reflect: true })
   sizing = "fit";
+
+  @property({ type: Number })
+  hybridMaxZoom = DEFAULT_HYBRID_MAX_ZOOM;
 
   @property({ type: String })
   background = "#000";
@@ -117,7 +120,7 @@ export class PfVideoView extends LitElement {
     const scale = Math.min(availableWidth / size.width, availableHeight / size.height);
     const covers =
       this.sizing === "hybrid" &&
-      imageViewScale("hybrid", size, { width: availableWidth, height: availableHeight }) > scale;
+      imageViewScale("hybrid", size, { width: availableWidth, height: availableHeight }, this.hybridMaxZoom) > scale;
     const width = Math.max(1, Math.floor(size.width * scale + 2 * this.frameSize));
     const height = Math.max(1, Math.floor(size.height * scale + 2 * this.frameSize));
     if (width === this.fittedWidth && height === this.fittedHeight && covers === this.hybridCovers) return;

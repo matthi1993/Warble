@@ -1,6 +1,6 @@
 import { LitElement, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import type { CropFrame, ImageSizing, ImageSmoothingQuality } from "@warble/render";
+import { DEFAULT_HYBRID_MAX_ZOOM, type CropFrame, type ImageSizing, type ImageSmoothingQuality } from "@warble/render";
 import {
   ImageViewer,
   type ChangedSettings,
@@ -39,6 +39,9 @@ export class PfImageCanvas extends LitElement {
 
   @property({ type: String, reflect: true })
   sizing: ImageSizing = "fit";
+
+  @property({ type: Number })
+  hybridMaxZoom = DEFAULT_HYBRID_MAX_ZOOM;
 
   @property({ type: Boolean })
   autoRotate = false;

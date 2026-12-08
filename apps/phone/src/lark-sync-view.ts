@@ -3,10 +3,15 @@ import { customElement, property } from "lit/decorators.js";
 import "@warble/ui/controls/pf-button";
 import "@warble/ui/icons/pf-icon";
 import "@warble/ui/cards/pf-info-row";
+import type { FavoritesView } from "./favorites/favorites-controller";
 import type { LarkController, LarkView } from "./lark-controller";
 import { larkAppStyles } from "./lark-app.styles";
 import { PHASES } from "./lark-phases";
 import "./lark-folder-list";
+
+function formatTime(time: string | number | null): string {
+  return time === null ? "Not yet" : new Date(time).toLocaleString();
+}
 
 /** The Sync tab: pairing, status, folders to send, and photo access. */
 @customElement("lark-sync-view")
@@ -41,6 +46,7 @@ export class LarkSyncView extends LitElement {
       border-radius: 50%;
       animation: lark-sync-spin 0.9s linear infinite;
     }
+    .status-line .progress { margin-top: var(--pf-space-2); }
     .status-icon { color: #22c55e; }
     .status-icon[data-warn] { color: var(--pf-warn); }
     .status-icon[data-muted] { color: var(--pf-text-muted); }
@@ -58,9 +64,7 @@ export class LarkSyncView extends LitElement {
 
   @property({ attribute: false }) controller!: LarkController;
   @property({ attribute: false }) view!: LarkView;
-  @property({ type: Boolean }) favoritesSyncing = false;
-  @property({ type: Boolean }) favoritesChecked = false;
-  @property({ attribute: false }) favoritesSyncError: string | null = null;
+  @property({ attribute: false }) favorites!: FavoritesView;
 
   render() {
     return html`
@@ -105,24 +109,11 @@ export class LarkSyncView extends LitElement {
                 name=${status.phase === "idle" ? "check" : "alert"}></pf-icon>`}
           <span><strong>${title}</strong><small>${status.message}</small></span>
         </div>
-        <div class="status-line">
-          ${this.favoritesSyncing
-            ? html`<i class="spinner" role="status" aria-label="Favorites syncing"></i>`
-            : html`<pf-icon class="status-icon" ?data-warn=${!!this.favoritesSyncError}
-                ?data-muted=${!this.favoritesChecked}
-                name=${this.favoritesSyncError ? "alert" : this.favoritesChecked ? "check" : "refresh"}></pf-icon>`}
-          <span>
-            <strong>${this.favoritesSyncing ? "Favorites syncing"
-              : this.favoritesSyncError ? "Favorites sync failed"
-                : this.favoritesChecked ? "Favorites up to date" : "Favorites waiting to check"}</strong>
-            <small>${this.favoritesSyncing ? "Checking your computer for changes…"
-              : this.favoritesSyncError ?? (this.favoritesChecked
-                ? "Your favorite photos are current." : "Favorites are checked after the phone sync connects.")}</small>
-          </span>
-        </div>
+        ${this.favoritesLine()}
         <dl>
           ${status.destination ? html`<pf-info-row label="Saving to" value=${status.destination}></pf-info-row>` : nothing}
-          <pf-info-row label="Last sync" value=${status.lastSyncedAt ? new Date(status.lastSyncedAt).toLocaleString() : "Not yet"}></pf-info-row>
+          <pf-info-row label="Photos last synced" value=${formatTime(status.lastSyncedAt)}></pf-info-row>
+          <pf-info-row label="Favorites last synced" value=${formatTime(this.favorites.lastSyncedAt)}></pf-info-row>
         </dl>
         <div class="compact-actions">
           <pf-button ?disabled=${busy} @click=${() => this.controller.syncNow()}>
@@ -134,6 +125,40 @@ export class LarkSyncView extends LitElement {
           <pf-button @click=${() => this.controller.forget()}>Forget</pf-button>
         </div>
       </section>
+    `;
+  }
+
+  /** Favorites copied from the computer, with "x of y" while they download, like the folders. */
+  private favoritesLine() {
+    const { syncing, syncError, checked, progress } = this.favorites;
+    const complete = !!progress && progress.synced >= progress.total;
+    const counted = progress && progress.total > 0 ? `${progress.synced} of ${progress.total} synced` : null;
+    const title = syncError && !syncing ? "Favorites sync failed"
+      : syncing ? (complete || !progress ? "Checking favorites" : "Downloading favorites")
+        : !checked && !progress ? "Favorites waiting to check"
+          : complete ? "Favorites up to date" : "Favorites partly synced";
+    const detail = syncError && !syncing ? syncError
+      : progress?.total === 0 ? "No favorites on your computer yet."
+        : complete ? `All ${progress.total} favorites are on this phone.`
+          : counted ?? (syncing ? "Checking your computer for changes…" : "Favorites are checked after the phone sync connects.");
+    const showBar = !!progress && progress.total > 0 && !complete;
+    return html`
+      <div class="status-line">
+        ${syncing
+          ? html`<i class="spinner" role="status" aria-label=${title}></i>`
+          : html`<pf-icon class="status-icon" ?data-warn=${!!syncError || (!!progress && !complete)}
+              ?data-muted=${!checked && !progress}
+              name=${syncError ? "alert" : complete ? "check" : "refresh"}></pf-icon>`}
+        <span>
+          <strong>${title}</strong>
+          <small>${detail}</small>
+          ${showBar
+            ? html`<div class="progress" role="progressbar" aria-label="Favorites synced"
+                aria-valuemin="0" aria-valuemax=${progress.total} aria-valuenow=${progress.synced}>
+                <i style="width: ${(100 * progress.synced) / progress.total}%"></i></div>`
+            : nothing}
+        </span>
+      </div>
     `;
   }
 

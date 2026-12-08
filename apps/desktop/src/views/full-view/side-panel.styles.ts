@@ -24,6 +24,7 @@ export const sidePanelStyles = css`
   }
   .save-options-dialog h2,
   .save-options-dialog p { margin: 0; }
+  .save-options-dialog h2 { font-family: var(--pf-font-serif); }
   .save-options-dialog p { color: var(--pf-text-muted); font-size: var(--pf-text-sm); }
   .save-option { display: flex; align-items: center; gap: 10px; }
   .save-option input { width: 18px; height: 18px; accent-color: var(--pf-accent); }

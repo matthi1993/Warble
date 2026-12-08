@@ -8,7 +8,7 @@ export const slideshowSettingsStyles = css`
     padding: var(--pf-space-3);
     font-size: var(--pf-text-sm);
   }
-  .slideshow-settings h2 { margin: 0 0 var(--pf-space-2); font-size: var(--pf-text-base); }
+  .slideshow-settings h2 { margin: 0 0 var(--pf-space-2); font-family: var(--pf-font-serif); font-size: var(--pf-text-base); }
   .slideshow-settings select, .slideshow-settings input {
     box-sizing: border-box;
     width: 100%;

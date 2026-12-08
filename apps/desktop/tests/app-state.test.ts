@@ -31,6 +31,16 @@ describe("ViewStateStore", () => {
     expect(state.frameRadius).toBe(0);
     expect(await load(null)).toEqual({});
   });
+
+  it("keeps a known hybrid ratio, falls back for others and announces saved states", async () => {
+    expect(await load({ hybridRatio: 2 })).toMatchObject({ hybridRatio: 2 });
+    expect(await load({ hybridRatio: 1.7 })).toMatchObject({ hybridRatio: DEFAULT_VIEW_STATE.hybridRatio });
+    const store = new ViewStateStore(backend({ setViewState: async () => {} }));
+    const announced: ViewState[] = [];
+    store.changes.subscribe((view) => announced.push(view));
+    await store.save({ ...DEFAULT_VIEW_STATE, hybridRatio: 3 });
+    expect(announced).toEqual([{ ...DEFAULT_VIEW_STATE, hybridRatio: 3 }]);
+  });
 });
 
 describe("CacheSettingsStore", () => {

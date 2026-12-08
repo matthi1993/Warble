@@ -118,7 +118,8 @@ fn collect_favorites(state: &AppState, only: Option<&str>) -> Result<Vec<Favorit
     let mut capture_times: HashMap<String, String> = repo
         .all_indexed_photo_filter_metadata()?
         .into_iter()
-        .filter_map(|row| Some((row.path, row.capture_time?)))
+        // Photos dated only by day (for example from their file name) keep that day.
+        .filter_map(|row| Some((row.path, row.capture_time.or(row.date_taken)?)))
         .collect();
     let mut favorites: Vec<Favorite> = repo
         .all_photo_ratings()?
