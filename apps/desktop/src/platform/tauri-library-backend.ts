@@ -13,6 +13,7 @@ import type {
   LibraryBackend,
   PersistedPhotoRating,
   PersistedVariantPref,
+  Person,
   Photo,
   PhotoFilterMetadata,
   PhotoFormat,
@@ -167,6 +168,22 @@ export class TauriLibraryBackend implements LibraryBackend {
 
   onFolderImagesUpdated(listener: (update: FolderImageUpdate) => void): Promise<Unsubscribe> {
     return listen<FolderImageUpdate>("folder-images-updated", (event) => listener(event.payload));
+  }
+
+  getPeople(includeHidden: boolean): Promise<Person[]> {
+    return invoke<Person[]>("get_people", { includeHidden });
+  }
+
+  renamePerson(id: number, name: string): Promise<number> {
+    return invoke<number>("rename_person", { id, name });
+  }
+
+  getPersonPhotos(id: number): Promise<Photo[]> {
+    return invoke<Photo[]>("get_person_photos", { id });
+  }
+
+  onPeopleChanged(listener: () => void): Promise<Unsubscribe> {
+    return listen("people-changed", () => listener());
   }
 
   listAlbums(): Promise<Album[]> {

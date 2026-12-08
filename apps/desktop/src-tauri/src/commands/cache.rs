@@ -100,6 +100,7 @@ pub fn set_cache_settings(
     thumbnails::set_disk_cache_max_entries(snapshot.thumbnail_disk_max_entries);
     hd_image::set_disk_cache_max_entries(snapshot.hd_image_disk_max_entries);
     full_image::set_memory_cache_capacity(snapshot.full_image_memory_max_entries);
+    crate::analysis::set_enabled(snapshot.photo_analysis_enabled);
     let _ = app.emit("cache-settings-changed", snapshot);
     Ok(snapshot)
 }

@@ -79,11 +79,19 @@ export class PfFolderTreeItem extends LitElement {
       .spinner { animation-duration: 1.6s; }
     }
     .name {
-      flex: 1;
+      flex: 0 1 auto;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    .grow { flex: 1 0 0; }
+    .analysis-dot {
+      flex: 0 0 auto;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f58a1f;
     }
     .count {
       flex: 0 0 auto;
@@ -118,6 +126,9 @@ export class PfFolderTreeItem extends LitElement {
 
   @property({ attribute: false })
   photoCounts: Readonly<Record<string, number>> = {};
+
+  @property({ attribute: false })
+  unanalyzedFolders: ReadonlySet<string> = new Set();
 
   @property({ attribute: false })
   syncDeviceNames: Readonly<Record<string, string[]>> = {};
@@ -234,6 +245,11 @@ export class PfFolderTreeItem extends LitElement {
           : html`<span class="chevron placeholder">·</span>`}
         <pf-icon class="folder-icon" name="folder"></pf-icon>
         <span class="name" title=${this.folder.path}>${label}</span>
+        ${this.unanalyzedFolders.has(this.folder.id)
+          ? html`<span class="analysis-dot" role="img" title="Not all photos analyzed yet"
+              aria-label="Not all photos analyzed yet"></span>`
+          : null}
+        <span class="grow"></span>
         ${syncDevices.length
           ? html`<pf-icon class="sync-icon" name="smartphone" title=${syncTitle}
               aria-label=${syncTitle}></pf-icon>`
@@ -255,6 +271,7 @@ export class PfFolderTreeItem extends LitElement {
                 <pf-folder-tree-item
                   .folder=${child}
                   .photoCounts=${this.photoCounts}
+                  .unanalyzedFolders=${this.unanalyzedFolders}
                   .syncDeviceNames=${this.syncDeviceNames}
                   selected-id=${this.selectedId ?? ""}
                 ></pf-folder-tree-item>

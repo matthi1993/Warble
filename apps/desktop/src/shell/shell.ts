@@ -15,6 +15,7 @@ import { LibraryNavigationController } from "./library-navigation-controller";
 import { LibraryPhotosController } from "./library-photos-controller";
 import { LibraryViewModel } from "./library-view-model";
 import { PanelsController } from "./panels-controller";
+import { PeopleController } from "./people-controller";
 import { PhotoChangesController } from "./photo-changes-controller";
 import { PhotoDataSync } from "./photo-data-sync";
 import { PhotoDragController } from "./photo-drag-controller";
@@ -40,6 +41,7 @@ export class Shell {
   readonly photoList: PhotoListController;
   readonly photoView: PhotoViewController;
   readonly albums: AlbumsController;
+  readonly people: PeopleController;
   readonly libraryPhotos: LibraryPhotosController;
   readonly navigation: LibraryNavigationController;
   readonly folderSelection: FolderSelectionController;
@@ -56,6 +58,7 @@ export class Shell {
   private readonly thumbnailCache: ThumbnailCacheController;
   private readonly appView: AppViewController;
   private stopRatingUpdates: Unsubscribe | null = null;
+  private stopAnalysisUpdates: Unsubscribe | null = null;
 
   constructor(views: ShellViews, host: UpdateHost, private readonly services: ShellServices) {
     const { platform, library, editing, media, tasks, busy } = services;
@@ -65,13 +68,16 @@ export class Shell {
     const state = (this.state = new ShellState(host));
     const photoData = new PhotoDataSync(editing.photoEdits, ratings, library.variants);
 
-    this.viewModel = new LibraryViewModel(state, dates, ratings);
+    this.viewModel = new LibraryViewModel(state, dates, ratings, library.analysis);
     this.sections = new SidebarSectionsController(state);
     this.panels = new PanelsController(state, environment);
     this.photoList = new PhotoListController(state, pipeline, dates, ratings);
     this.photoView = new PhotoViewController(state, views);
     this.albums = new AlbumsController(state, backend, platform.dialogs, this.photoList, this.sections);
-    this.libraryPhotos = new LibraryPhotosController(state, backend, pipeline, dates, this.photoList, this.albums);
+    this.people = new PeopleController(state, backend, this.photoList, this.sections);
+    this.libraryPhotos = new LibraryPhotosController(
+      state, backend, pipeline, dates, this.photoList, this.albums, this.people,
+    );
     this.navigation = new LibraryNavigationController(state, this.photoList, this.libraryPhotos, this.sections);
     this.folderSelection = new FolderSelectionController(state, backend, this.photoList, this.sections);
     this.counts = new FolderCountsController(state, backend, this.folderSelection);
@@ -105,6 +111,8 @@ export class Shell {
       this.counts,
       this.libraryPhotos,
       this.folderSelection,
+      library.analysis,
+      this.people,
     );
     this.thumbnailCache = new ThumbnailCacheController(platform.images, media.thumbnails, views);
     this.photoChanges = new PhotoChangesController(
@@ -116,6 +124,7 @@ export class Shell {
       this.albums,
       this.libraryPhotos,
       views,
+      this.people,
     );
     this.appView = new AppViewController(state, platform.settings, this.folderSelection);
     this.menus = new ContextMenusController(state, backend, views);
@@ -134,6 +143,7 @@ export class Shell {
       environment,
       ratings,
       this.albums,
+      this.people,
       this.menus,
       this.photoView,
       this.windowControl,
@@ -143,9 +153,13 @@ export class Shell {
   async start(): Promise<void> {
     const { ratings, variants } = this.services.library;
     void this.albums.load();
+    void this.people.load();
     this.stopRatingUpdates = ratings.subscribe((path) => this.photoList.ratingChanged(path));
+    // The sidebar marks folders that still have photos to analyse.
+    this.stopAnalysisUpdates = this.services.library.analysis.subscribe(() => this.state.refresh());
     await this.folderEvents.subscribe();
     await this.photoIndex.subscribe();
+    await this.people.subscribe();
     this.thumbnailCache.subscribe();
     await this.folders.loadImported();
     void variants.load();
@@ -160,9 +174,12 @@ export class Shell {
   stop(): void {
     this.folderEvents.dispose();
     this.photoIndex.dispose();
+    this.people.dispose();
     this.thumbnailCache.dispose();
     this.stopRatingUpdates?.();
     this.stopRatingUpdates = null;
+    this.stopAnalysisUpdates?.();
+    this.stopAnalysisUpdates = null;
     this.photoList.stopBackgroundWork();
     this.devices.stop();
     if (this.hiddenResetTimer !== null) window.clearInterval(this.hiddenResetTimer);
@@ -170,6 +187,7 @@ export class Shell {
   }
 
   afterUpdate(changes: ShellChanges): void {
+    if (changes.has("libraryPhotos")) this.services.library.analysis.sync(this.state.libraryPhotos);
     if (changes.has("imports")) {
       void this.counts.refresh();
       this.counts.indexNewRoots();
@@ -188,17 +206,20 @@ export class Shell {
     this.state.change({ showHidden: show });
     this.photoList.visibilityChanged();
     if (!show) this.clearHiddenSelection();
+    void this.people.refresh();
   }
 
   async refreshHiddenItems(): Promise<void> {
     await Promise.all([
       this.folders.loadImported(),
       this.albums.load(),
+      this.people.load(),
       this.libraryPhotos.refresh(),
       this.counts.refresh(),
     ]);
     if (this.state.mode === "folders") await this.folderSelection.refreshFromIndex();
     if (this.state.mode === "albums") await this.albums.refreshPhotos();
+    if (this.state.mode === "people") await this.people.refreshPhotos();
     if (!this.state.showHidden) this.clearHiddenSelection();
   }
 

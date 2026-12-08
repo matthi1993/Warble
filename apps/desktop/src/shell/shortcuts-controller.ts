@@ -2,6 +2,7 @@ import { RATING_LABEL_KEYS, type RatingStore } from "@warble/library";
 import type { AlbumsController } from "./albums-controller";
 import type { BrowserEnvironment } from "./browser-environment";
 import type { ContextMenusController } from "./context-menus-controller";
+import type { PeopleController } from "./people-controller";
 import type { PhotoViewController } from "./photo-view-controller";
 import type { ShellState } from "./shell-state";
 import type { ShellViews } from "./shell-views";
@@ -18,6 +19,7 @@ export class ShortcutsController {
     private readonly environment: Pick<BrowserEnvironment, "isIPad">,
     private readonly ratings: Pick<RatingStore, "applyShortcut">,
     private readonly albums: Pick<AlbumsController, "closeDialog">,
+    private readonly people: Pick<PeopleController, "closeDialog">,
     private readonly menus: Pick<ContextMenusController, "closePhotoMenu" | "closeFolderMenu" | "closeAlbumMenu">,
     private readonly photoView: PhotoViewController,
     private readonly windowControl: Pick<WindowController, "toggleFullscreen" | "setFullscreen" | "startSlideshow">,
@@ -26,10 +28,11 @@ export class ShortcutsController {
   handle(event: KeyboardEvent): void {
     const state = this.state;
     if (state.metadataPaths.length) return;
-    if (state.albumDialog) {
+    if (state.albumDialog || state.personDialog) {
       if (event.key === "Escape") {
         event.preventDefault();
-        this.albums.closeDialog();
+        if (state.albumDialog) this.albums.closeDialog();
+        else this.people.closeDialog();
       }
       return;
     }

@@ -4,6 +4,7 @@ import {
   type PhotoFilterCriteria,
   PhotoFilter,
   type PhotoRating,
+  PhotoTagIndex,
   cameraOptions,
   getMonthGroups,
   lensOptions,
@@ -69,6 +70,25 @@ describe("PhotoFilter", () => {
     expect(filtered({ camera: "canon" }, true)).toEqual(["two", "pending"]);
     expect(filtered({ camera: "canon" }, false)).toEqual(["two"]);
     expect(filtered({ camera: "canon", minStars: 1 }, true)).toEqual(["two"]);
+  });
+
+  it("requires every selected object and scene tag, excluding unanalysed photos", () => {
+    const tags = new PhotoTagIndex();
+    tags.update([
+      { path: "/a/one.jpg", objects: ["person", "dog"], scenes: ["beach"] },
+      { path: "/a/two.jpg", objects: ["person"], scenes: ["beach", "sunset"] },
+    ]);
+    const byTags = (criteria: Partial<PhotoFilterCriteria>) =>
+      new PhotoFilter({ ...PhotoFilter.emptyCriteria(), ...criteria }, ratingLookup, tags)
+        .apply(photos)
+        .map((photo) => photo.filename);
+    expect(byTags({ objects: new Set(["person"]) })).toEqual(["one", "two"]);
+    expect(byTags({ objects: new Set(["person", "dog"]) })).toEqual(["one"]);
+    expect(byTags({ objects: new Set(["person"]), scenes: new Set(["sunset"]) })).toEqual(["two"]);
+    expect(tags.options(photos).scenes).toEqual([
+      { tag: "beach", count: 2 },
+      { tag: "sunset", count: 1 },
+    ]);
   });
 });
 

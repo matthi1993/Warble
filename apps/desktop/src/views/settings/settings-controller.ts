@@ -1,5 +1,5 @@
 import type { PresetStore } from "@warble/editing";
-import type { WorkspaceBackend } from "@warble/library";
+import type { AnalysisBackend, PhotoAnalysisStatus, WorkspaceBackend } from "@warble/library";
 import type { Dialogs, FileFilter, TextFiles } from "@app/platform/desktop";
 import type { SettingsBackend } from "@app/platform/settings-backend";
 import type { CacheSettings, CacheSettingsStore, CacheUsage, CacheUsageEntry } from "@app/state/cache-settings-store";
@@ -18,6 +18,7 @@ export interface SettingsServices {
   cacheSettings: Pick<CacheSettingsStore, "value" | "load" | "save" | "diskUsage">;
   settings: Pick<SettingsBackend, "getCacheSettings">;
   workspace: Pick<WorkspaceBackend, "resetWorkspace">;
+  analysis: Pick<AnalysisBackend, "getPhotoAnalysisStatus">;
   dialogs: Pick<Dialogs, "confirm" | "pickFile" | "pickSaveLocation">;
   textFiles: TextFiles;
   presets: Pick<PresetStore, "load" | "exportJson" | "importJson">;
@@ -27,6 +28,8 @@ export class SettingsController {
   visible = false;
   draft: CacheSettings;
   usage: CacheUsage | null = null;
+  /** Whether the analysis models are on this device; null until known. */
+  analysisStatus: PhotoAnalysisStatus | null = null;
   saving = false;
   loaded = false;
   error = "";
@@ -40,7 +43,7 @@ export class SettingsController {
   }
 
   show(): void {
-    this.change({ error: "", presetFeedback: "", loaded: false, usage: null, visible: true });
+    this.change({ error: "", presetFeedback: "", loaded: false, usage: null, analysisStatus: null, visible: true });
   }
 
   async load(): Promise<void> {
@@ -55,6 +58,11 @@ export class SettingsController {
       this.change({ usage: await this.services.cacheSettings.diskUsage() });
     } catch {
       this.change({ usage: null });
+    }
+    try {
+      this.change({ analysisStatus: await this.services.analysis.getPhotoAnalysisStatus() });
+    } catch {
+      this.change({ analysisStatus: null });
     }
   }
 
@@ -137,6 +145,18 @@ export class SettingsController {
     }
   }
 
+  /** The models' state for the line below the photo analysis switch. */
+  get analysisModels(): { ok: boolean; text: string } | null {
+    const status = this.analysisStatus;
+    if (!status) return null;
+    if (!status.supported) return { ok: false, text: "Photo analysis is not available on this device." };
+    if (status.ready) return { ok: true, text: "Models downloaded and verified. Analysis works offline." };
+    return {
+      ok: false,
+      text: `Models not downloaded yet. About ${this.formatBytes(status.downloadBytes)} will be downloaded once when analysis is switched on.`,
+    };
+  }
+
   usageSummary(entry: CacheUsageEntry): string {
     return `${this.formatBytes(entry.bytes)} · ${entry.files.toLocaleString()} files`;
   }
@@ -152,4 +172,4 @@ export class SettingsController {
   }
 }
 
-type SettingsField = "visible" | "draft" | "usage" | "saving" | "loaded" | "error" | "presetFeedback";
+type SettingsField = "visible" | "draft" | "usage" | "analysisStatus" | "saving" | "loaded" | "error" | "presetFeedback";

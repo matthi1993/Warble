@@ -74,6 +74,14 @@ pub fn get_album_photos(id: String, state: State<'_, AppState>) -> Result<Vec<Ph
         .album_photo_paths(&id)?
         .into_iter()
         .collect();
+    library_photos_with_paths(&state, &paths)
+}
+
+/// The catalog photos among `paths`, with their hidden state.
+pub(super) fn library_photos_with_paths(
+    state: &AppState,
+    paths: &HashSet<String>,
+) -> Result<Vec<Photo>, String> {
     let catalog = state.catalog.lock().map_err(|e| e.to_string())?;
     let mut photos: Vec<Photo> = catalog
         .all_photos()

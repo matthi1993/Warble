@@ -1,8 +1,9 @@
 import { DisposableBag } from "@warble/core";
-import type { Photo, PhotoBackend, PhotoIndexUpdate } from "@warble/library";
+import type { Photo, PhotoAnalysisPipeline, PhotoBackend, PhotoIndexUpdate } from "@warble/library";
 import type { FolderCountsController } from "./folder-counts-controller";
 import type { FolderSelectionController } from "./folder-selection-controller";
 import type { LibraryPhotosController } from "./library-photos-controller";
+import type { PeopleController } from "./people-controller";
 import type { PhotoDataSync } from "./photo-data-sync";
 import type { DateIndex, PhotoPipeline } from "./photo-list-controller";
 import type { ShellState } from "./shell-state";
@@ -32,6 +33,13 @@ export class PhotoIndexController {
     private readonly counts: Pick<FolderCountsController, "refresh">,
     private readonly libraryPhotos: Pick<LibraryPhotosController, "refresh">,
     private readonly folderSelection: Pick<FolderSelectionController, "refreshFromIndex">,
+    /** Analysis tags derive from the image bytes, so changed images are analysed again. */
+    private readonly analysis: Pick<PhotoAnalysisPipeline, "invalidate" | "reloadIndex"> = {
+      invalidate() {},
+      reloadIndex: async () => {},
+    },
+    /** Faces restored from sidecars by a folder sync add or change people. */
+    private readonly people: Pick<PeopleController, "refresh"> = { refresh: async () => {} },
   ) {}
 
   async subscribe(): Promise<void> {
@@ -46,6 +54,10 @@ export class PhotoIndexController {
     void this.counts.refresh();
     if (update.metadataChanged) this.forgetFolderMetadata(update.folderKey);
     if (update.changedImages.length > 0) this.forgetImages(update.changedImages);
+    if (update.metadataChanged) {
+      void this.analysis.reloadIndex();
+      void this.people.refresh();
+    }
     if (update.metadataChanged) {
       try {
         await this.photoData.flushPendingWrites();
@@ -81,6 +93,7 @@ export class PhotoIndexController {
     this.caches.thumbnails.invalidate(paths);
     this.caches.hdImages.invalidate(paths);
     this.caches.fullImages.invalidate(paths);
+    this.analysis.invalidate(paths);
     if (state.selectedPhoto && selectedChanged) this.views.fullView()?.refreshPhotoSource(state.selectedPhoto.path);
     this.views.reloadThumbnails(changed);
   }

@@ -12,6 +12,7 @@ import type { SidebarAlbums } from "./sidebar-albums";
 import "./sidebar-albums";
 import "./sidebar-days";
 import "./sidebar-folders";
+import "./sidebar-people";
 import "./sidebar-devices";
 
 @customElement("pf-app-sidebar")
@@ -60,6 +61,7 @@ export class PfAppSidebar extends LitElement {
       case "folders":
         return html`<pf-sidebar-folders
           .folders=${view.folders} .photoCounts=${view.folderPhotoCounts}
+          .unanalyzedFolders=${view.unanalyzedFolders}
           .syncDeviceNames=${view.folderSyncDeviceNames}
           .selectedId=${view.selectedFolderId}></pf-sidebar-folders>`;
       case "days":
@@ -70,9 +72,14 @@ export class PfAppSidebar extends LitElement {
         return html`<pf-sidebar-albums aria-label="Albums"
           .albums=${view.albums} .selectedId=${view.selectedAlbumId}
           .active=${view.mode === "albums"}></pf-sidebar-albums>`;
+      case "people":
+        return html`<pf-sidebar-people aria-label="People"
+          .people=${view.people} .selectedId=${view.selectedPersonId}
+          .active=${view.mode === "people"}></pf-sidebar-people>`;
       case "devices":
         return html`<pf-sidebar-devices .devices=${view.syncDevices}
           .folders=${view.folders} .photoCounts=${view.folderPhotoCounts}
+          .unanalyzedFolders=${view.unanalyzedFolders}
           .selectedId=${view.selectedFolderId}
           .error=${view.syncError}></pf-sidebar-devices>`;
       case "favorites":
@@ -109,6 +116,7 @@ export class PfAppSidebar extends LitElement {
           ${this.renderTopicButton("folders", "Folders", "folder", topic === "folders")}
           ${this.renderTopicButton("days", "Days", "calendar", topic === "days")}
           ${this.renderTopicButton("albums", "Albums", "image", topic === "albums")}
+          ${this.renderTopicButton("people", "People", "users", topic === "people")}
           ${this.renderTopicButton("devices", "Devices", "smartphone", topic === "devices")}
         </section>
         <section class="topic-details" aria-labelledby="topic-details-heading">
@@ -118,6 +126,7 @@ export class PfAppSidebar extends LitElement {
             folders: "Folders",
             days: "Days",
             albums: "Albums",
+            people: "People",
             devices: "Devices",
           }[topic]}</h2>
           <div class="topic-details-content">${this.renderTopicDetails(view, topic)}</div>

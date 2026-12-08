@@ -39,6 +39,9 @@ pub struct CacheSettings {
     /// Upgrade the active 1920px preview to a full-resolution bitmap after
     /// the user pauses on a photo. This can use hundreds of MB on iPad.
     pub full_resolution_enabled: bool,
+    /// Tag photos with objects and scenes in the background. Off by default
+    /// because enabling it downloads the analysis models.
+    pub photo_analysis_enabled: bool,
 }
 
 impl Default for CacheSettings {
@@ -50,6 +53,7 @@ impl Default for CacheSettings {
             full_image_memory_max_entries: DEFAULT_FULL_MEM_CACHE_MAX,
             full_image_bitmap_max_entries: DEFAULT_FULL_BITMAP_CACHE_MAX,
             full_resolution_enabled: false,
+            photo_analysis_enabled: false,
         }
     }
 }

@@ -1,6 +1,7 @@
+import type { Unsubscribe } from "@warble/core";
 import type { Photo } from "@warble/library";
 import { GridColumnsController, type ColumnStorage } from "./grid-columns-controller";
-import { GridFilterController, type FilterRatings } from "./grid-filter-controller";
+import { GridFilterController, type FilterRatings, type FilterTags } from "./grid-filter-controller";
 import { GridMonthsController } from "./grid-months-controller";
 import { GridSelectionController, type SelectionLayout } from "./grid-selection-controller";
 
@@ -14,6 +15,12 @@ export interface PhotoGridHost {
 
 export interface PhotoGridDependencies {
   readonly ratings: FilterRatings;
+  readonly tags?: FilterTags;
+  /** Marks photos that photo analysis has yet to look at. */
+  readonly analysis?: {
+    isPending(path: string): boolean;
+    subscribe(listener: () => void): Unsubscribe;
+  };
   readonly storage: ColumnStorage;
   readonly layout: SelectionLayout;
 }
@@ -31,14 +38,18 @@ export class PhotoGridController {
   readonly months: GridMonthsController;
   readonly selection: GridSelectionController;
   private renderedPaths = new Set<string>();
+  private unsubscribeAnalysis: Unsubscribe | null = null;
 
   constructor(
     private readonly host: PhotoGridHost,
     private readonly dependencies: PhotoGridDependencies,
   ) {
     this.columns = new GridColumnsController(host, dependencies.storage);
-    this.filters = new GridFilterController(host, dependencies.ratings, () =>
-      this.months.resetVisiblePhotoPages(),
+    this.filters = new GridFilterController(
+      host,
+      dependencies.ratings,
+      () => this.months.resetVisiblePhotoPages(),
+      dependencies.tags,
     );
     this.months = new GridMonthsController(host, () => this.filteredPhotos);
     this.selection = new GridSelectionController(host, this.months, dependencies.layout);
@@ -50,10 +61,17 @@ export class PhotoGridController {
 
   connect(): void {
     this.filters.connect();
+    this.unsubscribeAnalysis = this.dependencies.analysis?.subscribe(() => this.host.requestUpdate()) ?? null;
   }
 
   disconnect(): void {
     this.filters.disconnect();
+    this.unsubscribeAnalysis?.();
+    this.unsubscribeAnalysis = null;
+  }
+
+  isAnalysisPending(path: string): boolean {
+    return this.dependencies.analysis?.isPending(path) ?? false;
   }
 
   firstRendered(): void {

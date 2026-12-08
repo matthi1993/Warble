@@ -44,11 +44,23 @@ export const thumbnailCardStyles = css`
     font-weight: 700;
     pointer-events: none;
   }
-  .hidden-indicator {
+  .indicators {
     position: absolute;
     left: 6px;
     bottom: 6px;
     z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .analysis-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #f58a1f;
+    box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.55);
+  }
+  .hidden-indicator {
     width: 18px;
     height: 18px;
     padding: 2px;

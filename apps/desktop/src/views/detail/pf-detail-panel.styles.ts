@@ -103,6 +103,14 @@ export const detailPanelStyles = css`
     cursor: pointer;
   }
   .label-controls button[aria-pressed="true"] { opacity: 1; outline: 2px solid var(--pf-accent); outline-offset: 2px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tags span {
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--pf-surface-2);
+    border: 1px solid var(--pf-border);
+  }
+  .no-tags { color: var(--pf-text-muted); }
   .path {
     color: var(--pf-text-muted);
     word-break: break-all;

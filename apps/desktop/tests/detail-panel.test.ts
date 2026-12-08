@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RatingStore, type ExifMetadata, type PersistedPhotoRating, type Photo } from "@warble/library";
+import { PhotoTagIndex, RatingStore, type ExifMetadata, type PersistedPhotoRating, type Photo } from "@warble/library";
 import { DetailPanelController } from "../src/views/detail/detail-panel-controller";
 import { MetadataEditorController } from "../src/views/detail/metadata-editor-controller";
 import { SelectionRatingController } from "../src/views/detail/selection-rating-controller";
@@ -64,15 +64,30 @@ describe("SelectionRatingController", () => {
 
 describe("DetailPanelController", () => {
   function panelHarness(read: (path: string) => Promise<ExifMetadata>) {
-    const host = { photo: null as Photo | null, fullViewOpen: false, requestUpdate() {} };
+    const host = { photo: null as Photo | null, fullViewOpen: false, updates: 0, requestUpdate() { this.updates++; } };
     const selections = new Map<string, { format: "jpg"; variant: string }>();
+    const tags = new PhotoTagIndex();
     const panel = new DetailPanelController(host, {
       exif: { read },
       variants: { subscribe: () => () => {} },
+      tags,
       currentSelection: (shown) => selections.get(shown.path) ?? null,
     });
-    return { host, panel, selections };
+    return { host, panel, selections, tags };
   }
+
+  it("shows the analysis tags of the shown photo and follows tag updates", () => {
+    const { host, panel, tags } = panelHarness(async () => ({}));
+    panel.connect();
+    host.photo = photo("a.jpg");
+    expect(panel.tags).toBeUndefined();
+    tags.update([{ path: "a.jpg", objects: ["dog"], scenes: ["beach"] }]);
+    expect(panel.tags).toMatchObject({ objects: ["dog"], scenes: ["beach"] });
+    expect(host.updates).toBe(1);
+    host.photo = photo("b.jpg");
+    expect(panel.tags).toBeUndefined();
+    panel.disconnect();
+  });
 
   it("shows the EXIF data of the latest photo only and reloads it on request", async () => {
     const pending = new Map<string, (exif: ExifMetadata) => void>();

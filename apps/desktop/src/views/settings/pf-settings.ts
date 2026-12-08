@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { app } from "@app/composition/app";
 import type { CacheSettings } from "@app/state/cache-settings-store";
 import { settingsStyles } from "./pf-settings.styles";
+import "@warble/ui/icons/pf-icon";
 import "./pf-view-settings";
 import { SettingsController, type SettingsHost } from "./settings-controller";
 
@@ -17,6 +18,7 @@ export class PfSettings extends LitElement implements SettingsHost {
     cacheSettings: app.cacheSettings,
     settings: app.platform.settings,
     workspace: app.platform.library,
+    analysis: app.platform.analysis,
     dialogs: app.platform.dialogs,
     textFiles: app.platform.textFiles,
     presets: app.editing.presets,
@@ -78,6 +80,14 @@ export class PfSettings extends LitElement implements SettingsHost {
     ></wa-switch></div>`;
   }
 
+  private renderAnalysisModels() {
+    const models = this.settings.analysisModels;
+    if (!models) return nothing;
+    return html`<p class="models ${models.ok ? "ok" : ""}" role="status">
+      ${models.ok ? html`<pf-icon name="check"></pf-icon>` : nothing}<span>${models.text}</span>
+    </p>`;
+  }
+
   private renderSelect(key: keyof CacheSettings, title: string, detail: string, values: number[], unit: string) {
     const { saving, loaded, draft } = this.settings;
     const label = (value: number) => (value === 0 ? "Off" : `${value.toLocaleString()}${unit ? ` ${unit}` : ""}`);
@@ -121,6 +131,8 @@ export class PfSettings extends LitElement implements SettingsHost {
             <div class="heading"><h3>Performance</h3><p class="note">Balance background speed, memory use, and battery life.</p></div>
             ${this.renderSelect("parallel_workers", "Parallel workers", "Thumbnail, image, and metadata tasks. Lower values use less memory; with two or more workers, one stays ready for browsing.", WORKER_COUNTS, "")}
             ${this.renderToggle("full_resolution_enabled", "Full-resolution preview", "Load the original after a pause. Editing uses a fast HD preview; saved variants retain full quality.")}
+            ${this.renderToggle("photo_analysis_enabled", "Photo analysis", "Tag photos with objects and scenes in the background for filtering. Runs offline; the first run downloads about 250 MB of models. Faces are also found and grouped into people.")}
+            ${this.renderAnalysisModels()}
           </section>
           </wa-tab-panel>
           <wa-tab-panel name="storage">

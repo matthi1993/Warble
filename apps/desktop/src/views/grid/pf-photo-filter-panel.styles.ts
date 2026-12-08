@@ -50,6 +50,15 @@ export const photoFilterPanelStyles = css`
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--pf-space-3);
   }
+  .tag-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--pf-space-3);
+  }
+  .tag-count {
+    color: var(--pf-text-muted);
+    font-size: var(--pf-text-xs);
+  }
   wa-select::part(form-control-label),
   wa-input::part(form-control-label),
   .field-label {
@@ -130,7 +139,8 @@ export const photoFilterPanelStyles = css`
     .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @container (max-width: 430px) {
-    .fields { grid-template-columns: 1fr; }
+    .fields,
+    .tag-fields { grid-template-columns: 1fr; }
     .attributes { flex-direction: column; align-items: flex-start; }
   }
 `;

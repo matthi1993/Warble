@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { TaskRecord } from "@warble/core";
+import type { PhotoAnalysisStatus } from "@warble/library";
 import { SAFE_CACHE_DEFAULTS, type CacheSettings } from "@app/state/cache-settings-store";
 import { SettingsController } from "@app/views/settings/settings-controller";
 import { TaskDetailsModel } from "@app/views/settings/task-details-model";
 
-function settingsFixture(options: { saveFails?: boolean; confirmReset?: boolean; resetFails?: boolean; pickedFile?: string | null } = {}) {
+function settingsFixture(options: { saveFails?: boolean; confirmReset?: boolean; resetFails?: boolean; pickedFile?: string | null; analysis?: PhotoAnalysisStatus } = {}) {
   const events: string[] = [];
   const stored: CacheSettings = { ...SAFE_CACHE_DEFAULTS, parallel_workers: 4 };
   const files = new Map<string, string>([["/in.json", "two presets"]]);
@@ -26,6 +27,7 @@ function settingsFixture(options: { saveFails?: boolean; confirmReset?: boolean;
       diskUsage: async () => ({ thumbnail: { path: null, bytes: 3 * 1024 ** 2, files: 1200 }, hd_image: { path: null, bytes: 2 * 1024 ** 3, files: 7 } }),
     },
     settings: { getCacheSettings: async () => stored },
+    analysis: { getPhotoAnalysisStatus: async () => options.analysis ?? { supported: true, ready: true, downloadBytes: 0 } },
     workspace: {
       resetWorkspace: async () => {
         if (options.resetFails) throw new Error("locked");
@@ -51,6 +53,19 @@ function settingsFixture(options: { saveFails?: boolean; confirmReset?: boolean;
 }
 
 describe("SettingsController", () => {
+  it.each([
+    [{ supported: true, ready: true, downloadBytes: 0 }, true, "Models downloaded"],
+    [{ supported: true, ready: false, downloadBytes: 210 * 1024 ** 2 }, false, "210.0 MB will be downloaded"],
+    [{ supported: false, ready: false, downloadBytes: 0 }, false, "not available"],
+  ])("describes the analysis models for %j", async (analysis, ok, text) => {
+    const { controller } = settingsFixture({ analysis });
+    expect(controller.analysisModels).toBeNull();
+    controller.show();
+    await controller.load();
+    expect(controller.analysisModels).toMatchObject({ ok });
+    expect(controller.analysisModels?.text).toContain(text);
+  });
+
   it("shows the sheet at once and enables editing after the stored settings and disk usage arrived", async () => {
     const { controller } = settingsFixture();
     controller.show();

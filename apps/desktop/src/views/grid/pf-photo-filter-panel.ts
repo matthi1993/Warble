@@ -7,6 +7,8 @@ import {
   PhotoFilter,
   type MediaType,
   type PhotoFilterCriteria,
+  type TagOption,
+  type TagOptions,
 } from "@warble/library";
 import "@warble/ui/icons/pf-icon";
 import type { GridFilterController } from "./grid-filter-controller";
@@ -37,9 +39,13 @@ export class PfPhotoFilterPanel extends LitElement {
   @property({ attribute: false })
   lenses: string[] = [];
 
+  @property({ attribute: false })
+  tagOptions: TagOptions = { objects: [], scenes: [] };
+
   private get activeCount(): number {
-    const { types, minStars, labels, camera, lens, startDate, endDate } = this.criteria;
-    return [types.size > 0, minStars > 0, labels.size > 0, camera, lens, startDate || endDate].filter(Boolean).length;
+    const { types, minStars, labels, camera, lens, startDate, endDate, objects, scenes } = this.criteria;
+    return [types.size > 0, minStars > 0, labels.size > 0, camera, lens, startDate || endDate, objects.size > 0, scenes.size > 0]
+      .filter(Boolean).length;
   }
 
   // Web Awesome option values may not contain spaces, so options are addressed by index.
@@ -57,6 +63,34 @@ export class PfPhotoFilterPanel extends LitElement {
         change(index === "" || index === null ? "" : options[Number(index)] ?? "");
       }}
     >${options.map((option, index) => html`<wa-option value=${String(index)}>${option}</wa-option>`)}</wa-select>`;
+  }
+
+  /** Multi-select of analysis tags; a photo must carry every selected tag. */
+  private renderTagSelect(
+    label: string,
+    placeholder: string,
+    selected: ReadonlySet<string>,
+    available: TagOption[],
+    change: (tags: string[]) => void,
+  ) {
+    // Keep selected tags choosable even when no photo in this view carries them.
+    const missing = [...selected].filter((tag) => !available.some((option) => option.tag === tag));
+    const options = [...available, ...missing.map((tag) => ({ tag, count: 0 }))];
+    return html`<wa-select
+      size="s"
+      multiple
+      with-clear
+      label=${label}
+      placeholder=${placeholder}
+      ?disabled=${options.length === 0}
+      .value=${options.flatMap((option, index) => (selected.has(option.tag) ? [String(index)] : []))}
+      @change=${(event: Event) => {
+        const value = (event.target as HTMLElementTagNameMap["wa-select"]).value;
+        const indexes = Array.isArray(value) ? value : value ? [value] : [];
+        change(indexes.flatMap((index) => options[Number(index)]?.tag ?? []));
+      }}
+    >${options.map((option, index) => html`<wa-option value=${String(index)} label=${option.tag}>${option.tag}
+        <span slot="end" class="tag-count">${option.count}</span></wa-option>`)}</wa-select>`;
   }
 
   private renderDate(label: string, value: string, change: (value: string) => void) {
@@ -139,6 +173,10 @@ export class PfPhotoFilterPanel extends LitElement {
           ${this.renderSelect("Lens", "All lenses", criteria.lens, this.lenses, (lens) => filters.setLens(lens))}
           ${this.renderDate("Taken from", criteria.startDate, (date) => filters.setStartDate(date))}
           ${this.renderDate("Taken until", criteria.endDate, (date) => filters.setEndDate(date))}
+        </div>
+        <div class="tag-fields">
+          ${this.renderTagSelect("Scenes", "Any scene", criteria.scenes, this.tagOptions.scenes, (tags) => filters.setScenes(tags))}
+          ${this.renderTagSelect("Objects", "Any object", criteria.objects, this.tagOptions.objects, (tags) => filters.setObjects(tags))}
         </div>
         ${this.renderAttributes()}
       </div>

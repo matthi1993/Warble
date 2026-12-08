@@ -9,6 +9,7 @@ import type { PfSettings } from "@app/views/settings";
 import type { PhotoCatalogChange } from "./photo-changes-controller";
 import "./pf-album-context-menu";
 import "./pf-album-dialog";
+import "./pf-person-dialog";
 import "./pf-app-footer";
 import "./pf-app-sidebar";
 import "./pf-busy-overlay";
@@ -90,7 +91,7 @@ export class WarbleApp extends LitElement {
           @folders-refresh=${() => shell.folders.refreshAll()}
           @all-photos-select=${() => shell.navigation.selectAllPhotos()}
           @favorites-select=${() => shell.navigation.selectFavorites()}
-          @topic-select=${(event: CustomEvent<{ topic: "folders" | "days" | "albums" | "devices" }>) =>
+          @topic-select=${(event: CustomEvent<{ topic: "folders" | "days" | "albums" | "people" | "devices" }>) =>
             shell.sections.select(event.detail.topic)}
           @settings-open=${() => void this.renderRoot.querySelector<PfSettings>("pf-settings")?.open()}
           @add-folders=${() => shell.folders.import()}
@@ -108,6 +109,8 @@ export class WarbleApp extends LitElement {
           @album-select=${(event: CustomEvent) => shell.albums.select(event.detail.id)}
           @album-context-menu=${(event: CustomEvent) => shell.menus.openAlbumMenu(event.detail)}
           @album-create=${() => shell.albums.openDialog("new")}
+          @person-select=${(event: CustomEvent) => shell.people.select(event.detail.id)}
+          @person-rename=${(event: CustomEvent) => shell.people.openDialog(event.detail.id)}
           @device-add=${() => shell.devices.add()}
           @device-select=${(event: CustomEvent<string>) => shell.devices.select(event.detail)}
           @device-folder-select=${(event: CustomEvent<{ id: string; path: string }>) =>

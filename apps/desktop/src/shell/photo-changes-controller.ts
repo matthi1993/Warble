@@ -2,6 +2,7 @@ import { sortPhotosOldestFirst, type Photo, type PhotoBackend } from "@warble/li
 import type { AlbumsController } from "./albums-controller";
 import type { FolderCountsController } from "./folder-counts-controller";
 import type { LibraryPhotosController } from "./library-photos-controller";
+import type { PeopleController } from "./people-controller";
 import type { PhotoListController, PhotoPipeline } from "./photo-list-controller";
 import type { ShellState } from "./shell-state";
 import type { ShellViews } from "./shell-views";
@@ -28,6 +29,7 @@ export class PhotoChangesController {
     private readonly albums: Pick<AlbumsController, "refreshPhotos">,
     private readonly libraryPhotos: Pick<LibraryPhotosController, "refresh">,
     private readonly views: Pick<ShellViews, "detailPanel">,
+    private readonly people: Pick<PeopleController, "refreshPhotos"> = { refreshPhotos: async () => {} },
   ) {}
 
   async catalogChanged(change: PhotoCatalogChange): Promise<void> {
@@ -72,6 +74,9 @@ export class PhotoChangesController {
     const state = this.state;
     if (state.mode === "albums") {
       await this.albums.refreshPhotos();
+      void this.libraryPhotos.refresh();
+    } else if (state.mode === "people") {
+      await this.people.refreshPhotos();
       void this.libraryPhotos.refresh();
     } else if (state.showsLibraryPhotos) {
       await this.libraryPhotos.refresh();

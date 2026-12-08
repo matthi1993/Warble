@@ -1,5 +1,6 @@
 import type { MetadataBackend, PhotoBackend } from "@warble/library";
 import type { AlbumsController } from "./albums-controller";
+import type { PeopleController } from "./people-controller";
 import type { DateIndex, PhotoListController, PhotoPipeline } from "./photo-list-controller";
 import type { ShellState } from "./shell-state";
 
@@ -16,6 +17,7 @@ export class LibraryPhotosController {
     private readonly dates: DateIndex,
     private readonly photoList: PhotoListController,
     private readonly albums: Pick<AlbumsController, "load" | "refreshPhotos">,
+    private readonly people: Pick<PeopleController, "refreshPhotos"> = { refreshPhotos: async () => {} },
   ) {}
 
   async refresh(): Promise<void> {
@@ -28,6 +30,7 @@ export class LibraryPhotosController {
       state.change({ restoringCachedDates: true, filterMetadataLoading: true, libraryPhotos: photos });
       this.photoList.showLibraryPhotos(false);
       if (state.mode === "albums") void this.albums.refreshPhotos();
+      if (state.mode === "people") void this.people.refreshPhotos();
       if (!(await this.restoreCachedMetadata(request))) return;
       state.change({ restoringCachedDates: false, filterMetadataLoading: false });
       this.dates.invalidatePhotos();

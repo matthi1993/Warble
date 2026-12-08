@@ -1,3 +1,4 @@
+mod analysis;
 mod app_state;
 mod caching;
 mod commands;
@@ -24,6 +25,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            analysis::init(app);
             library::init_thumbnail_cache(app);
             library::init_hd_image_cache(app);
             library::init_library_repository(app);
@@ -107,6 +109,13 @@ pub fn run() {
             commands::sync_devices,
             commands::sync_approve_device,
             commands::sync_remove_device,
+            commands::get_photo_analysis_status,
+            commands::prepare_photo_analysis,
+            commands::get_photo_tag_index,
+            commands::analyze_photos,
+            commands::get_people,
+            commands::rename_person,
+            commands::get_person_photos,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -20,6 +20,7 @@ Start with the architecture page, then follow the area you need.
 5. [SQL data model](02-technical/05-sql-data-model.md) — tables, column types, JSON payloads, and relationships.
 6. [Image sidecars](02-technical/06-image-sidecars.md) — the XMP and Warble JSON files saved beside images.
 7. [Device sync](02-technical/07-device-sync.md) — pairing, private-LAN transfer, and sync history.
+8. [Photo analysis](02-technical/08-photo-analysis.md) — offline object and scene tags, face detection, and people.
 
 ## Design records
 

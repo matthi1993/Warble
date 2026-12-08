@@ -29,6 +29,10 @@ export class PfThumbnailCard extends LitElement {
   hidden = false;
   @property({ type: Boolean }) directHidden = false;
 
+  /** Photo analysis is on and has not looked at this photo yet. */
+  @property({ type: Boolean })
+  analysisPending = false;
+
   @property({ type: Boolean, reflect: true })
   selected = false;
 
@@ -121,9 +125,17 @@ export class PfThumbnailCard extends LitElement {
             ? html`<span class="selection-check" aria-label="Selected">✓</span>`
             : null}
           ${this.renderMedia()}
-          ${this.hidden
-            ? html`<pf-icon class="hidden-indicator" name="eye-off" title="Hidden"
-                aria-label="Hidden"></pf-icon>`
+          ${this.hidden || this.analysisPending
+            ? html`<div class="indicators">
+                ${this.hidden
+                  ? html`<pf-icon class="hidden-indicator" name="eye-off" title="Hidden"
+                      aria-label="Hidden"></pf-icon>`
+                  : null}
+                ${this.analysisPending
+                  ? html`<span class="analysis-dot" role="img" title="Not analyzed yet"
+                      aria-label="Not analyzed yet"></span>`
+                  : null}
+              </div>`
             : null}
           ${this.renderBadge()}
           <pf-rating-overlay .path=${this.path}></pf-rating-overlay>

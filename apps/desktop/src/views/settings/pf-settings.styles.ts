@@ -34,6 +34,10 @@ export const settingsStyles = css`
     wa-switch { justify-self: start; }
     wa-select { width: 100%; }
   }
+  .models { display: flex; align-items: flex-start; gap: 6px; margin: -4px 0 0; color: var(--pf-text-muted);
+    font-size: var(--pf-text-xs); line-height: 1.45; }
+  .models pf-icon { flex: 0 0 auto; color: var(--pf-success, #3fa66a); margin-top: 1px; }
+  .models.ok { color: var(--pf-text); }
   .note { margin: 0; color: var(--pf-text-muted); font-size: var(--pf-text-xs); line-height: 1.45; }
   .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center;
     min-height: 42px; }

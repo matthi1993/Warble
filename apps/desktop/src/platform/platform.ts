@@ -1,5 +1,5 @@
 import type { EditRepository, KeyValueStorage } from "@warble/editing";
-import type { LibraryBackend } from "@warble/library";
+import type { AnalysisBackend, LibraryBackend } from "@warble/library";
 import type { ImageBackend } from "@warble/media";
 import type { AppWindow, Dialogs, TextFiles } from "./desktop";
 import type { SettingsBackend } from "./settings-backend";
@@ -13,6 +13,7 @@ export interface Platform {
   readonly settings: SettingsBackend;
   readonly images: ImageBackend;
   readonly library: LibraryBackend;
+  readonly analysis: AnalysisBackend;
   readonly edits: EditRepository;
   readonly storage: KeyValueStorage;
   readonly sync: SyncBackend;

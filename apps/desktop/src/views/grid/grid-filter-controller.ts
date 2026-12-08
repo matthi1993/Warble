@@ -6,6 +6,8 @@ import {
   type Photo,
   type PhotoFilterCriteria,
   type PhotoRatingLookup,
+  type PhotoTagLookup,
+  type TagOptions,
 } from "@warble/library";
 
 export interface GridFilterHost {
@@ -16,6 +18,19 @@ export interface FilterRatings extends PhotoRatingLookup {
   subscribe(listener: (path: string) => void): Unsubscribe;
 }
 
+export interface FilterTags extends PhotoTagLookup {
+  readonly revision: number;
+  subscribe(listener: () => void): Unsubscribe;
+  options(photos: readonly Photo[]): TagOptions;
+}
+
+const NO_TAGS: FilterTags = {
+  revision: 0,
+  get: () => undefined,
+  subscribe: () => () => {},
+  options: () => ({ objects: [], scenes: [] }),
+};
+
 /** The grid's filter settings and the photos that pass them. */
 export class GridFilterController {
   criteria: PhotoFilterCriteria = PhotoFilter.emptyCriteria();
@@ -25,13 +40,17 @@ export class GridFilterController {
   private appliedInputs: readonly unknown[] = [];
   private appliedPhotos: Photo[] = [];
   private unsubscribeRatings: Unsubscribe | null = null;
+  private unsubscribeTags: Unsubscribe | null = null;
+  private optionInputs: readonly unknown[] = [];
+  private options: TagOptions = { objects: [], scenes: [] };
 
   constructor(
     private readonly host: GridFilterHost,
     private readonly ratings: FilterRatings,
     private readonly onCriteriaChange: () => void,
+    private readonly tags: FilterTags = NO_TAGS,
   ) {
-    this.filter = new PhotoFilter(this.criteria, ratings);
+    this.filter = new PhotoFilter(this.criteria, ratings, tags);
   }
 
   connect(): void {
@@ -39,11 +58,24 @@ export class GridFilterController {
       this.ratingsRevision += 1;
       this.host.requestUpdate();
     });
+    this.unsubscribeTags = this.tags.subscribe(() => this.host.requestUpdate());
   }
 
   disconnect(): void {
     this.unsubscribeRatings?.();
     this.unsubscribeRatings = null;
+    this.unsubscribeTags?.();
+    this.unsubscribeTags = null;
+  }
+
+  /** Analysis tags present among `photos`, for the filter choices. */
+  tagOptions(photos: Photo[]): TagOptions {
+    const inputs = [photos, this.tags.revision];
+    if (inputs.some((input, index) => input !== this.optionInputs[index])) {
+      this.optionInputs = inputs;
+      this.options = this.tags.options(photos);
+    }
+    return this.options;
   }
 
   get filtersActive(): boolean {
@@ -52,7 +84,10 @@ export class GridFilterController {
 
   /** Returns the same array until the photos, the ratings or the criteria change. */
   filterPhotos(photos: Photo[], metadataLoading: boolean): Photo[] {
-    const inputs = [photos, this.ratingsRevision, this.criteria, metadataLoading];
+    const { objects, scenes } = this.criteria;
+    // New tags only matter while a tag filter is active.
+    const tagsRevision = objects.size > 0 || scenes.size > 0 ? this.tags.revision : 0;
+    const inputs = [photos, this.ratingsRevision, this.criteria, metadataLoading, tagsRevision];
     if (inputs.some((input, index) => input !== this.appliedInputs[index])) {
       this.appliedInputs = inputs;
       this.appliedPhotos = this.filter.apply(photos, metadataLoading);
@@ -75,6 +110,14 @@ export class GridFilterController {
 
   toggleType(type: MediaType): void {
     this.change({ types: this.toggled(this.criteria.types, type) });
+  }
+
+  setObjects(objects: readonly string[]): void {
+    this.change({ objects: new Set(objects) });
+  }
+
+  setScenes(scenes: readonly string[]): void {
+    this.change({ scenes: new Set(scenes) });
   }
 
   setCamera(camera: string): void {
@@ -106,7 +149,7 @@ export class GridFilterController {
 
   private change(changes: Partial<PhotoFilterCriteria>): void {
     this.criteria = { ...this.criteria, ...changes };
-    this.filter = new PhotoFilter(this.criteria, this.ratings);
+    this.filter = new PhotoFilter(this.criteria, this.ratings, this.tags);
     this.onCriteriaChange();
     this.host.requestUpdate();
   }

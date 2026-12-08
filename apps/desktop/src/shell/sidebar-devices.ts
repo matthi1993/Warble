@@ -13,6 +13,7 @@ export class SidebarDevices extends LitElement {
   @property({ attribute: false }) devices: SyncDevice[] = [];
   @property({ attribute: false }) folders: Folder[] = [];
   @property({ attribute: false }) photoCounts: Readonly<Record<string, number>> = {};
+  @property({ attribute: false }) unanalyzedFolders: ReadonlySet<string> = new Set();
   @property({ type: String }) selectedId: string | null = null;
   @property({ type: String }) error = "";
 
@@ -64,6 +65,7 @@ export class SidebarDevices extends LitElement {
             ${folder.children.map((child) => html`<pf-folder-tree-item
               .folder=${child}
               .photoCounts=${this.photoCounts}
+              .unanalyzedFolders=${this.unanalyzedFolders}
               selected-id=${this.selectedId ?? ""}
             ></pf-folder-tree-item>`)}
           </div>`

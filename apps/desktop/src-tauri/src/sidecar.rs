@@ -14,6 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rusqlite::{params, Transaction};
 use serde::{Deserialize, Serialize};
 
+use crate::analysis::types::PhotoAnalysis;
 use crate::imaging::edits::PhotoEdits;
 use crate::imaging::exif::{ExifMetadata, IDENTITY};
 use crate::library::{LibraryRepository, PhotoSourceState};
@@ -49,6 +50,10 @@ struct WarbleSidecar {
     edits: PhotoEdits,
     #[serde(skip_serializing_if = "Option::is_none")]
     effects: Option<serde_json::Value>,
+    /// Derived from the image bytes, so it is dropped with the metadata
+    /// when the source changes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    analysis: Option<PhotoAnalysis>,
     updated_at: i64,
 }
 
@@ -64,6 +69,7 @@ impl Default for WarbleSidecar {
             metadata_overrides: MetadataOverrides::default(),
             edits: PhotoEdits::default(),
             effects: None,
+            analysis: None,
             updated_at: now_secs(),
         }
     }
@@ -200,6 +206,21 @@ pub fn write_metadata(
     write_warble(source, &sidecar)
 }
 
+/// Current-version analysis stored for the unchanged source image.
+pub fn read_analysis(source: &Path) -> Option<PhotoAnalysis> {
+    read_valid_warble(source)?.analysis.filter(PhotoAnalysis::is_current)
+}
+
+pub fn write_analysis(source: &Path, analysis: &PhotoAnalysis) -> Result<(), String> {
+    let _lock = sidecar_write_lock().lock().map_err(|e| e.to_string())?;
+    let mut sidecar = sidecar_for_write(source);
+    sidecar.schema = SCHEMA_VERSION;
+    sidecar.source = Some(fingerprint(source)?);
+    sidecar.analysis = Some(analysis.clone());
+    sidecar.updated_at = now_secs();
+    write_warble(source, &sidecar)
+}
+
 /// Persist Warble's non-destructive edit recipe next to the source image.
 pub fn write_edits(source: &Path, edits: &PhotoEdits) -> Result<(), String> {
     let _lock = sidecar_write_lock().lock().map_err(|e| e.to_string())?;
@@ -255,7 +276,7 @@ pub fn sync_photo_index_batch(
     for (_, source) in photos {
         migrate_warble(source)?;
     }
-    repo.with_transaction(|tx| {
+    let changes = repo.with_transaction(|tx| {
         let mut changes = PhotoSyncResult::default();
         for (key, source) in photos {
             let before = tx.query_row(
@@ -290,6 +311,7 @@ pub fn sync_photo_index_batch(
                     params![key],
                 )
                 .map_err(|e| e.to_string())?;
+                LibraryRepository::delete_photo_analysis_tx(tx, key)?;
                 changes.changed_images.push((*key).to_string());
             }
             if previous.as_ref() != Some(&current) {
@@ -330,7 +352,12 @@ pub fn sync_photo_index_batch(
             .map_err(|e| e.to_string())?;
         }
         Ok(changes)
-    })
+    })?;
+    // Faces restored from sidecars are grouped into people right away.
+    if let Err(error) = repo.assign_people() {
+        eprintln!("failed to group faces into people: {error}");
+    }
+    Ok(changes)
 }
 
 #[derive(Default)]
@@ -389,6 +416,7 @@ fn sync_photo_index_tx(
             params![key],
         )
         .map_err(|error| error.to_string())?;
+        LibraryRepository::delete_photo_analysis_tx(tx, key)?;
         return Ok(());
     }
 
@@ -431,6 +459,14 @@ fn sync_photo_index_tx(
             )
             .map_err(|e| e.to_string())?;
         }
+        let analysis = sidecar
+            .analysis
+            .as_ref()
+            .filter(|analysis| analysis.is_current() && read_valid_warble(source).is_some());
+        match analysis {
+            Some(analysis) => LibraryRepository::set_photo_analysis_tx(tx, key, analysis)?,
+            None => LibraryRepository::delete_photo_analysis_tx(tx, key)?,
+        }
         if sidecar.edits.is_empty() {
             tx.execute("DELETE FROM photo_edits WHERE path = ?1", params![key])
                 .map_err(|e| e.to_string())?;
@@ -467,6 +503,7 @@ fn sync_photo_index_tx(
         metadata_overrides: MetadataOverrides::default(),
         edits,
         effects: None,
+        analysis: None,
         updated_at: now_secs(),
     };
     write_warble(source, &sidecar)
@@ -599,6 +636,7 @@ fn sidecar_for_write(source: &Path) -> WarbleSidecar {
         sidecar.metadata = ExifMetadata::default();
         sidecar.metadata_overrides = MetadataOverrides::default();
         sidecar.orientation = IDENTITY;
+        sidecar.analysis = None;
     }
     sidecar
 }
@@ -857,6 +895,33 @@ mod tests {
         assert!(repo.all_photo_ratings().unwrap().is_empty());
         assert!(repo.all_photo_edits().unwrap().is_empty());
         assert_eq!(fs::read(&source).unwrap(), b"replacement photo content");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn analysis_is_hydrated_from_sidecar_and_dropped_when_the_image_changes() {
+        use crate::analysis::types::{DetectedObject, PhotoAnalysis};
+        let dir = std::env::temp_dir().join(format!("warble-analysis-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let source = dir.join("photo.jpg");
+        fs::write(&source, b"pixels").unwrap();
+        let repo = LibraryRepository::open(&dir.join("library.warble")).unwrap();
+        repo.add_media_root("root", "Photos").unwrap();
+        let key = "root/photo.jpg";
+        let analysis = PhotoAnalysis {
+            objects: vec![DetectedObject { label: "dog".into(), score: 0.9, bbox: [0.0; 4] }],
+            ..PhotoAnalysis::default()
+        };
+        write_analysis(&source, &analysis).unwrap();
+        assert_eq!(read_analysis(&source), Some(analysis));
+
+        sync_photo_index_batch(&repo, &[(key, &source)]).unwrap();
+        assert_eq!(repo.photo_tag_index().unwrap()[0].objects, ["dog"]);
+
+        fs::write(&source, b"different pixels").unwrap();
+        sync_photo_index_batch(&repo, &[(key, &source)]).unwrap();
+        assert!(read_analysis(&source).is_none());
+        assert!(repo.photo_tag_index().unwrap().is_empty());
         fs::remove_dir_all(dir).unwrap();
     }
 

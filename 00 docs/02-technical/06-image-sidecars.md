@@ -36,6 +36,7 @@ Main fields:
 | `metadataOverrides` | Object | User overrides for date, artist, copyright, camera, and lens fields. |
 | `edits` | Object | Base edit data plus optional custom style and frame data and their modes. |
 | `effects` | JSON value or null | Opaque frontend-owned effect settings. Currently used for sharpen, grain, clarity, and analog. |
+| `analysis` | Object, optional | Photo analysis results; see [Photo analysis](08-photo-analysis.md). |
 | `updatedAt` | Integer | Unix timestamp in seconds. |
 
 ### Source fingerprint
@@ -65,6 +66,6 @@ Preset hover previews are not written to the sidecar. Only the committed Custom 
 
 Source image pixels are never stored in a sidecar.
 
-If the image changes, cached EXIF becomes stale. Edits and effects remain recoverable.
+If the image changes, cached EXIF and analysis results become stale. Edits and effects remain recoverable.
 
 Sync copies sidecar data into SQLite, including the normalized metadata index.

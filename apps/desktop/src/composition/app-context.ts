@@ -25,7 +25,7 @@ export class AppContext {
     this.viewState = new ViewStateStore(platform.settings);
     this.slideshow = new SlideshowSettingsStore(platform.storage);
     this.media = new MediaServices(platform.images, this.tasks, this.cacheSettings);
-    this.library = new LibraryServices(platform.library, this.tasks, this.media);
+    this.library = new LibraryServices(platform.library, this.tasks, this.media, platform.analysis);
     this.editing = EditingContext.create(platform.edits, platform.storage);
     this.recipes = new RecipeBuilder(this.editing);
   }
@@ -33,5 +33,9 @@ export class AppContext {
   start(): void {
     void this.media.start();
     void this.editing.load();
+    void this.cacheSettings.load().then((settings) => {
+      this.library.analysis.setEnabled(settings.photo_analysis_enabled);
+      this.cacheSettings.subscribe((changed) => this.library.analysis.setEnabled(changed.photo_analysis_enabled));
+    });
   }
 }

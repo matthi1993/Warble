@@ -1,4 +1,5 @@
 import type { Platform } from "./platform";
+import { TauriAnalysisBackend } from "./tauri-analysis-backend";
 import { TauriAppWindow, TauriDialogs, TauriTextFiles } from "./tauri-desktop";
 import { TauriEditRepository } from "./tauri-edit-repository";
 import { TauriImageBackend } from "./tauri-image-backend";
@@ -13,6 +14,7 @@ export class TauriPlatform implements Platform {
   readonly settings = new TauriSettingsBackend();
   readonly images = new TauriImageBackend();
   readonly library = new TauriLibraryBackend();
+  readonly analysis = new TauriAnalysisBackend();
   readonly edits = new TauriEditRepository();
   readonly storage = localStorage;
   readonly sync = new TauriSyncBackend();

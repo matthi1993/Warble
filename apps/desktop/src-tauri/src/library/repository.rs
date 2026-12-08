@@ -12,6 +12,11 @@ use rusqlite::{params, Connection};
 
 use crate::imaging::filter_metadata::PhotoFilterMetadata;
 
+mod analysis;
+mod people;
+
+pub use people::PersonSummary;
+
 #[derive(Debug, Clone)]
 pub struct MediaRoot {
     pub id: String,
@@ -248,6 +253,14 @@ impl LibraryRepository {
                 INSERT OR IGNORE INTO schema_version (version) VALUES (14);",
             )
             .map_err(|e| e.to_string())?;
+        }
+
+        if current < 15 {
+            analysis::migrate_to_v15(&conn)?;
+        }
+
+        if current < 16 {
+            analysis::migrate_to_v16(&conn)?;
         }
 
         Ok(())
@@ -710,6 +723,8 @@ impl LibraryRepository {
                          UNION SELECT path FROM photo_exif
                          UNION SELECT path FROM photo_metadata_index
                          UNION SELECT path FROM photo_edits
+                         UNION SELECT path FROM photo_analysis
+                         UNION SELECT path FROM photo_faces
                          UNION SELECT path FROM photo_ratings
                          UNION SELECT path FROM photo_variants
                          UNION SELECT photo_path FROM album_photos",
@@ -736,6 +751,9 @@ impl LibraryRepository {
                     "photo_exif",
                     "photo_metadata_index",
                     "photo_edits",
+                    "photo_analysis",
+                    "photo_tags",
+                    "photo_faces",
                     "photo_ratings",
                     "photo_variants",
                 ] {
@@ -773,6 +791,9 @@ impl LibraryRepository {
                     "photo_exif",
                     "photo_metadata_index",
                     "photo_edits",
+                    "photo_analysis",
+                    "photo_tags",
+                    "photo_faces",
                     "photo_ratings",
                     "photo_variants",
                 ] {
@@ -866,6 +887,9 @@ impl LibraryRepository {
             "photo_ratings",
             "photo_source_state",
             "photo_effects",
+            "photo_analysis",
+            "photo_tags",
+            "photo_faces",
         ] {
             // Some older libraries may not have every optional table yet.
             let sql = format!("DELETE FROM {table} WHERE path = ?1 OR path LIKE ?2");
@@ -922,6 +946,9 @@ impl LibraryRepository {
             "photo_metadata_index",
             "photo_ratings",
             "photo_source_state",
+            "photo_analysis",
+            "photo_tags",
+            "photo_faces",
         ] {
             rewrite_root_paths(&tx, table, new_root_id, rewrites)?;
         }
@@ -1000,6 +1027,10 @@ impl LibraryRepository {
                 "photo_metadata_index",
                 "photo_ratings",
                 "photo_source_state",
+                "photo_analysis",
+                "photo_tags",
+                "photo_faces",
+                "people",
                 "app_settings",
                 "migration_legacy_bindings",
                 "catalog_roots",

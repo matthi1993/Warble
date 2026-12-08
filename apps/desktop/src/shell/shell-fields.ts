@@ -1,8 +1,8 @@
-import type { Album, Folder, Photo } from "@warble/library";
+import type { Album, Folder, Person, Photo } from "@warble/library";
 import type { PairingPayload, SyncDevice } from "@warble/sync";
 
-export type LibraryMode = "folders" | "allPhotos" | "favorites" | "days" | "albums";
-export type SidebarSection = "folders" | "days" | "albums" | "devices";
+export type LibraryMode = "folders" | "allPhotos" | "favorites" | "days" | "albums" | "people";
+export type SidebarSection = "folders" | "days" | "albums" | "people" | "devices";
 export type SidebarTopic = LibraryMode | "devices";
 
 export interface PhotoMenu {
@@ -40,6 +40,7 @@ export class ShellFields {
   readonly selectedFolderId: string | null = null;
   readonly selectedFolderName: string | null = null;
   readonly selectedAlbumId: string | null = null;
+  readonly selectedPersonId: number | null = null;
   readonly selectedDateKey: string | null = null;
   readonly includeSubfolders: boolean = false;
 
@@ -67,6 +68,9 @@ export class ShellFields {
   readonly albumDialog: Album | "new" | null = null;
   readonly albumError: string = "";
   readonly albumDropMode: boolean = false;
+  readonly people: Person[] = [];
+  readonly personDialog: Person | null = null;
+  readonly personError: string = "";
   readonly photoDragLabel: string | null = null;
 
   readonly photoMenu: PhotoMenu | null = null;

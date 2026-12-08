@@ -42,6 +42,8 @@ export class PfPhotoGrid extends LitElement {
   private readonly layout = new GridLayoutController(() => this.renderRoot);
   private readonly grid = new PhotoGridController(this, {
     ratings: app.library.ratings,
+    tags: app.library.tags,
+    analysis: app.library.analysis,
     storage: app.platform.storage,
     layout: this.layout,
   });
@@ -151,6 +153,7 @@ export class PfPhotoGrid extends LitElement {
         .expanded=${filters.expanded}
         .cameras=${cameraOptions(this.photos)}
         .lenses=${lensOptions(this.photos)}
+        .tagOptions=${filters.tagOptions(this.photos)}
       ></pf-photo-filter-panel>
     </div>`;
   }
@@ -205,6 +208,7 @@ export class PfPhotoGrid extends LitElement {
             .variantCount=${variantCount(photo)}
             .hidden=${photo.hidden ?? false}
             .directHidden=${photo.directHidden ?? false}
+            .analysisPending=${this.grid.isAnalysisPending(photo.path)}
             ?selected=${selection.isSelected(photo.path)}
             .showSelectionCheck=${!this.fullViewOpen}
           ></pf-thumbnail-card>

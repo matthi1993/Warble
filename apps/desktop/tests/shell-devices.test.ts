@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { SyncDevice } from "@warble/sync";
 import { DevicesController } from "@app/shell/devices-controller";
 import { LibraryViewModel } from "@app/shell/library-view-model";
-import { createShellFixture, folder } from "./support/shell-fakes";
+import { createShellFixture, folder, photo } from "./support/shell-fakes";
 
 function device(destination: string | null, destinationFolderId: string | null = destination): SyncDevice {
   return {
@@ -76,5 +76,25 @@ describe("LibraryViewModel device folders", () => {
     expect(view.sidebar.folderSyncDeviceNames).toEqual({
       "/photos": ["My phone", "Other phone"],
     });
+  });
+});
+
+describe("LibraryViewModel analysis marks", () => {
+  it("marks every ancestor folder of a photo that analysis has yet to look at", () => {
+    const fixture = createShellFixture();
+    const pending = new Set(["root/trips/2026/a.jpg"]);
+    const analysis = { revision: 0, isPending: (path: string) => pending.has(path) };
+    fixture.state.change({
+      libraryPhotos: [photo("root/trips/2026/a.jpg"), photo("root/other/b.jpg"), { ...photo("root/hidden/c.jpg"), hidden: true }],
+    });
+    const view = new LibraryViewModel(fixture.state, fixture.dates, fixture.ratings, analysis);
+
+    const marked = view.sidebar.unanalyzedFolders;
+    expect([...marked].sort()).toEqual(["root", "root/trips", "root/trips/2026"]);
+    expect(view.sidebar.unanalyzedFolders).toBe(marked);
+
+    pending.clear();
+    analysis.revision++;
+    expect(view.sidebar.unanalyzedFolders.size).toBe(0);
   });
 });

@@ -18,6 +18,8 @@ export { buildFolderForest, findFolderByPath } from "./folder/folder-tree";
 
 export type { Album } from "./album/album";
 
+export type { FaceRef, Person } from "./people/person";
+
 export type { ColorLabel, PhotoRating } from "./rating/rating";
 export {
   clampRating,
@@ -57,7 +59,22 @@ export { cameraOptions, lensOptions } from "./filter/filter-options";
 
 export { PhotoProcessingPipeline } from "./processing/photo-processing-pipeline";
 
+export {
+  PhotoTagIndex,
+  type PhotoTagEntry,
+  type PhotoTagLookup,
+  type PhotoTags,
+  type TagOption,
+  type TagOptions,
+} from "./analysis/photo-tags";
+export { PhotoAnalysisPipeline } from "./analysis/photo-analysis-pipeline";
+
 export type { AlbumBackend } from "./ports/album-backend";
+export type {
+  AnalysisBackend,
+  DownloadProgressListener,
+  PhotoAnalysisStatus,
+} from "./ports/analysis-backend";
 export type { BackendRequests } from "./ports/backend-requests";
 export type { FolderBackend, FolderImportResult } from "./ports/folder-backend";
 export type { HiddenBackend, HiddenItemKind } from "./ports/hidden-backend";
@@ -74,6 +91,7 @@ export type {
   MetadataBackend,
   PhotoMetadataChanges,
 } from "./ports/metadata-backend";
+export type { PeopleBackend } from "./ports/people-backend";
 export type { PhotoBackend } from "./ports/photo-backend";
 export type { PersistedPhotoRating, RatingBackend } from "./ports/rating-backend";
 export type { ThumbnailWarmer } from "./ports/thumbnail-warmer";

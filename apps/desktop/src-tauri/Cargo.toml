@@ -33,12 +33,22 @@ local-ip-address = "0.6"
 rawler = "0.7"
 uuid = { version = "1", features = ["v4"] }
 percent-encoding = "2"
+base64 = "0.22"
 
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-folder-access = { path = "plugins/folder-access" }
 
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 trash = "5"
+# Photo analysis. ONNX Runtime is loaded at runtime from a pinned download so
+# builds do not fetch native binaries and Intel Macs (no longer covered by
+# ort's prebuilt binaries) are supported. API level 23 matches ORT 1.23.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic", "api-23"] }
+tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
+ureq = "3"
+sha2 = "0.10"
+flate2 = "1"
+tar = "0.4"
 
 # Even in dev builds, run the imaging crates with full optimisation —
 # debug-built JPEG decode + SIMD resize is an order of magnitude slower

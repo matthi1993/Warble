@@ -30,6 +30,7 @@ export class PfDetailPanel extends LitElement {
   private readonly panel = new DetailPanelController(this, {
     exif: app.library.exif,
     variants: app.library.variants,
+    tags: app.library.tags,
     currentSelection,
   });
   private readonly rating = new SelectionRatingController(this, app.library.ratings);
@@ -125,7 +126,21 @@ export class PfDetailPanel extends LitElement {
           @click=${() => rating.toggleLabel(label)}
         ></button>`)}
       </dd></div>
+      ${targets.length > 1 ? null : this.renderTags()}
     </div>`;
+  }
+
+  private renderTags(): TemplateResult | null {
+    const tags = this.panel.tags;
+    if (!tags) return null;
+    const row = (label: string, values: readonly string[]) =>
+      values.length
+        ? html`<div class="info-row"><dt>${label}</dt><dd class="tags">${values.map((tag) => html`<span>${tag}</span>`)}</dd></div>`
+        : null;
+    if (tags.scenes.length + tags.objects.length === 0) {
+      return html`<div class="info-row"><dt>Tags</dt><dd class="no-tags">None detected</dd></div>`;
+    }
+    return html`${row("Scenes", tags.scenes)}${row("Objects", tags.objects)}`;
   }
 
   render() {

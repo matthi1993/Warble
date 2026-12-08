@@ -6,6 +6,7 @@ import {
   type ExifSection,
   type Photo,
   type PhotoFormat,
+  type PhotoTags,
 } from "@warble/library";
 
 export interface DetailPanelHost {
@@ -17,6 +18,7 @@ export interface DetailPanelHost {
 export interface DetailPanelDependencies {
   readonly exif: { read(photoPath: string): Promise<ExifMetadata> };
   readonly variants: { subscribe(listener: () => void): Unsubscribe };
+  readonly tags: { get(path: string): PhotoTags | undefined; subscribe(listener: () => void): Unsubscribe };
   readonly currentSelection: (photo: Photo) => { format: PhotoFormat; variant: string } | null;
 }
 
@@ -25,6 +27,7 @@ export class DetailPanelController {
   exif: ExifMetadata | null = null;
   private exifRequest = 0;
   private unsubscribeVariants: Unsubscribe | null = null;
+  private unsubscribeTags: Unsubscribe | null = null;
 
   constructor(
     private readonly host: DetailPanelHost,
@@ -33,11 +36,20 @@ export class DetailPanelController {
 
   connect(): void {
     this.unsubscribeVariants = this.dependencies.variants.subscribe(() => this.host.requestUpdate());
+    this.unsubscribeTags = this.dependencies.tags.subscribe(() => this.host.requestUpdate());
+  }
+
+  /** Analysis tags of the shown photo; undefined until it has been analysed. */
+  get tags(): PhotoTags | undefined {
+    const photo = this.host.photo;
+    return photo ? this.dependencies.tags.get(photo.path) : undefined;
   }
 
   disconnect(): void {
     this.unsubscribeVariants?.();
     this.unsubscribeVariants = null;
+    this.unsubscribeTags?.();
+    this.unsubscribeTags = null;
     this.exifRequest++;
   }
 

@@ -37,6 +37,15 @@ export class PfLibraryPlaceholder extends LitElement {
     </div>`;
   }
 
+  private renderPeopleWelcome() {
+    return html`<div class="welcome">
+      <div class="welcome-inner">
+        <h1>People</h1>
+        <p>Select a person to see their photos. Faces are grouped automatically while photo analysis is on; name someone with the pencil next to them.</p>
+      </div>
+    </div>`;
+  }
+
   private renderEmpty() {
     return html`
       <div class="empty-content-header">
@@ -54,6 +63,7 @@ export class PfLibraryPlaceholder extends LitElement {
 
   render() {
     if (this.kind === "welcome") return this.renderWelcome();
+    if (this.kind === "peopleWelcome") return this.renderPeopleWelcome();
     return this.kind === "albumsWelcome" ? this.renderAlbumsWelcome() : this.renderEmpty();
   }
 }

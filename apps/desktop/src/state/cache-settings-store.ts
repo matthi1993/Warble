@@ -8,6 +8,7 @@ export interface CacheSettings {
   full_image_memory_max_entries: number;
   full_image_bitmap_max_entries: number;
   full_resolution_enabled: boolean;
+  photo_analysis_enabled: boolean;
 }
 
 export interface CacheUsageEntry {
@@ -28,6 +29,7 @@ export const SAFE_CACHE_DEFAULTS: CacheSettings = {
   full_image_memory_max_entries: 0,
   full_image_bitmap_max_entries: 1,
   full_resolution_enabled: false,
+  photo_analysis_enabled: false,
 };
 
 export class CacheSettingsStore {

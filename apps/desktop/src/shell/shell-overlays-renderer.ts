@@ -6,7 +6,7 @@ export class ShellOverlaysRenderer {
 
   render(): TemplateResult {
     return html`
-      ${this.renderPhotoMenu()} ${this.renderFolderMenu()} ${this.renderAlbumMenu()} ${this.renderAlbumDialog()}
+      ${this.renderPhotoMenu()} ${this.renderFolderMenu()} ${this.renderAlbumMenu()} ${this.renderAlbumDialog()} ${this.renderPersonDialog()}
       ${this.renderDragPreview()} ${this.renderMetadataEditor()}
     `;
   }
@@ -86,6 +86,17 @@ export class ShellOverlaysRenderer {
       @album-save=${(event: CustomEvent<{ name: string; description: string }>) =>
         albums.save(event.detail.name, event.detail.description)}
     ></pf-album-dialog>`;
+  }
+
+  private renderPersonDialog(): TemplateResult | null {
+    const { state, people } = this.shell;
+    if (!state.personDialog) return null;
+    return html`<pf-person-dialog
+      .person=${state.personDialog}
+      .error=${state.personError}
+      @dialog-close=${() => people.closeDialog()}
+      @person-save=${(event: CustomEvent<{ name: string }>) => people.save(event.detail.name)}
+    ></pf-person-dialog>`;
   }
 
   private renderDragPreview(): TemplateResult | null {
