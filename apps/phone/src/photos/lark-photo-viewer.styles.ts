@@ -9,6 +9,7 @@ export const photoViewerStyles = css`
     background: #000;
     color: #fff;
   }
+  :host { --edit-sheet-height: 46vh; }
   pf-image-canvas {
     position: absolute;
     inset: 0;
@@ -79,6 +80,18 @@ export const photoViewerStyles = css`
     display: grid;
     gap: var(--pf-space-4);
     padding: var(--pf-space-3) var(--pf-space-2) var(--pf-space-4);
+  }
+  :host([sheet-edit]) pf-image-canvas {
+    bottom: calc(var(--edit-sheet-height) + 72px + env(safe-area-inset-bottom));
+  }
+  .sheet.edit {
+    height: var(--edit-sheet-height);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--pf-space-2);
+    border-radius: var(--pf-radius-md);
+    background: var(--pf-surface);
+    color: var(--pf-text);
   }
   .hint { margin: 0; font-size: var(--pf-text-xs); color: rgb(255 255 255 / 65%); }
   .group { display: grid; gap: var(--pf-space-2); }

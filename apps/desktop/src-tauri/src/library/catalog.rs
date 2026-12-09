@@ -364,6 +364,14 @@ impl LibraryCatalog {
         counts
     }
 
+    /// True once at least one library is imported and every folder is reachable and fully scanned.
+    pub fn fully_loaded(&self) -> bool {
+        fn settled(folders: &[Folder]) -> bool {
+            folders.iter().all(|folder| folder.available && !folder.scanning && settled(&folder.children))
+        }
+        !self.roots.is_empty() && settled(&self.roots)
+    }
+
     pub fn all_photos(&self) -> Vec<Photo> {
         self.roots
             .iter()
@@ -947,6 +955,18 @@ fn photo_from_path(entry_path: &Path, root: &Path, root_id: &str) -> Option<Phot
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn is_fully_loaded_only_when_every_folder_is_reachable_and_scanned() {
+        let mut catalog = LibraryCatalog::default();
+        assert!(!catalog.fully_loaded());
+        catalog.add_pending_root("a", "A");
+        assert!(!catalog.fully_loaded());
+        catalog.set_folder_scanning("a", false);
+        assert!(catalog.fully_loaded());
+        catalog.add_unavailable_root("b", "B");
+        assert!(!catalog.fully_loaded());
+    }
 
     #[test]
     fn checks_only_changed_directories_and_preserves_disconnected_roots() {

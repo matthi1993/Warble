@@ -7,10 +7,25 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
+/** Which photos the phone wants: at least [minRating] stars (0 = ignore stars) or one of the color [labels]. */
+data class FavoritesFilter(val minRating: Int = 2, val labels: List<String> = emptyList()) {
+    /** Query string the computer's favorites endpoints understand. */
+    fun query(): String {
+        val chosen = labels.filter { it in COLORS }.distinct()
+        return "minRating=${minRating.coerceIn(0, 5)}&labels=${chosen.joinToString(",")}"
+    }
+
+    private companion object {
+        val COLORS = setOf("green", "blue", "yellow", "red")
+    }
+}
+
 /**
  * Mirrors the computer's favorites into app-private storage: `<id>.jpg` per
- * photo plus `index.json` with name, date, versions and edits. The app and
- * the background worker share one lock, so only one mirror runs at a time.
+ * photo plus `index.json` with name, date, versions and edits. Photos are only
+ * removed while connected, and only once the computer says its list is
+ * complete and no longer has them. The app and the background worker share one
+ * lock, so only one mirror runs at a time.
  */
 object FavoritesStore {
     private const val TAG = "WarbleFavorites"
@@ -21,7 +36,9 @@ object FavoritesStore {
     private val ID = Regex("^[0-9a-fA-F]{16}$")
     private val lock = Any()
 
-    private class Remote(val id: String, val name: String, val takenAt: Any, val version: String, val editsVersion: String)
+    private class Remote(
+        val id: String, val name: String, val takenAt: Any, val dateTaken: Any, val version: String, val editsVersion: String,
+    )
 
     /**
      * Brings the mirror up to date; returns whether anything changed. Throws
@@ -33,23 +50,30 @@ object FavoritesStore {
         context: Context,
         endpoint: String,
         token: String,
+        filter: FavoritesFilter,
         cancelled: () -> Boolean,
         progress: (synced: Int, total: Int) -> Unit = { _, _ -> },
     ): Boolean = synchronized(lock) {
         val headers = mapOf("authorization" to "Bearer $token")
-        val response = JSONObject(fetch("$endpoint/warble/favorites", headers))
+        val query = filter.query()
+        val response = JSONObject(fetch("$endpoint/warble/favorites?$query", headers))
         if (response.optString("state") != "connected") return false
-        val remote = parse(response.optJSONArray("items") ?: JSONArray())
-        val order = remote.map { it.id }
+        val items = response.optJSONArray("items") ?: return false
+        val remote = parse(items)
+        val complete = response.optBoolean("complete", false)
 
         val dir = directory(context).apply { mkdirs() }
         val entries = load(dir)
-        var changed = entries.keys.retainAll(order.toSet())
-        val keep = order.mapTo(HashSet()) { "$it.jpg" } + INDEX
+        val current = remote.mapTo(HashSet()) { it.id }
+        var changed = false
+        // A list the computer could not finish (library loading, drive offline) never removes anything.
+        if (complete && entries.keys.retainAll(current)) changed = true
+        val order = remote.map { it.id } + entries.keys.filter { it !in current }
         dir.listFiles()?.forEach { file ->
-            if (file.name !in keep) {
-                if (file.name.endsWith(".jpg")) changed = true
+            val photo = file.name.endsWith(".jpg")
+            if (file.name.endsWith(".tmp") || (complete && photo && file.name.removeSuffix(".jpg") !in current)) {
                 file.delete()
+                if (photo) changed = true
             }
         }
 
@@ -59,7 +83,7 @@ object FavoritesStore {
         try {
             for (item in remote) {
                 if (cancelled()) break
-                val updated = update(dir, entries[item.id], item, endpoint, headers)
+                val updated = update(dir, entries[item.id], item, endpoint, query, headers)
                 if (updated != null) synced++
                 if (updated != null && updated !== entries[item.id]) {
                     entries[item.id] = updated
@@ -88,6 +112,7 @@ object FavoritesStore {
                 put("id", id)
                 put("name", entry.optString("name"))
                 put("takenAt", entry.opt("takenAt") ?: JSONObject.NULL)
+                put("dateTaken", entry.opt("dateTaken") ?: JSONObject.NULL)
                 put("version", entry.optString("version"))
                 put("editsVersion", entry.optString("editsVersion"))
                 put("edits", entry.opt("edits") ?: JSONObject.NULL)
@@ -98,27 +123,29 @@ object FavoritesStore {
         return result
     }
 
-    fun clear(context: Context) = synchronized(lock) {
-        directory(context).deleteRecursively()
-        Unit
-    }
+    /** Bytes the mirrored photos take on the phone. */
+    fun bytes(context: Context): Long =
+        directory(context).listFiles()?.filter { it.name.endsWith(".jpg") }?.sumOf { it.length() } ?: 0L
 
     /**
      * Returns [current] when it is up to date, a new entry once the photo and
      * edits are both fetched, or null when the item is skipped.
      */
-    private fun update(dir: File, current: JSONObject?, item: Remote, endpoint: String, headers: Map<String, String>): JSONObject? {
+    private fun update(
+        dir: File, current: JSONObject?, item: Remote, endpoint: String, query: String, headers: Map<String, String>,
+    ): JSONObject? {
         val photo = File(dir, "${item.id}.jpg")
         val base = "$endpoint/warble/favorites/${item.id}"
         val needsPhoto = current?.optString("version") != item.version || !photo.isFile
         val needsEdits = current == null || !current.has("edits") || current.optString("editsVersion") != item.editsVersion
-        val sameMeta = current != null && current.optString("name") == item.name && same(current.opt("takenAt"), item.takenAt)
+        val sameMeta = current != null && current.optString("name") == item.name &&
+            same(current.opt("takenAt"), item.takenAt) && same(current.opt("dateTaken"), item.dateTaken)
         if (!needsPhoto && !needsEdits && sameMeta) return current
 
         var edits: Any = current?.opt("edits") ?: JSONObject.NULL
         var effects: Any = current?.opt("effects") ?: JSONObject.NULL
         if (needsEdits) {
-            val result = HttpTransport.request("$base/edits", "GET", headers, null, 8_000)
+            val result = HttpTransport.request("$base/edits?$query", "GET", headers, null, 8_000)
             if (!accept(result.status, item, "edits")) return null
             val json = JSONObject(result.body)
             edits = json.opt("edits") ?: JSONObject.NULL
@@ -126,7 +153,7 @@ object FavoritesStore {
         }
         if (needsPhoto) {
             val temp = File(dir, "${item.id}.jpg.tmp")
-            val status = HttpTransport.download("$base/hd", headers, temp, DOWNLOAD_TIMEOUT_MS)
+            val status = HttpTransport.download("$base/hd?$query", headers, temp, DOWNLOAD_TIMEOUT_MS)
             if (!accept(status, item, "photo")) return null
             if (!temp.renameTo(photo)) {
                 temp.delete()
@@ -136,6 +163,7 @@ object FavoritesStore {
         return JSONObject().apply {
             put("name", item.name)
             put("takenAt", item.takenAt)
+            put("dateTaken", item.dateTaken)
             put("version", item.version)
             put("editsVersion", item.editsVersion)
             put("edits", edits)
@@ -166,7 +194,8 @@ object FavoritesStore {
             // Ids become file names: accept only the expected hex form.
             if (!ID.matches(id) || !seen.add(id)) return@mapNotNull null
             val takenAt = item.opt("takenAt").takeIf { it is String } ?: JSONObject.NULL
-            Remote(id, item.optString("name"), takenAt, item.optString("version"), item.optString("editsVersion"))
+            val dateTaken = item.opt("dateTaken").takeIf { it is String } ?: JSONObject.NULL
+            Remote(id, item.optString("name"), takenAt, dateTaken, item.optString("version"), item.optString("editsVersion"))
         }
     }
 

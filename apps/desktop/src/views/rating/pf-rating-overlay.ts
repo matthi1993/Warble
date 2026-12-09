@@ -22,14 +22,19 @@ export class PfRatingOverlay extends LitElement {
 
   private readonly overlay = new RatingOverlayController(this, app.library.ratings);
 
+  private readonly arm = () => this.overlay.arm();
+
   connectedCallback(): void {
     super.connectedCallback();
     this.overlay.connect();
+    // This element ignores the pointer itself, so the photo it sits on is what the pointer enters.
+    this.parentElement?.addEventListener("pointerenter", this.arm, { once: true });
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.overlay.disconnect();
+    this.parentElement?.removeEventListener("pointerenter", this.arm);
   }
 
   willUpdate(changed: PropertyValues<this>): void {
@@ -57,7 +62,9 @@ export class PfRatingOverlay extends LitElement {
           aria-label=${labelTitle}
         >${this.fullscreen ? labelTitle : nothing}</span>`
       : nothing;
-    const starsBadge = html`<span
+    // Grids hold many photos and most are unrated, so their stars are only built once they can be needed.
+    const needsStars = this.fullscreen || this.forceVisible || rating > 0 || this.overlay.armed;
+    const starsBadge = !needsStars ? nothing : html`<span
       class=${`stars${rating === 0 ? " idle" : ""}`}
       @pointerdown=${this.keepPointerFromCard}
       @click=${this.keepPointerFromCard}

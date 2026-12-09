@@ -11,7 +11,7 @@ interface ThumbnailResource {
   url: string | null;
 }
 
-const CAPACITY = 500;
+const CAPACITY = 3000;
 
 export class ThumbnailCache {
   private readonly resources = new WeakMap<ArrayBuffer, ThumbnailResource>();

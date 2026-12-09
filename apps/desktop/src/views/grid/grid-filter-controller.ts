@@ -47,7 +47,6 @@ export class GridFilterController {
   constructor(
     private readonly host: GridFilterHost,
     private readonly ratings: FilterRatings,
-    private readonly onCriteriaChange: () => void,
     private readonly tags: FilterTags = NO_TAGS,
   ) {
     this.filter = new PhotoFilter(this.criteria, ratings, tags);
@@ -150,7 +149,6 @@ export class GridFilterController {
   private change(changes: Partial<PhotoFilterCriteria>): void {
     this.criteria = { ...this.criteria, ...changes };
     this.filter = new PhotoFilter(this.criteria, this.ratings, this.tags);
-    this.onCriteriaChange();
     this.host.requestUpdate();
   }
 }

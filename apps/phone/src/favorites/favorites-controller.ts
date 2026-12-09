@@ -1,11 +1,14 @@
 import { Emitter } from "@warble/core";
-import { EditingContext, RecipeBuilder } from "@warble/editing";
+import { EditingContext, RecipeBuilder, ToolRegistry } from "@warble/editing";
 import { EditingEditState, type ViewerDependencies } from "@warble/viewer";
+import type { EditorServices } from "@warble/ui/editor/index.ts";
 import { nativeFavorites, type FavoritesNative, type FavoritesProgress } from "../platform/favorites";
 import { FavoriteEditRepository } from "./favorite-edit-repository";
 import { FavoriteImages } from "./favorite-images";
-import { renderKey, sortFavorites, type FavoritePhoto } from "./favorite-photo";
+import { sortFavorites, type FavoritePhoto } from "./favorite-photo";
+import { FavoritesFilterStore, sameFilter, type FavoritesFilter } from "./favorites-filter";
 import { ThumbnailRenderer } from "./thumbnail-renderer";
+import { EditSignatures, renderKey } from "./thumbnail-keys";
 import { ThumbnailStore } from "./thumbnail-store";
 
 export interface FavoritesView {
@@ -20,9 +23,12 @@ export interface FavoritesView {
   progress: FavoritesProgress | null;
   /** ISO time of the last finished favorites sync. */
   lastSyncedAt: string | null;
+  /** Bytes the synced favorites take on the phone. */
+  bytes: number;
 }
 
 const STORAGE_KEY = "warble-lark-favorites-v1";
+const RERENDER_DELAY_MS = 500;
 
 export interface SyncTarget {
   endpoint: string;
@@ -39,26 +45,45 @@ export class FavoritesController {
   readonly editing: EditingContext;
   readonly recipes: RecipeBuilder;
   readonly viewer: ViewerDependencies;
-  private readonly repository = new FavoriteEditRepository();
+  readonly filter: FavoritesFilterStore;
+  /** What the edit and style cards need. */
+  readonly editor: EditorServices;
+  private readonly repository: FavoriteEditRepository;
+  private readonly signatures: EditSignatures;
   private readonly store = new ThumbnailStore();
   private readonly renderer: ThumbnailRenderer;
   /** id → render key the stored thumbnail belongs to. */
   private readonly thumbnailKeys = new Map<string, string>();
   private current: FavoritesView = {
     photos: [], thumbnails: {}, loaded: false, syncing: false, checked: false, syncError: null,
-    progress: null, lastSyncedAt: null,
+    progress: null, lastSyncedAt: null, bytes: 0,
   };
   private rendering = false;
   private syncing = false;
+  /** Set when a sync was asked for while another one ran with a different filter. */
+  private rerun: SyncTarget | null = null;
+  private running: FavoritesFilter | null = null;
+  private paused = false;
+  private renderTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(
     private readonly native: FavoritesNative = nativeFavorites,
-    private readonly storage: Pick<Storage, "getItem" | "setItem"> | null = globalThis.localStorage ?? null,
+    private readonly storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null = globalThis.localStorage ?? null,
+    filter: FavoritesFilterStore = new FavoritesFilterStore(),
   ) {
+    this.filter = filter;
     this.current = { ...this.current, ...this.loadStatus() };
     this.images = new FavoriteImages((file) => native.fileUrl(file));
-    this.editing = EditingContext.create(this.repository, null);
+    this.repository = new FavoriteEditRepository(storage);
+    this.editing = EditingContext.create(this.repository, storage);
     this.recipes = new RecipeBuilder(this.editing);
+    this.signatures = new EditSignatures(this.recipes);
+    this.editor = {
+      editing: this.editing,
+      tools: ToolRegistry.standard(),
+      dialogs: { ask: async (text) => globalThis.confirm?.(text) ?? false },
+    };
+    this.watchEdits();
     this.viewer = { images: this.images, edits: new EditingEditState(this.editing, this.recipes) };
     this.renderer = new ThumbnailRenderer(this.recipes, (photo) => this.images.decode(photo));
   }
@@ -66,6 +91,7 @@ export class FavoritesController {
   get view(): FavoritesView { return this.current; }
 
   async start(): Promise<void> {
+    await this.editing.load();
     for (const stored of await this.store.all().catch(() => [])) {
       this.thumbnailKeys.set(stored.id, stored.key);
       this.current.thumbnails[stored.id] = URL.createObjectURL(stored.blob);
@@ -73,13 +99,22 @@ export class FavoritesController {
     await this.reload();
   }
 
-  /** Asks the computer for changed favorites; overlapping calls are dropped. */
+  /**
+   * Asks the computer for the favorites matching the filter. A call that
+   * overlaps a running sync is dropped, unless the filter changed meanwhile.
+   */
   async sync(target: SyncTarget): Promise<void> {
-    if (this.syncing) return;
+    if (this.syncing) {
+      if (!this.running || !sameFilter(this.running, this.filter.value)) this.rerun = target;
+      return;
+    }
     this.syncing = true;
+    this.running = this.filter.value;
     this.update({ syncing: true, syncError: null });
     try {
-      const result = await this.native.sync(target.endpoint, target.token, (progress) => this.update({ progress }));
+      const result = await this.native.sync(
+        target.endpoint, target.token, this.running, (progress) => this.update({ progress }),
+      );
       if (!result.unauthorized) {
         const progress = result.total === undefined ? this.current.progress
           : { synced: result.synced ?? 0, total: result.total };
@@ -92,17 +127,22 @@ export class FavoritesController {
       this.update({ syncError: "Favorites could not be checked. Warble Lark will try again automatically." });
     } finally {
       this.syncing = false;
+      this.running = null;
       this.update({ syncing: false });
     }
+    const next = this.rerun;
+    this.rerun = null;
+    if (next) await this.sync(next);
   }
 
   async reload(): Promise<void> {
     try {
-      const photos = sortFavorites(await this.native.list());
+      const stored = await this.native.list();
+      const photos = sortFavorites(stored.items);
       this.repository.setPhotos(photos);
       this.images.setPhotos(photos);
       await this.editing.photoEdits.reload();
-      this.update({ photos, loaded: true, thumbnails: this.pruneThumbnails(photos) });
+      this.update({ photos, loaded: true, thumbnails: this.pruneThumbnails(photos), bytes: stored.bytes });
       void this.renderMissing();
     } catch (error) {
       console.warn("Could not read favorites", error);
@@ -110,9 +150,28 @@ export class FavoritesController {
     }
   }
 
+  /** The photo's own frame, if it has one. */
   frameFor(id: string) {
     const edits = this.editing.photoEdits;
     return edits.frameMode(id) === "custom" ? edits.frame(id) : null;
+  }
+
+  /** Thumbnails are not redrawn while the viewer is open, so editing stays smooth. */
+  setRenderingPaused(paused: boolean): void {
+    this.paused = paused;
+    if (!paused) void this.renderMissing();
+  }
+
+  private watchEdits(): void {
+    const { photoEdits, post, toggles } = this.editing;
+    const changed = (id: string | null) => {
+      this.signatures.invalidate(id);
+      clearTimeout(this.renderTimer);
+      this.renderTimer = setTimeout(() => void this.renderMissing(), RERENDER_DELAY_MS);
+    };
+    photoEdits.subscribe(({ path }) => changed(path));
+    post.subscribe(() => changed(null));
+    toggles.subscribe(({ scope, path }) => changed(scope === "post" ? null : path));
   }
 
   private pruneThumbnails(photos: FavoritePhoto[]): Record<string, string> {
@@ -130,13 +189,15 @@ export class FavoritesController {
 
   /** Renders one thumbnail at a time, newest photo first, so the grid fills from the top. */
   private async renderMissing(): Promise<void> {
-    if (this.rendering) return;
+    if (this.rendering || this.paused) return;
     this.rendering = true;
     try {
-      for (;;) {
-        const photo = this.current.photos.find((candidate) => this.thumbnailKeys.get(candidate.id) !== renderKey(candidate));
+      while (!this.paused && this.editing.post.committed === this.editing.post.settings) {
+        const stale = (candidate: FavoritePhoto) =>
+          this.thumbnailKeys.get(candidate.id) !== renderKey(candidate, this.signatures.of(candidate));
+        const photo = this.current.photos.find(stale);
         if (!photo) return;
-        const key = renderKey(photo);
+        const key = renderKey(photo, this.signatures.of(photo));
         this.thumbnailKeys.set(photo.id, key);
         try {
           const blob = await this.renderer.render(photo);

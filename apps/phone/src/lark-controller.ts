@@ -7,6 +7,7 @@ import {
   NativeMediaLibrary, NativeSyncHttp, configureBackgroundSync, deviceName, isNativeApp, requestMediaAccess,
 } from "./platform/media-library";
 import { FavoritesController } from "./favorites/favorites-controller";
+import type { FavoritesFilterStore } from "./favorites/favorites-filter";
 import {
   CameraPermissionError, cancelScan, onBack, openCameraSettings, scanQrCode,
 } from "./platform/scanner";
@@ -45,6 +46,8 @@ export class LarkController {
   private readonly cleanups: Array<() => void> = [];
   private backgroundConfig: string | null = null;
 
+  get filter(): FavoritesFilterStore { return this.favorites.filter; }
+
   get state(): LarkView { return this.view; }
 
   async start(): Promise<void> {
@@ -63,12 +66,13 @@ export class LarkController {
       this.update({ status, paired: engine.paired });
       this.shareWithBackground();
       // Each finished cycle (every 20 s while open) also asks for changed favorites.
-      if (status.phase === "idle" && engine.connection) {
-        const { activeEndpoint, token } = engine.connection;
-        void this.favorites.sync({ endpoint: activeEndpoint, token });
-      }
+      if (status.phase === "idle") this.syncFavoritesNow();
     }));
     void this.favorites.start();
+    this.cleanups.push(this.filter.changes.subscribe(() => {
+      this.shareWithBackground();
+      this.syncFavoritesNow();
+    }));
     this.update({ status: engine.status, paired: engine.paired, selectedAlbums: engine.albums });
     this.shareWithBackground();
     // While hidden, the native background worker (Android) takes over.
@@ -179,19 +183,26 @@ export class LarkController {
     this.update({ notice: "", cameraDenied: false });
   }
 
-  /** Sends the pairing and folder choice to the background worker when they change. */
+  private syncFavoritesNow(): void {
+    const connection = this.engine?.connection;
+    if (!connection) return;
+    void this.favorites.sync({ endpoint: connection.activeEndpoint, token: connection.token });
+  }
+
+  /** Sends the pairing, folder and favorites choice to the background worker when they change. */
   private shareWithBackground(): void {
     const connection = this.engine?.connection;
     const config = connection && this.engine
-      ? { endpoints: connection.endpoints, activeEndpoint: connection.activeEndpoint, token: connection.token, albums: this.engine.albums }
+      ? {
+        endpoints: connection.endpoints, activeEndpoint: connection.activeEndpoint, token: connection.token,
+        albums: this.engine.albums, ...this.filter.value,
+      }
       : null;
     const serialized = JSON.stringify(config);
     if (serialized === this.backgroundConfig) return;
     this.backgroundConfig = serialized;
-    // Turning background sync off also removes the synced favorites on the native side.
-    void configureBackgroundSync(config).then(() => {
-      if (!config) void this.favorites.reload();
-    });
+    // Unpairing keeps the synced favorites; they only go once a connected sync says they are no longer favorites.
+    void configureBackgroundSync(config);
   }
 
   private update(partial: Partial<LarkView>): void {

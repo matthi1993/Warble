@@ -45,12 +45,7 @@ export class PhotoGridController {
     private readonly dependencies: PhotoGridDependencies,
   ) {
     this.columns = new GridColumnsController(host, dependencies.storage);
-    this.filters = new GridFilterController(
-      host,
-      dependencies.ratings,
-      () => this.months.resetVisiblePhotoPages(),
-      dependencies.tags,
-    );
+    this.filters = new GridFilterController(host, dependencies.ratings, dependencies.tags);
     this.months = new GridMonthsController(host, () => this.filteredPhotos);
     this.selection = new GridSelectionController(host, this.months, dependencies.layout);
   }

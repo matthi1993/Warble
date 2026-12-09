@@ -112,7 +112,8 @@ export class WarbleLark extends LitElement {
           : this.tab === "sync"
             ? html`<lark-sync-view .controller=${this.controller} .view=${this.view}
                 .favorites=${this.photos}></lark-sync-view>`
-            : html`<lark-settings-view .settings=${this.settings}></lark-settings-view>`}
+            : html`<lark-settings-view .settings=${this.settings}
+              .favorites=${this.photos}></lark-settings-view>`}
       </div>
       <nav aria-label="Sections">
         ${this.tabButton("photos", "Photos", "grid")}

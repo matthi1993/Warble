@@ -13,7 +13,7 @@ use super::types::DetectedObject;
 
 const INPUT_SIZE: u32 = 640;
 /// Detections below this score are discarded entirely.
-const MIN_SCORE: f32 = 0.35;
+const MIN_SCORE: f32 = 0.5;
 
 pub fn detect(session: &mut Session, rgb: &RgbImage) -> Result<Vec<DetectedObject>, String> {
     // The model was exported without letterboxing: a plain stretch keeps

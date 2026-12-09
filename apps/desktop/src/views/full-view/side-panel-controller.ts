@@ -1,8 +1,9 @@
+import type { EditTab } from "@warble/ui/editor/index.ts";
 import type { StageModel } from "./stage-model";
 import type { UpdateHost } from "./update-host";
 
 export type SidePanelTab = "info" | "edit" | "slideshow";
-export type EditSubTab = "base" | "style" | "frame";
+export type EditSubTab = EditTab;
 
 export class SidePanelController {
   private tab: SidePanelTab | null = null;

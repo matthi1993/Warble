@@ -7,7 +7,9 @@ import type { FavoritesView } from "./favorites/favorites-controller";
 import type { LarkController, LarkView } from "./lark-controller";
 import { larkAppStyles } from "./lark-app.styles";
 import { PHASES } from "./lark-phases";
+import "./lark-favorites-filter";
 import "./lark-folder-list";
+import type { FavoritesFilter } from "./favorites/favorites-filter";
 
 function formatTime(time: string | number | null): string {
   return time === null ? "Not yet" : new Date(time).toLocaleString();
@@ -66,10 +68,28 @@ export class LarkSyncView extends LitElement {
   @property({ attribute: false }) view!: LarkView;
   @property({ attribute: false }) favorites!: FavoritesView;
 
+  private unsubscribe: (() => void) | null = null;
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    this.unsubscribe = this.controller.filter.changes.subscribe(() => this.requestUpdate());
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+  }
+
   render() {
     return html`
       ${this.view.paired ? this.pairedPanel() : this.unpairedPanel()}
       ${this.accessNotice()}
+      ${this.view.paired
+        ? html`<lark-favorites-filter .filter=${this.controller.filter.value}
+            @filter-change=${(event: CustomEvent<Partial<FavoritesFilter>>) => this.controller.filter.set(event.detail)}
+          ></lark-favorites-filter>`
+        : nothing}
       ${this.view.paired && this.view.access !== "denied" ? this.foldersPanel() : nothing}
       <footer>Photos travel only over your local network.</footer>
     `;
@@ -111,7 +131,6 @@ export class LarkSyncView extends LitElement {
         </div>
         ${this.favoritesLine()}
         <dl>
-          ${status.destination ? html`<pf-info-row label="Saving to" value=${status.destination}></pf-info-row>` : nothing}
           <pf-info-row label="Photos last synced" value=${formatTime(status.lastSyncedAt)}></pf-info-row>
           <pf-info-row label="Favorites last synced" value=${formatTime(this.favorites.lastSyncedAt)}></pf-info-row>
         </dl>

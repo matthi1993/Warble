@@ -14,6 +14,7 @@
     "@tauri-apps/plugin-barcode-scanner": "^2",
     "@warble/core": "workspace:*",
     "@warble/editing": "workspace:*",
+    "@warble/library": "workspace:*",
     "@warble/render": "workspace:*",
     "@warble/sync": "workspace:*",
     "@warble/ui": "workspace:*",

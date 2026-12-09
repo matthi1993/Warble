@@ -53,8 +53,11 @@ pub async fn prepare_photo_analysis(
 }
 
 #[tauri::command]
-pub fn get_photo_tag_index(state: State<'_, AppState>) -> Result<Vec<PhotoTags>, String> {
-    state.repository()?.photo_tag_index()
+pub async fn get_photo_tag_index(state: State<'_, AppState>) -> Result<Vec<PhotoTags>, String> {
+    let repository = state.repository()?;
+    tauri::async_runtime::spawn_blocking(move || repository.photo_tag_index())
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 /// Analyse a batch of photos. Results already stored in a valid sidecar are

@@ -17,6 +17,7 @@ data class BackgroundConfig(
     val activeEndpoint: String,
     val token: String,
     val albums: Set<String>,
+    val favorites: FavoritesFilter,
 )
 
 /**
@@ -40,7 +41,6 @@ object BackgroundSync {
         if (config == null) {
             prefs.edit().clear().apply()
             BackgroundState.clear(context)
-            FavoritesStore.clear(context)
             manager.cancelUniqueWork(PERIODIC)
             manager.cancelUniqueWork(NOW)
             return
@@ -52,6 +52,8 @@ object BackgroundSync {
             .putString("activeEndpoint", config.activeEndpoint)
             .putString("token", config.token)
             .putString("albums", JSONArray(config.albums.toList()).toString())
+            .putInt("minRating", config.favorites.minRating)
+            .putString("labels", JSONArray(config.favorites.labels).toString())
             .apply()
         val periodic = PeriodicWorkRequest.Builder(SyncWorker::class.java, 15, TimeUnit.MINUTES)
             .setConstraints(constraints())
@@ -67,6 +69,7 @@ object BackgroundSync {
             activeEndpoint = prefs.getString("activeEndpoint", null) ?: "",
             token = token,
             albums = strings(prefs.getString("albums", null)).toSet(),
+            favorites = FavoritesFilter(prefs.getInt("minRating", 2), strings(prefs.getString("labels", null))),
         )
     }
 

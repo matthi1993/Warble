@@ -141,60 +141,45 @@ describe("PhotoGridController selection", () => {
   });
 });
 
-describe("PhotoGridController paging and filtering", () => {
-  it("renders months and photos newest-first and reveals the page reached by keyboard", () => {
+describe("PhotoGridController months and filtering", () => {
+  it("orders months and photos newest-first and moves the keyboard selection past collapsed months", () => {
     const months = Array.from(
       { length: 10 },
       (_, index) => `2024-${String(index + 1).padStart(2, "0")}-01`,
     );
     const photos = months.flatMap((month, index) => photosOnDay(index === 9 ? 120 : 2, month));
     const { grid, host } = gridHarness(photos);
-    const { months: paging, selection } = grid;
-    const [firstMonth] = paging.monthGroups;
+    const { months: grouped, selection } = grid;
 
-    expect(paging.monthGroups.map((group) => group.month)).toEqual([
+    expect(grouped.monthGroups.map((group) => group.month)).toEqual([
       "2024-10", "2024-09", "2024-08", "2024-07", "2024-06",
       "2024-05", "2024-04", "2024-03", "2024-02", "2024-01",
     ]);
-    expect(paging.visibleGroups).toHaveLength(8);
-    expect(paging.hasMoreGroups).toBe(true);
-    expect(paging.visiblePhotos(firstMonth)).toHaveLength(48);
-    expect(paging.hasMorePhotos(firstMonth)).toBe(true);
-
-    paging.showMoreForMonth("2024-10");
-    expect(paging.visiblePhotos(firstMonth)).toHaveLength(96);
-    paging.showMoreGroups();
-    expect(paging.visibleGroups).toHaveLength(10);
-    expect(paging.hasMoreGroups).toBe(false);
-
-    grid.filters.setCamera("none");
-    grid.filters.clearFilters();
-    expect(paging.visiblePhotos(paging.monthGroups[0])).toHaveLength(48);
+    expect(grouped.ordered).toHaveLength(138);
+    expect(grouped.ordered).toBe(grouped.ordered);
+    expect(grouped.locate("2024-09-01-1")).toEqual({ group: 1, index: expect.any(Number) });
 
     host.selectedPath = "2024-10-01-47";
     expect(selection.moveSelection(0, 20)).toBe(true);
     expect(host.selectedPath).toBe("2024-10-01-107");
-    expect(paging.visiblePhotos(paging.monthGroups[0])).toHaveLength(120);
 
-    paging.toggleMonth(paging.monthGroups[0]);
-    expect(paging.expandedPhotos).toHaveLength(18);
+    grouped.toggleMonth(grouped.monthGroups[0]);
+    expect(grouped.expandedPhotos).toHaveLength(18);
     expect(selection.moveSelection(1, 0)).toBe(true);
     expect(host.selectedPath).toBe("2024-09-01-0");
   });
 
-  it("starts a different set of photos on the first page with every month expanded", () => {
+  it("starts a different set of photos with every month expanded", () => {
     const { grid, showPhotos } = gridHarness(photosOnDay(100, "2024-03-01"));
-    const paging = grid.months;
-    paging.showMoreForMonth("2024-03");
-    paging.toggleMonth(paging.monthGroups[0]);
+    const grouped = grid.months;
+    grouped.toggleMonth(grouped.monthGroups[0]);
 
     showPhotos(photosOnDay(100, "2024-03-01").reverse());
-    expect(paging.isExpanded(paging.monthGroups[0])).toBe(false);
+    expect(grouped.isExpanded(grouped.monthGroups[0])).toBe(false);
 
     showPhotos(photosOnDay(60, "2024-03-01"));
-    expect(paging.isExpanded(paging.monthGroups[0])).toBe(true);
-    expect(paging.visiblePhotos(paging.monthGroups[0])).toHaveLength(48);
-    expect(paging.formatMonth(null)).toBe("Date unknown");
+    expect(grouped.isExpanded(grouped.monthGroups[0])).toBe(true);
+    expect(grouped.formatMonth(null)).toBe("Date unknown");
   });
 
   it("filters by rating, follows rating changes and reuses the result until an input changes", () => {

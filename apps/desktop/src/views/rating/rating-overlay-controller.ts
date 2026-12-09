@@ -18,6 +18,8 @@ export interface OverlayRatings {
 /** Follows the rating of the host's photo and flashes the badges when it changes. */
 export class RatingOverlayController {
   value: PhotoRating = { rating: 0, label: "", ratedAt: 0 };
+  /** Set once the pointer comes near or the rating changes: until then an unrated photo needs no stars widget. */
+  armed = false;
   private unsubscribe: Unsubscribe | null = null;
   private flashTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -32,6 +34,12 @@ export class RatingOverlayController {
     this.unsubscribe = this.ratings.subscribe((path) => {
       if (path === this.host.path || path === "") this.refresh();
     });
+  }
+
+  arm(): void {
+    if (this.armed) return;
+    this.armed = true;
+    this.host.requestUpdate();
   }
 
   disconnect(): void {
@@ -56,7 +64,10 @@ export class RatingOverlayController {
     const changed = next.rating !== this.value.rating || next.label !== this.value.label;
     this.value = next;
     this.host.requestUpdate();
-    if (changed) this.startFlash();
+    if (changed) {
+      this.armed = true;
+      this.startFlash();
+    }
   }
 
   private startFlash(): void {

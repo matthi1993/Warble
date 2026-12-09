@@ -1,51 +1,25 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { hybridRatioLabel } from "@warble/viewer";
+import "@warble/ui/cards/pf-info-row";
+import type { FavoritesView } from "./favorites/favorites-controller";
+import { formatBytes } from "./favorites/format-bytes";
 import { larkAppStyles } from "./lark-app.styles";
+import { larkOptionStyles } from "./lark-option-styles";
 import type { ViewSettingsController } from "./photos/view-settings-controller";
 import { renderSheet } from "./photos/view-sheet-renderer";
+
+const count = (photos: number) => `${photos} photo${photos === 1 ? "" : "s"}`;
 
 /** The Settings tab: how favorites look in the photo viewer. */
 @customElement("lark-settings-view")
 export class LarkSettingsView extends LitElement {
-  static styles = [larkAppStyles, css`
+  static styles = [larkAppStyles, larkOptionStyles, css`
     :host { height: auto; gap: var(--pf-space-5); }
-    .group { display: grid; gap: var(--pf-space-2); }
-    .group-label {
-      color: var(--pf-text-subtle);
-      font-size: var(--pf-text-xs);
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-    .options { display: flex; flex-wrap: wrap; gap: var(--pf-space-2); }
-    .options button {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      min-height: 36px;
-      padding: 0 var(--pf-space-3);
-      border: 1px solid var(--pf-border);
-      border-radius: 999px;
-      background: var(--pf-surface);
-      color: var(--pf-text);
-      font: inherit;
-      font-size: var(--pf-text-sm);
-    }
-    .options button[aria-pressed="true"] {
-      border-color: var(--pf-accent);
-      background: var(--pf-accent);
-      color: var(--pf-on-accent);
-    }
-    .swatch {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 1px solid rgb(128 128 128 / 60%);
-    }
   `];
 
   @property({ attribute: false }) settings!: ViewSettingsController;
+  @property({ attribute: false }) favorites!: FavoritesView;
   private unsubscribe: (() => void) | null = null;
 
   connectedCallback(): void {
@@ -74,8 +48,16 @@ export class LarkSettingsView extends LitElement {
       </section>
       <section class="panel">
         <h3>Frame</h3>
-        <p>Used for photos that don't bring their own frame from your computer.</p>
+        <p>Used for photos that don't have a frame of their own.</p>
         ${renderSheet("frame", view, change, false)}
+      </section>
+      <section class="panel">
+        <h3>Storage</h3>
+        <dl>
+          <pf-info-row label="Synced favorites" value=${count(this.favorites.photos.length)}></pf-info-row>
+          <pf-info-row label="Space used" value=${formatBytes(this.favorites.bytes)}></pf-info-row>
+        </dl>
+        <p>Favorites are removed from this phone only when your computer is connected and they no longer match your favorites choice.</p>
       </section>
     `;
   }

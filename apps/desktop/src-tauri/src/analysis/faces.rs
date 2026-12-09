@@ -22,7 +22,7 @@ const NMS_IOU: f32 = 0.3;
 /// Final confidence for a face to be kept and embedded.
 const MIN_SCORE: f32 = 0.7;
 /// Faces smaller than this in the pixels used for recognition are too blurry to tell apart.
-const MIN_FACE_PX: f32 = 48.0;
+const MIN_FACE_PX: f32 = 128.0;
 /// Faces smaller than this in the preview are recognised from the full-resolution image.
 const REFINE_BELOW_PX: f32 = 112.0;
 const ALIGNED_SIZE: u32 = 112;

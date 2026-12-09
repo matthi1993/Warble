@@ -1,4 +1,5 @@
 import type { Unsubscribe } from "@warble/core";
+import type { EditorServices } from "@warble/ui/editor/index.ts";
 import type { AppContext } from "@app/composition/app-context";
 import { ControlsVisibilityController } from "./controls-visibility-controller";
 import { EditingSessionController } from "./editing-session-controller";
@@ -38,6 +39,7 @@ export class FullViewController {
   readonly keyboard: KeyboardShortcutsController;
   readonly exif: ExifLoadController;
   readonly canvas: CanvasAccessor;
+  readonly editorServices: EditorServices;
   private readonly hdPreload: HdPreloadController;
   private readonly videoPreload: VideoPreloadController;
   private subscriptions: Unsubscribe[] = [];
@@ -51,6 +53,7 @@ export class FullViewController {
     const { host, events, overlay, clipboard, canvas } = parts;
     const { editing, recipes, tools, library, media, platform } = app;
     const requestUpdate = () => host.requestUpdate();
+    this.editorServices = { editing, tools, dialogs: platform.dialogs };
     this.host = host;
     this.events = events;
     this.canvas = canvas;

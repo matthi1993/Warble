@@ -20,11 +20,38 @@ export const photoGridStyles = css`
     background: var(--pf-bg);
     border-bottom: 1px solid var(--pf-border);
   }
+  .grid-body {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+  /* The month scrubber is the scrollbar, so the native one is hidden. */
   .grid-scroll {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
-    padding: 0 2px var(--pf-space-4);
+    overflow-anchor: none;
+    padding: 0 16px 0 2px;
+    scrollbar-width: none;
+  }
+  .grid-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  .virtual {
+    position: relative;
+  }
+  .row {
+    position: absolute;
+    left: 0;
+    right: 0;
+  }
+  pf-month-scrubber {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
   }
   :host([full-view-open]) .grid-header {
     display: none;
@@ -103,40 +130,20 @@ export const photoGridStyles = css`
     font-size: var(--pf-text-sm);
     text-align: center;
   }
-  .group-load-more {
-    display: flex;
-    justify-content: center;
-    padding: var(--pf-space-2) 0 var(--pf-space-4);
-  }
-  .group-load-more button {
-    padding: 4px 8px;
-    border: 1px solid var(--pf-border);
-    border-radius: var(--pf-radius-sm);
-    background: var(--pf-surface);
-    color: var(--pf-text-muted);
-    font: inherit;
-    font-size: var(--pf-text-xs);
-    cursor: pointer;
-  }
-  .group-load-more button:hover {
-    border-color: var(--pf-accent);
-    color: var(--pf-accent-hover);
-  }
   .grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(max(100px, calc((100% - (var(--pf-grid-cols, 6) - 1) * 10px) / var(--pf-grid-cols, 6))), 1fr));
+    grid-template-columns: repeat(var(--pf-grid-cols, 6), 1fr);
     gap: 0;
-  }
-  .month-group {
-    margin-bottom: var(--pf-space-4);
   }
   .month-heading {
     display: flex;
     align-items: center;
     width: 100%;
+    height: 36px;
+    box-sizing: border-box;
     gap: var(--pf-space-2);
-    margin: 0 0 var(--pf-space-2);
-    padding: var(--pf-space-2) var(--pf-space-1);
+    margin: 0;
+    padding: 0 var(--pf-space-1);
     border: 0;
     background: transparent;
     color: var(--pf-text);

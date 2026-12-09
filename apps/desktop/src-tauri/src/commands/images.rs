@@ -48,20 +48,30 @@ pub fn get_video_source(
 
 #[tauri::command]
 pub async fn get_thumbnail(
+    app: tauri::AppHandle,
     photo_path: String,
     request_id: Option<u64>,
     priority: Option<Priority>,
-    state: State<'_, AppState>,
 ) -> Result<Response, String> {
-    let resolved = state.resolve_library_path(&photo_path)?;
-    let resolved = resolved.to_string_lossy().into_owned();
-    let cache_path = resolved.clone();
-    if let Some(bytes) = tauri::async_runtime::spawn_blocking(move || thumbnails::cached(&cache_path))
-        .await
-        .map_err(|error| error.to_string())?
-    {
+    // Resolving the path and reading the disk cache touch the filesystem, so they run
+    // off the async runtime and are skipped for a thumbnail that scrolled out of view.
+    let request = tasks::request_guard(request_id);
+    let cancel = request.token();
+    let lookup_path = photo_path.clone();
+    let lookup_cancel = cancel.clone();
+    let (resolved, cached) = tauri::async_runtime::spawn_blocking(move || {
+        lookup_cancel.check()?;
+        let resolved = app.state::<AppState>().resolve_library_path(&lookup_path)?;
+        let resolved = resolved.to_string_lossy().into_owned();
+        let cached = thumbnails::cached(&resolved);
+        Ok::<_, String>((resolved, cached))
+    })
+    .await
+    .map_err(|error| error.to_string())??;
+    if let Some(bytes) = cached {
         return Ok(Response::new(bytes));
     }
+    cancel.check()?;
     let priority = priority.unwrap_or(Priority::High);
     let bytes = tasks::run(priority, request_id, move |cancel| {
         thumbnails::render(&resolved, &photo_path, cancel)
@@ -179,10 +189,13 @@ fn valid_capture_date(value: &str) -> bool {
 
 /// Return the query-ready metadata index without resolving or opening source files.
 #[tauri::command]
-pub fn get_indexed_photo_filter_metadata(
+pub async fn get_indexed_photo_filter_metadata(
     state: State<'_, AppState>,
 ) -> Result<Vec<PhotoFilterMetadata>, String> {
-    state.repository()?.all_indexed_photo_filter_metadata()
+    let repository = state.repository()?;
+    tauri::async_runtime::spawn_blocking(move || repository.all_indexed_photo_filter_metadata())
+        .await
+        .map_err(|error| error.to_string())?
 }
 
 fn filter_info(path: String, metadata: &crate::imaging::exif::ExifMetadata) -> PhotoFilterMetadata {

@@ -62,6 +62,9 @@ export interface BackgroundSyncConfig {
   activeEndpoint: string;
   token: string;
   albums: string[];
+  /** Favorites to mirror from the computer: at least this many stars (0 = ignore stars) or one of the labels. */
+  minRating: number;
+  labels: string[];
 }
 
 /**

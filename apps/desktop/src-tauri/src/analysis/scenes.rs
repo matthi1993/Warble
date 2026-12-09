@@ -18,8 +18,8 @@ pub struct Group {
 
 pub const GROUPS: &[Group] = &[
     Group {
-        min_probability: 0.25,
-        max_tags: 2,
+        min_probability: 0.7,
+        max_tags: 5,
         labels: &[
             ("beach", &["a photo of a beach"]),
             ("mountains", &["a photo of mountains"]),
@@ -46,24 +46,14 @@ pub const GROUPS: &[Group] = &[
             ("office", &["a photo of an office"]),
             ("restaurant", &["a photo of a restaurant"]),
             ("bar", &["a photo of a bar or pub"]),
-            ("church", &["a photo of a church"]),
-            ("museum", &["a photo of a museum"]),
-            ("shop", &["a photo of a shop"]),
-            ("stadium", &["a photo of a stadium"]),
-            ("sports field", &["a photo of a sports field"]),
             ("concert", &["a photo of a concert"]),
-            ("pool", &["a photo of a swimming pool"]),
-            ("playground", &["a photo of a playground"]),
-            ("airport", &["a photo of an airport"]),
-            ("train station", &["a photo of a train station"]),
-            ("car interior", &["a photo of the inside of a car"]),
             ("underwater", &["an underwater photo"]),
             ("sky", &["a photo of the sky"]),
         ],
     },
     Group {
-        min_probability: 0.3,
-        max_tags: 2,
+        min_probability: 0.7,
+        max_tags: 5,
         labels: &[
             ("portrait", &["a portrait photo of a person"]),
             ("selfie", &["a selfie"]),

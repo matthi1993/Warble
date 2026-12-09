@@ -1,13 +1,44 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import "@warble/ui/controls/pf-month-scrubber";
 import "@warble/ui/icons/pf-icon";
-import type { FavoritePhoto } from "../favorites/favorite-photo";
+import { groupByMonth, type FavoritePhoto } from "../favorites/favorite-photo";
 
-/** Square grid of favorite thumbnails; tapping one asks to open it. */
+/** Month heading text like the computer's grid, for example "March 2025". */
+export function formatMonth(month: string | null): string {
+  if (!month) return "Date unknown";
+  const parsed = new Date(`${month}-01T12:00:00`);
+  if (Number.isNaN(parsed.getTime())) return month;
+  return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "long" }).format(parsed);
+}
+
+const monthKey = (month: string | null) => month ?? "undated";
+
+/** Favorites grouped by capture month, newest first, as square thumbnails; tapping one asks to open it. */
 @customElement("lark-photo-grid")
 export class LarkPhotoGrid extends LitElement {
   static styles = css`
     :host { display: block; }
+    .month-heading {
+      display: flex;
+      align-items: baseline;
+      gap: var(--pf-space-2);
+      margin: 0;
+      padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-2);
+      font-size: var(--pf-text-sm);
+      font-weight: 600;
+    }
+    .month-count {
+      color: var(--pf-text-muted);
+      font-size: var(--pf-text-xs);
+      font-weight: 400;
+    }
+    pf-month-scrubber {
+      position: fixed;
+      right: 0;
+      top: calc(max(var(--pf-space-4), env(safe-area-inset-top)) + 64px);
+      bottom: calc(72px + env(safe-area-inset-bottom));
+    }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
@@ -48,14 +79,25 @@ export class LarkPhotoGrid extends LitElement {
 
   render() {
     if (this.photos.length === 0) return this.renderEmpty();
-    return html`<div class="grid">
-      ${this.photos.map((photo, index) => {
-        const thumbnail = this.thumbnails[photo.id];
-        return html`<button type="button" aria-label=${photo.name} @click=${() => this.open(index)}>
-          ${thumbnail ? html`<img src=${thumbnail} alt="" loading="lazy" decoding="async" />` : nothing}
-        </button>`;
-      })}
-    </div>`;
+    const groups = groupByMonth(this.photos);
+    const months = groups.map((group) => ({ key: monthKey(group.month), label: formatMonth(group.month) }));
+    return html`${groups.map((group) => html`
+      <section data-month=${monthKey(group.month)}>
+        <h2 class="month-heading">
+          <span>${formatMonth(group.month)}</span>
+          <span class="month-count">${group.photos.length} photo${group.photos.length === 1 ? "" : "s"}</span>
+        </h2>
+        <div class="grid">
+          ${group.photos.map((photo, offset) => {
+            const thumbnail = this.thumbnails[photo.id];
+            return html`<button type="button" aria-label=${photo.name} @click=${() => this.open(group.start + offset)}>
+              ${thumbnail ? html`<img src=${thumbnail} alt="" loading="lazy" decoding="async" />` : nothing}
+            </button>`;
+          })}
+        </div>
+      </section>
+    `)}
+    <pf-month-scrubber .scroller=${this.parentElement} .months=${months}></pf-month-scrubber>`;
   }
 
   private renderEmpty() {

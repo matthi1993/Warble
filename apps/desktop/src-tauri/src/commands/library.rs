@@ -599,48 +599,55 @@ fn reject_overlapping_root<'a>(
 }
 
 #[tauri::command]
-pub fn get_photos_in_folder(
+pub async fn get_photos_in_folder(
+    app: AppHandle,
     folder_path: String,
     recursive: Option<bool>,
-    state: State<'_, AppState>,
 ) -> Result<Vec<Photo>, String> {
-    let catalog = state.catalog.lock().map_err(|e| e.to_string())?;
-    let mut photos =
-        catalog.photos_in_folder_filtered(Path::new(&folder_path), recursive.unwrap_or(false));
-    drop(catalog);
-    let repo = state.repository()?;
-    mark_photos_hidden(repo.as_ref(), &mut photos)?;
-    Ok(photos)
+    run_blocking(move || {
+        let state = app.state::<AppState>();
+        let catalog = state.catalog.lock().map_err(|e| e.to_string())?;
+        let mut photos =
+            catalog.photos_in_folder_filtered(Path::new(&folder_path), recursive.unwrap_or(false));
+        drop(catalog);
+        let repo = state.repository()?;
+        mark_photos_hidden(repo.as_ref(), &mut photos)?;
+        Ok(photos)
+    })
+    .await
 }
 
 #[tauri::command]
-pub fn get_folder_photo_counts(
-    state: State<'_, AppState>,
+pub async fn get_folder_photo_counts(
+    app: AppHandle,
 ) -> Result<std::collections::HashMap<String, usize>, String> {
-    let catalog = state.catalog.lock().map_err(|error| error.to_string())?;
-    let photos = catalog.all_photos();
-    drop(catalog);
-    let repo = state.repository()?;
-    let mut counts = repo_folders_with_counts(&photos, &repo)?;
-    let folder_keys = state
-        .catalog
-        .lock()
-        .map_err(|error| error.to_string())?
-        .folder_photo_counts();
-    for (key, _) in folder_keys {
-        counts.entry(key).or_insert(0);
-    }
-    Ok(counts)
+    run_blocking(move || {
+        let state = app.state::<AppState>();
+        let catalog = state.catalog.lock().map_err(|error| error.to_string())?;
+        let photos = catalog.all_photos();
+        let folder_keys = catalog.folder_photo_counts();
+        drop(catalog);
+        let repo = state.repository()?;
+        let mut counts = repo_folders_with_counts(&photos, &repo)?;
+        for (key, _) in folder_keys {
+            counts.entry(key).or_insert(0);
+        }
+        Ok(counts)
+    })
+    .await
 }
 
 fn repo_folders_with_counts(
     photos: &[Photo],
     repo: &LibraryRepository,
 ) -> Result<std::collections::HashMap<String, usize>, String> {
-    let mut visible = photos.to_vec();
-    mark_photos_hidden(repo, &mut visible)?;
+    let hidden_photos = repo.hidden_items("photo")?;
+    let hidden_folders = repo.hidden_items("folder")?;
     let mut counts = std::collections::HashMap::new();
-    for photo in visible.into_iter().filter(|photo| !photo.hidden) {
+    for photo in photos {
+        if LibraryRepository::photo_hidden_by(&photo.path, &hidden_photos, &hidden_folders) {
+            continue;
+        }
         let path = Path::new(&photo.path);
         for ancestor in path.ancestors().skip(1) {
             if let Some(key) = ancestor.to_str() {
@@ -655,11 +662,15 @@ fn repo_folders_with_counts(
 }
 
 #[tauri::command]
-pub fn get_all_photos(state: State<'_, AppState>) -> Result<Vec<Photo>, String> {
-    let catalog = state.catalog.lock().map_err(|error| error.to_string())?;
-    let mut photos = catalog.all_photos();
-    drop(catalog);
-    let repo = state.repository()?;
-    mark_photos_hidden(repo.as_ref(), &mut photos)?;
-    Ok(photos)
+pub async fn get_all_photos(app: AppHandle) -> Result<Vec<Photo>, String> {
+    run_blocking(move || {
+        let state = app.state::<AppState>();
+        let catalog = state.catalog.lock().map_err(|error| error.to_string())?;
+        let mut photos = catalog.all_photos();
+        drop(catalog);
+        let repo = state.repository()?;
+        mark_photos_hidden(repo.as_ref(), &mut photos)?;
+        Ok(photos)
+    })
+    .await
 }

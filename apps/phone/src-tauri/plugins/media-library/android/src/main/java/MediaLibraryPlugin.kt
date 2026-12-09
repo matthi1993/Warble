@@ -19,6 +19,7 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import org.json.JSONObject
 import java.util.concurrent.Executors
 
 @InvokeArg
@@ -43,6 +44,8 @@ class BackgroundArgs {
     var activeEndpoint: String = ""
     lateinit var token: String
     var albums: List<String> = emptyList()
+    var minRating: Int = 2
+    var labels: List<String> = emptyList()
 }
 
 @InvokeArg
@@ -72,6 +75,9 @@ class UploadArgs {
 class FavoritesArgs {
     lateinit var endpoint: String
     lateinit var token: String
+    /** Which photos to mirror: at least this many stars (0 = ignore stars) or one of the labels. */
+    var minRating: Int = 2
+    var labels: List<String> = emptyList()
     /** Receives `{ synced, total }` while favorites are downloaded. */
     var onProgress: Channel? = null
 }
@@ -111,7 +117,9 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
         val config = invoke.parseArgs(ConfigureArgs::class.java).config
         background(invoke) {
             BackgroundSync.configure(activity, config?.let {
-                BackgroundConfig(it.endpoints, it.activeEndpoint, it.token, it.albums.toSet())
+                BackgroundConfig(
+                it.endpoints, it.activeEndpoint, it.token, it.albums.toSet(), FavoritesFilter(it.minRating, it.labels),
+            )
             })
             JSObject()
         }
@@ -222,7 +230,9 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
                 var synced = 0
                 // Stays -1 when the computer did not hand out its favorites.
                 var total = -1
-                val changed = FavoritesStore.sync(activity, args.endpoint, args.token, { false }) { done, all ->
+                val changed = FavoritesStore.sync(
+                    activity, args.endpoint, args.token, FavoritesFilter(args.minRating, args.labels), { false },
+                ) { done, all ->
                     synced = done
                     total = all
                     args.onProgress?.send(JSObject().apply {
@@ -249,7 +259,10 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun listFavorites(invoke: Invoke) = background(invoke) {
-        JSObject().apply { put("items", FavoritesStore.list(activity)) }
+        JSObject().apply {
+            put("items", FavoritesStore.list(activity))
+            put("bytes", FavoritesStore.bytes(activity))
+        }
     }
 
     /** Hides the status bar (clock, notifications, battery); a swipe from the top shows it briefly. */

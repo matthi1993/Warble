@@ -1,37 +1,23 @@
 import { html, type TemplateResult } from "lit";
-import { toolCards } from "@app/editor";
+import type { EditTab } from "@warble/ui/editor/index.ts";
 import { renderEditFooter } from "./edit-footer-renderer";
-import { renderFramePanel } from "./frame-panel-renderer";
+import { frameControls } from "./frame-panel-renderer";
 import type { FullViewController } from "./full-view-controller";
 import { renderSlideshowSettings } from "./slideshow-settings-renderer";
 
-function renderEditTab(view: FullViewController): TemplateResult {
+function renderEditPanel(view: FullViewController): TemplateResult {
   const { editing } = view;
   return html`
-    <div class=${editing.editsEnabled ? "edit-tool-stack" : "edit-tool-stack dim"}>
-      ${editing.tools.map((tool) => toolCards.render(tool, editing.toolHost))}
-    </div>
-  `;
-}
-
-function renderEditPanel(view: FullViewController): TemplateResult {
-  const tab = view.panel.activeEditTab;
-  return html`
-    <wa-tab-group
-      class="edit-subtabs"
-      active=${tab}
-      @wa-tab-show=${(event: CustomEvent<{ name: "base" | "style" | "frame" }>) =>
-        view.panel.selectEditTab(event.detail.name)}
-    >
-      <wa-tab panel="base">Edit</wa-tab>
-      <wa-tab panel="style">Style</wa-tab>
-      <wa-tab panel="frame">Frame</wa-tab>
-      <wa-tab-panel name="base" ?active=${tab === "base"}>${renderEditTab(view)}</wa-tab-panel>
-      <wa-tab-panel name="style" ?active=${tab === "style"}>
-        <pf-post-process-card .target=${view.stage.editTarget}></pf-post-process-card>
-      </wa-tab-panel>
-      <wa-tab-panel name="frame" ?active=${tab === "frame"}>${renderFramePanel(view)}</wa-tab-panel>
-    </wa-tab-group>
+    <pf-edit-tabs
+      .tab=${view.panel.activeEditTab}
+      .services=${view.editorServices}
+      .tools=${[...editing.tools]}
+      .toolHost=${editing.toolHost}
+      .editsEnabled=${editing.editsEnabled}
+      .target=${view.stage.editTarget}
+      .frame=${frameControls(view)}
+      @edit-tab-change=${(event: CustomEvent<EditTab>) => view.panel.selectEditTab(event.detail)}
+    ></pf-edit-tabs>
   `;
 }
 

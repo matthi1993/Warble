@@ -49,7 +49,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, p
             .firstOrNull { it.isNotEmpty() && healthy(it) } ?: return
         val status = JSONObject(call(endpoint, config.token, "GET", "/warble/status", null))
         if (status.optString("state") != "connected") return
-        FavoritesStore.sync(applicationContext, endpoint, config.token, ::cancelled)
+        FavoritesStore.sync(applicationContext, endpoint, config.token, config.favorites, ::cancelled)
         if (cancelled()) return
         val entries = reader.list(config.albums).sortedByDescending { it.modifiedAt }
         state.prune(entries)

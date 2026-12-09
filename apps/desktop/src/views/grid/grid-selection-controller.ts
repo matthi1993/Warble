@@ -11,7 +11,6 @@ export interface SelectablePhotos {
   readonly filtered: Photo[];
   readonly ordered: Photo[];
   readonly expandedPhotos: Photo[];
-  ensurePhotoIsRendered(path: string): void;
 }
 
 export interface SelectionLayout {
@@ -118,7 +117,6 @@ export class GridSelectionController {
     this.selectOnly(next.path);
     this.host.requestUpdate();
     this.selectPrimary(next);
-    this.photos.ensurePhotoIsRendered(next.path);
     this.layout.scrollToPhotoSoon(() => next.path);
     return true;
   }

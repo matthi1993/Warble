@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FavoriteEditRepository } from "../src/favorites/favorite-edit-repository";
 import { FavoriteImages } from "../src/favorites/favorite-images";
-import { sortFavorites, type FavoritePhoto } from "../src/favorites/favorite-photo";
+import { groupByMonth, sortFavorites, type FavoritePhoto } from "../src/favorites/favorite-photo";
+import { FavoritesController } from "../src/favorites/favorites-controller";
+import { FavoritesFilterStore } from "../src/favorites/favorites-filter";
+import { formatBytes } from "../src/favorites/format-bytes";
+import { renderKey } from "../src/favorites/thumbnail-keys";
+import type { FavoritesNative } from "../src/platform/favorites";
 
 function photo(id: string, takenAt: string | null, partial: Partial<FavoritePhoto> = {}): FavoritePhoto {
   return {
@@ -18,7 +23,7 @@ describe("favorites", () => {
     expect(sorted.map((entry) => entry.id)).toEqual(["c", "b", "a"]);
   });
 
-  it("turns sidecar edits into read-only photo edits keyed by favorite id", async () => {
+  it("turns sidecar edits into photo edits keyed by favorite id", async () => {
     const repository = new FavoriteEditRepository();
     const frame = { size: 12, color: "white", radius: 0 };
     repository.setPhotos([
@@ -54,5 +59,116 @@ describe("favorites", () => {
     expect(preview).toBe(thumbnail);
     expect(full).toBe(hd);
     expect(hd.close).not.toHaveBeenCalled();
+  });
+
+  it("orders like the library: by capture day, then time, and groups by month", () => {
+    const sorted = sortFavorites([
+      photo("old", "2024-03-30 09:00:00", { dateTaken: "2024-03-30" }),
+      photo("none", null, { dateTaken: null }),
+      photo("late", "2024-04-02 18:00:00", { dateTaken: "2024-04-02" }),
+      photo("early", "2024-04-02 08:00:00", { dateTaken: "2024-04-02" }),
+      photo("dayOnly", "2024-04-02", { dateTaken: "2024-04-02" }),
+    ]);
+
+    expect(sorted.map((entry) => entry.id)).toEqual(["late", "early", "dayOnly", "old", "none"]);
+    expect(groupByMonth(sorted).map((group) => [group.month, group.start, group.photos.length])).toEqual([
+      ["2024-04", 0, 3], ["2024-03", 3, 1], [null, 4, 1],
+    ]);
+  });
+
+  it("keeps edits made on the phone until the computer's edits of that photo change", async () => {
+    const saved = new Map<string, string>();
+    const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value) };
+    const original = photo("a", null, { edits: { tone: { exposure: 1 } } });
+    const first = new FavoriteEditRepository(storage);
+    first.setPhotos([original, photo("b", null)]);
+
+    await first.setPhotoEdit({ path: "a", crop: null, tone: { exposure: 2 } as never, curve: null, color: null });
+    await first.setPhotoEffects(JSON.stringify({ b: { grain: { amount: 0.5 } } }));
+    await first.setPostProcessPresets("[1]");
+
+    const second = new FavoriteEditRepository(storage);
+    second.setPhotos([original, photo("b", null)]);
+    expect((await second.getPhotoEdits())[0].tone).toEqual({ exposure: 2 });
+    expect(JSON.parse((await second.getPhotoEffects())!)).toEqual({ b: { grain: { amount: 0.5 } } });
+    expect(await second.getPostProcessPresets()).toBe("[1]");
+
+    second.setPhotos([{ ...original, editsVersion: "2", edits: { tone: { exposure: 3 } } }, photo("b", null)]);
+    expect((await second.getPhotoEdits())[0].tone).toEqual({ exposure: 3 });
+  });
+
+  it("clears the computer's edits of a photo when they are removed on the phone", async () => {
+    const repository = new FavoriteEditRepository();
+    repository.setPhotos([photo("a", null, { edits: { tone: { exposure: 1 } } })]);
+
+    await repository.clearPhotoEdit("a");
+
+    expect(await repository.getPhotoEdits()).toEqual([]);
+  });
+
+  it("renders a thumbnail again only when the image or what is drawn on it changes", () => {
+    const a = photo("a", null);
+    expect(renderKey(a, "x")).toBe(renderKey(a, "x"));
+    expect(renderKey(a, "x")).not.toBe(renderKey(a, "y"));
+    expect(renderKey(a, "x")).not.toBe(renderKey({ ...a, version: "2" }, "x"));
+  });
+
+  it("writes how much space the favorites take", () => {
+    expect([0, 950, 12_400_000, 1_500_000_000].map(formatBytes)).toEqual(["0 MB", "950 B", "12.4 MB", "1.5 GB"]);
+  });
+
+  it("keeps the favorites choice on the phone and ignores invalid saved values", () => {
+    const saved = new Map<string, string>();
+    const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value) };
+    const filter = new FavoritesFilterStore(storage);
+    expect(filter.value).toEqual({ minRating: 2, labels: [] });
+
+    filter.set({ minRating: 0, labels: ["red", "blue"] });
+
+    expect(new FavoritesFilterStore(storage).value).toEqual({ minRating: 0, labels: ["blue", "red"] });
+    saved.set("warble-lark-favorites-filter-v1", JSON.stringify({ minRating: 9, labels: ["pink", "green"] }));
+    expect(new FavoritesFilterStore(storage).value).toEqual({ minRating: 2, labels: ["green"] });
+  });
+
+  describe("controller", () => {
+    function setup() {
+      // The thumbnail renderer creates its canvas up front.
+      vi.stubGlobal("document", { createElement: () => ({}) });
+      const sync = vi.fn<FavoritesNative["sync"]>().mockResolvedValue({ changed: true, synced: 0, total: 0 });
+      const native: FavoritesNative = {
+        sync,
+        list: async () => ({ items: [], bytes: 0 }),
+        fileUrl: (file) => file,
+      };
+      const controller = new FavoritesController(native, null, new FavoritesFilterStore(null));
+      return { controller, sync };
+    }
+
+    it("asks for the photos the phone chose", async () => {
+      const { controller, sync } = setup();
+      controller.filter.set({ minRating: 4, labels: ["green"] });
+
+      await controller.sync({ endpoint: "http://pc", token: "t" });
+
+      expect(sync).toHaveBeenCalledWith("http://pc", "t", { minRating: 4, labels: ["green"] }, expect.any(Function));
+    });
+
+    it("syncs again when the choice changes during a sync", async () => {
+      const { controller, sync } = setup();
+      let release: () => void = () => {};
+      sync.mockImplementationOnce(() => new Promise((resolve) => {
+        release = () => resolve({ changed: false, synced: 0, total: 0 });
+      }));
+      const target = { endpoint: "http://pc", token: "t" };
+
+      const first = controller.sync(target);
+      controller.filter.set({ minRating: 5 });
+      void controller.sync(target);
+      release();
+      await first;
+
+      expect(sync).toHaveBeenCalledTimes(2);
+      expect(sync.mock.calls[1][2]).toEqual({ minRating: 5, labels: [] });
+    });
   });
 });

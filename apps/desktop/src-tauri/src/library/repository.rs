@@ -301,10 +301,18 @@ impl LibraryRepository {
         hidden_photos: &HashSet<String>,
         hidden_folders: &HashSet<String>,
     ) -> bool {
-        hidden_photos.contains(path)
-            || hidden_folders
-                .iter()
-                .any(|folder| path == folder || path.starts_with(&format!("{folder}/")))
+        if hidden_photos.contains(path) || hidden_folders.contains(path) {
+            return true;
+        }
+        // A photo below a hidden folder has that folder as one of its path prefixes.
+        let mut end = path.len();
+        while let Some(slash) = path[..end].rfind('/') {
+            if hidden_folders.contains(&path[..slash]) {
+                return true;
+            }
+            end = slash;
+        }
+        false
     }
 
     pub fn catalog_roots(&self) -> Result<Vec<super::LibraryCatalog>, String> {

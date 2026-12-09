@@ -14,7 +14,7 @@ pub const KIND_OBJECT: &str = "object";
 pub const KIND_SCENE: &str = "scene";
 
 /// Minimum detection score for an object to become a filterable tag.
-pub const OBJECT_TAG_SCORE: f32 = 0.5;
+pub const OBJECT_TAG_SCORE: f32 = 0.7;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]

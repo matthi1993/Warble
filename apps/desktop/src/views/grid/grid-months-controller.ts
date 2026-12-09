@@ -1,19 +1,26 @@
 import { getMonthGroups, UNDATED_KEY, type Photo, type PhotoMonthGroup } from "@warble/library";
 
-const PHOTO_PAGE_SIZE = 48;
-const GROUP_PAGE_SIZE = 8;
-
 export interface GridMonthsHost {
   requestUpdate(): void;
 }
 
-/** The filtered photos grouped by capture month, and how much of each group is rendered. */
+export interface PhotoLocation {
+  group: number;
+  index: number;
+}
+
+/** The filtered photos grouped by capture month, and which months are collapsed. */
 export class GridMonthsController {
+  /** Changes whenever a month is collapsed or expanded, for layouts that depend on it. */
+  expansionRevision = 0;
   private collapsedMonths = new Set<string>();
-  private visibleCountByMonth = new Map<string, number>();
-  private visibleGroupCount = GROUP_PAGE_SIZE;
   private groupedPhotos: Photo[] | null = null;
   private monthGroupCache: PhotoMonthGroup[] = [];
+  private orderedKey: unknown[] = [];
+  private orderedCache: Photo[] = [];
+  private expandedKey: unknown[] = [];
+  private expandedCache: Photo[] = [];
+  private locations: { groups: PhotoMonthGroup[]; byPath: Map<string, PhotoLocation> } | null = null;
 
   constructor(
     private readonly host: GridMonthsHost,
@@ -33,21 +40,23 @@ export class GridMonthsController {
     return this.monthGroupCache;
   }
 
-  get visibleGroups(): PhotoMonthGroup[] {
-    return this.monthGroups.slice(0, this.visibleGroupCount);
-  }
-
-  get hasMoreGroups(): boolean {
-    return this.monthGroups.length > this.visibleGroupCount;
-  }
-
-  /** Every filtered photo in display order, including collapsed and not yet rendered ones. */
+  /** Every filtered photo in display order, including those in collapsed months. */
   get ordered(): Photo[] {
-    return this.monthGroups.flatMap((group) => group.photos);
+    const groups = this.monthGroups;
+    if (this.orderedKey[0] !== groups) {
+      this.orderedKey = [groups];
+      this.orderedCache = groups.flatMap((group) => group.photos);
+    }
+    return this.orderedCache;
   }
 
   get expandedPhotos(): Photo[] {
-    return this.monthGroups.flatMap((group) => (this.isExpanded(group) ? group.photos : []));
+    const groups = this.monthGroups;
+    if (this.expandedKey[0] !== groups || this.expandedKey[1] !== this.expansionRevision) {
+      this.expandedKey = [groups, this.expansionRevision];
+      this.expandedCache = groups.flatMap((group) => (this.isExpanded(group) ? group.photos : []));
+    }
+    return this.expandedCache;
   }
 
   monthKey(group: PhotoMonthGroup): string {
@@ -71,57 +80,27 @@ export class GridMonthsController {
   toggleMonth(group: PhotoMonthGroup): void {
     const month = this.monthKey(group);
     if (!this.collapsedMonths.delete(month)) this.collapsedMonths.add(month);
+    this.expansionRevision++;
     this.host.requestUpdate();
   }
 
-  visiblePhotos(group: PhotoMonthGroup): Photo[] {
-    return group.photos.slice(0, this.visiblePhotoCount(group));
+  /** Where a photo sits among the month groups; `null` when it is not shown. */
+  locate(path: string): PhotoLocation | null {
+    const groups = this.monthGroups;
+    if (this.locations?.groups !== groups) {
+      const byPath = new Map<string, PhotoLocation>();
+      groups.forEach((group, groupIndex) =>
+        group.photos.forEach((photo, index) => byPath.set(photo.path, { group: groupIndex, index })),
+      );
+      this.locations = { groups, byPath };
+    }
+    return this.locations.byPath.get(path) ?? null;
   }
 
-  hasMorePhotos(group: PhotoMonthGroup): boolean {
-    return this.visiblePhotoCount(group) < group.photos.length;
-  }
-
-  showMoreForMonth(month: string): void {
-    const current = this.visibleCountByMonth.get(month) ?? PHOTO_PAGE_SIZE;
-    this.visibleCountByMonth.set(month, current + PHOTO_PAGE_SIZE);
-    this.host.requestUpdate();
-  }
-
-  showMoreGroups(): void {
-    this.visibleGroupCount += GROUP_PAGE_SIZE;
-    this.host.requestUpdate();
-  }
-
-  resetVisiblePhotoPages(): void {
-    this.visibleCountByMonth.clear();
-    this.host.requestUpdate();
-  }
-
-  /** Back to the first page with every month expanded, for a different set of photos. */
+  /** Back to every month expanded, for a different set of photos. */
   reset(): void {
     this.collapsedMonths.clear();
-    this.visibleGroupCount = GROUP_PAGE_SIZE;
-    this.resetVisiblePhotoPages();
-  }
-
-  ensurePhotoIsRendered(path: string): void {
-    for (const [groupIndex, group] of this.monthGroups.entries()) {
-      const index = group.photos.findIndex((photo) => photo.path === path);
-      if (index < 0) continue;
-      if (groupIndex >= this.visibleGroupCount) {
-        this.visibleGroupCount = groupIndex + GROUP_PAGE_SIZE;
-      }
-      if (index >= this.visiblePhotoCount(group)) {
-        this.visibleCountByMonth.set(this.monthKey(group), index + PHOTO_PAGE_SIZE);
-      }
-      this.host.requestUpdate();
-      return;
-    }
-  }
-
-  private visiblePhotoCount(group: PhotoMonthGroup): number {
-    const count = this.visibleCountByMonth.get(this.monthKey(group)) ?? PHOTO_PAGE_SIZE;
-    return Math.min(count, group.photos.length);
+    this.expansionRevision++;
+    this.host.requestUpdate();
   }
 }

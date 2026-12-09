@@ -58,6 +58,8 @@ export interface FavoriteEntry {
   name: string;
   /** Normalised capture time (sortable), or null when unknown. */
   takenAt: string | null;
+  /** Capture day (`YYYY-MM-DD`) the library groups months by, or null when unknown. */
+  dateTaken?: string | null;
   /** Changes when the source image changes, so the HD image must be fetched again. */
   version: string;
   /** Changes when the Warble sidecar changes, so the edits must be fetched again. */
@@ -67,6 +69,11 @@ export interface FavoriteEntry {
 export interface FavoritesResponse {
   state: RemoteState;
   items: FavoriteEntry[];
+  /**
+   * True when `items` is everything the computer has. While its library is still
+   * loading or a drive is offline it is false, and phones must not delete anything.
+   */
+  complete?: boolean;
 }
 
 /** `GET /warble/favorites/{id}/edits`: the `edits` and `effects` fields of the Warble sidecar. */

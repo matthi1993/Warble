@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { EditTool } from "@warble/editing";
 import type { Photo } from "@warble/library";
 import { app } from "@app/composition/app";
-import "@app/editor";
+import "@warble/ui/editor/index.ts";
 import "@app/views/rating/pf-rating-overlay";
 import "@warble/ui/controls/pf-effect-toggle";
 import "@warble/ui/controls/pf-icon-button";

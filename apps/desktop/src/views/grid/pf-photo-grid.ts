@@ -1,15 +1,18 @@
 import { LitElement, html, type PropertyValues, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { cameraOptions, lensOptions, variantCount, type Photo, type PhotoMonthGroup } from "@warble/library";
 import { app } from "@app/composition/app";
+import "@warble/ui/controls/pf-month-scrubber";
 import "@warble/ui/controls/pf-slider";
 import { GridColumnsController } from "./grid-columns-controller";
 import { GridLayoutController } from "./grid-layout-controller";
-import { GridLoadMoreController } from "./grid-load-more-controller";
+import type { PhotoLocation } from "./grid-months-controller";
+import { GridVirtualController } from "./grid-virtual-controller";
 import type { CardDragStart, CardSelection } from "./grid-selection-controller";
 import "./pf-photo-filter-panel";
 import { photoGridStyles } from "./pf-photo-grid.styles";
+import type { GridRow } from "./virtual-grid-layout";
 import "./pf-thumbnail-card";
 import { PhotoGridController } from "./photo-grid-controller";
 
@@ -39,7 +42,13 @@ export class PfPhotoGrid extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "full-view-open" })
   fullViewOpen = false;
 
-  private readonly layout = new GridLayoutController(() => this.renderRoot);
+  @state()
+  private scroller: HTMLElement | null = null;
+
+  private readonly virtual = new GridVirtualController(this);
+  private readonly layout = new GridLayoutController(this.virtual, (path): PhotoLocation | null =>
+    this.grid.months.locate(path),
+  );
   private readonly grid = new PhotoGridController(this, {
     ratings: app.library.ratings,
     tags: app.library.tags,
@@ -47,7 +56,8 @@ export class PfPhotoGrid extends LitElement {
     storage: app.platform.storage,
     layout: this.layout,
   });
-  private readonly loadMore = new GridLoadMoreController(this.grid.months);
+  private scrubMonths: { groups: PhotoMonthGroup[]; months: { key: string; label: string }[] } | null = null;
+  private filterOptions: { photos: Photo[]; cameras: string[]; lenses: string[] } | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
@@ -57,7 +67,7 @@ export class PfPhotoGrid extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.grid.disconnect();
-    this.loadMore.disconnect();
+    this.virtual.detach();
   }
 
   getSelectionPaths(): string[] {
@@ -86,6 +96,9 @@ export class PfPhotoGrid extends LitElement {
   }
 
   protected firstUpdated(): void {
+    this.scroller = this.renderRoot.querySelector<HTMLElement>(".grid-scroll");
+    const content = this.renderRoot.querySelector<HTMLElement>(".virtual");
+    if (this.scroller && content) this.virtual.attach(this.scroller, content);
     this.grid.firstRendered();
   }
 
@@ -95,7 +108,7 @@ export class PfPhotoGrid extends LitElement {
       selectedPath: changed.has("selectedPath"),
       fullViewClosed: changed.get("fullViewOpen") === true && !this.fullViewOpen,
     });
-    this.loadMore.observeLoadMoreControls(this.renderRoot);
+    this.virtual.rendering();
     this.grid.selection.publishSelection();
   }
 
@@ -115,6 +128,18 @@ export class PfPhotoGrid extends LitElement {
 
   private toggleIncludeSubfolders(): void {
     this.dispatchEvent(new CustomEvent("toggle-include-subfolders", { bubbles: true, composed: true }));
+  }
+
+  /** Camera and lens choices are only worked out again for another list of photos, not on every scroll. */
+  private options(): { cameras: string[]; lenses: string[] } {
+    if (this.filterOptions?.photos !== this.photos) {
+      this.filterOptions = {
+        photos: this.photos,
+        cameras: cameraOptions(this.photos),
+        lenses: lensOptions(this.photos),
+      };
+    }
+    return this.filterOptions;
   }
 
   private renderHeader(): TemplateResult {
@@ -151,47 +176,47 @@ export class PfPhotoGrid extends LitElement {
         .criteria=${filters.criteria}
         .active=${filters.filtersActive}
         .expanded=${filters.expanded}
-        .cameras=${cameraOptions(this.photos)}
-        .lenses=${lensOptions(this.photos)}
+        .cameras=${this.options().cameras}
+        .lenses=${this.options().lenses}
         .tagOptions=${filters.tagOptions(this.photos)}
       ></pf-photo-filter-panel>
     </div>`;
   }
 
-  private renderMonthGroup(group: PhotoMonthGroup): TemplateResult {
+  private rowKey(row: GridRow, groups: PhotoMonthGroup[]): string {
+    const month = this.grid.months.monthKey(groups[row.group]);
+    return row.kind === "heading" ? `h${month}` : `r${month}:${row.start}`;
+  }
+
+  private renderRow(row: GridRow, groups: PhotoMonthGroup[]): TemplateResult {
     const { months } = this.grid;
+    const group = groups[row.group];
     const month = months.monthKey(group);
-    const expanded = months.isExpanded(group);
-    return html`<section class="month-group">
+    const place = `top:${row.top}px;height:${row.height}px`;
+    if (row.kind === "photos") {
+      return html`<div class="row" style=${place}>
+        ${this.renderPhotoCards(group.photos.slice(row.start, row.end))}
+      </div>`;
+    }
+    return html`<div class="row" style=${place} data-month=${month}>
       <button
         type="button"
         class="month-heading"
-        aria-expanded=${expanded}
-        aria-controls=${`month-${month}`}
+        aria-expanded=${months.isExpanded(group)}
         @click=${() => months.toggleMonth(group)}
       >
         <span class="month-title">${months.formatMonth(group.month)}</span>
         <span class="month-count">${group.photos.length} photo${group.photos.length === 1 ? "" : "s"}</span>
         <span class="month-chevron" aria-hidden="true">⌄</span>
       </button>
-      ${expanded
-        ? html`<div id=${`month-${month}`}>
-            ${this.renderPhotoCards(months.visiblePhotos(group))}
-            ${months.hasMorePhotos(group)
-              ? html`<div class="group-load-more" data-month=${month}>
-                  <button type="button" @click=${() => months.showMoreForMonth(month)}>Show more photos</button>
-                </div>`
-              : null}
-          </div>`
-        : null}
-    </section>`;
+    </div>`;
   }
 
   private renderPhotoCards(photos: Photo[]): TemplateResult {
     const { selection } = this.grid;
     return html`<div
       class="grid"
-      style=${`--pf-grid-cols: ${this.grid.columns.count}`}
+      style=${`--pf-grid-cols: ${this.virtual.columnCount}`}
       @photo-selected=${this.onCardSelected}
       @photo-context-menu=${this.onCardContextMenu}
       @photo-pointer-drag-start=${this.onCardPointerDragStart}
@@ -217,20 +242,47 @@ export class PfPhotoGrid extends LitElement {
     </div>`;
   }
 
+  private scrubberMonths(groups: PhotoMonthGroup[]): { key: string; label: string }[] {
+    if (this.scrubMonths?.groups !== groups) {
+      const { months } = this.grid;
+      this.scrubMonths = {
+        groups,
+        months: groups.map((group) => ({ key: months.monthKey(group), label: months.formatMonth(group.month) })),
+      };
+    }
+    return this.scrubMonths.months;
+  }
+
   render() {
-    const { months, filters } = this.grid;
+    const { months, filters, columns } = this.grid;
+    const groups = months.monthGroups;
+    const layout = this.virtual.update({
+      groups,
+      expansionRevision: months.expansionRevision,
+      isExpanded: (group) => months.isExpanded(group),
+      columns: columns.count,
+      locate: (path) => months.locate(path),
+    });
     const noMatches = this.grid.filteredPhotos.length === 0 && filters.filtersActive;
     return html`
       ${this.renderHeader()}
-      <div class="grid-scroll">
-        ${noMatches
-          ? html`<div class="empty-filter">No photos match the current filters.</div>`
-          : months.visibleGroups.map((group) => this.renderMonthGroup(group))}
-        ${months.hasMoreGroups
-          ? html`<div class="groups-load-more">
-              <button type="button" @click=${() => months.showMoreGroups()}>Show more months</button>
-            </div>`
-          : null}
+      <div class="grid-body">
+        <div class="grid-scroll">
+          ${noMatches ? html`<div class="empty-filter">No photos match the current filters.</div>` : null}
+          <div class="virtual" style=${`height:${layout.totalHeight}px`}>
+            ${repeat(
+              this.virtual.visibleRows(),
+              (row) => this.rowKey(row, groups),
+              (row) => this.renderRow(row, groups),
+            )}
+          </div>
+        </div>
+        <pf-month-scrubber
+          persistent
+          .scroller=${this.scroller}
+          .months=${this.scrubberMonths(groups)}
+          .locator=${this.virtual.locator}
+        ></pf-month-scrubber>
       </div>
     `;
   }
