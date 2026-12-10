@@ -12,6 +12,7 @@
 //! interactive image work. The frontend
 //! can cancel stale image requests during rapid navigation.
 
+use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{Manager, State};
 
@@ -53,31 +54,94 @@ pub async fn get_thumbnail(
     request_id: Option<u64>,
     priority: Option<Priority>,
 ) -> Result<Response, String> {
-    // Resolving the path and reading the disk cache touch the filesystem, so they run
-    // off the async runtime and are skipped for a thumbnail that scrolled out of view.
-    let request = tasks::request_guard(request_id);
-    let cancel = request.token();
-    let lookup_path = photo_path.clone();
-    let lookup_cancel = cancel.clone();
-    let (resolved, cached) = tauri::async_runtime::spawn_blocking(move || {
-        lookup_cancel.check()?;
-        let resolved = app.state::<AppState>().resolve_library_path(&lookup_path)?;
-        let resolved = resolved.to_string_lossy().into_owned();
-        let cached = thumbnails::cached(&resolved);
-        Ok::<_, String>((resolved, cached))
-    })
-    .await
-    .map_err(|error| error.to_string())??;
-    if let Some(bytes) = cached {
-        return Ok(Response::new(bytes));
-    }
-    cancel.check()?;
     let priority = priority.unwrap_or(Priority::High);
     let bytes = tasks::run(priority, request_id, move |cancel| {
+        let resolved = app
+            .state::<AppState>()
+            .resolve_library_path(&photo_path)?
+            .to_string_lossy()
+            .into_owned();
+        if let Some(bytes) = thumbnails::cached(&resolved) {
+            return Ok(bytes);
+        }
         thumbnails::render(&resolved, &photo_path, cancel)
     })
     .await?;
     Ok(Response::new(bytes))
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThumbnailWarmupResult {
+    processed: usize,
+    generated: usize,
+    limit_reached: bool,
+}
+
+/// Fill missing on-disk thumbnails in a background-priority batch. The batch
+/// ends before decoding once the configured cache limit is reached.
+#[tauri::command]
+pub async fn warm_thumbnails(
+    app: tauri::AppHandle,
+    photo_paths: Vec<String>,
+    request_id: Option<u64>,
+) -> Result<ThumbnailWarmupResult, String> {
+    let mut photos = Vec::with_capacity(photo_paths.len());
+    for key in photo_paths {
+        let extension = std::path::Path::new(&key)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .unwrap_or_default();
+        if is_video_extension(extension) {
+            continue;
+        }
+        photos.push(key);
+    }
+
+    tasks::run(Priority::Background, request_id, move |cancel| {
+        let mut processed = 0;
+        let mut generated = 0;
+        let state = app.state::<AppState>();
+        for key in photos {
+            cancel.check()?;
+            let Some((count, max)) = thumbnails::cache_status() else {
+                return Err("thumbnail cache is unavailable".into());
+            };
+            if max == 0 || count >= max {
+                return Ok(ThumbnailWarmupResult {
+                    processed,
+                    generated,
+                    limit_reached: true,
+                });
+            }
+            let path = match state.resolve_library_path(&key) {
+                Ok(path) => path,
+                Err(error) => {
+                    eprintln!("thumbnail warmup failed for {key}: {error}");
+                    processed += 1;
+                    continue;
+                }
+            };
+            let path = path.to_string_lossy().into_owned();
+            if thumbnails::cached(&path).is_some() {
+                processed += 1;
+                continue;
+            }
+            match thumbnails::render(&path, &key, cancel) {
+                Ok(_) => generated += 1,
+                Err(error) if cancel.is_cancelled() => return Err(error),
+                Err(error) => eprintln!("thumbnail warmup failed for {key}: {error}"),
+            }
+            processed += 1;
+        }
+        Ok(ThumbnailWarmupResult {
+            processed,
+            generated,
+            limit_reached: thumbnails::cache_status()
+                .is_some_and(|(count, max)| max == 0 || count >= max),
+        })
+    })
+    .await
 }
 
 #[tauri::command]

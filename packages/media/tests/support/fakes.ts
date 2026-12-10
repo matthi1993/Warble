@@ -19,6 +19,14 @@ export class FakeImageBackend implements ImageBackend {
     return this.fetch(path, requestId, priority);
   }
 
+  async warmThumbnails(paths: readonly string[]): Promise<{
+    processed: number;
+    generated: number;
+    limitReached: boolean;
+  }> {
+    return { processed: paths.length, generated: paths.length, limitReached: false };
+  }
+
   hdImageBytes(path: string, requestId: number, priority: TaskPriority): Promise<ArrayBuffer> {
     return this.fetch(path, requestId, priority);
   }

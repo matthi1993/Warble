@@ -62,6 +62,7 @@ pub fn run() {
             commands::set_hidden,
             commands::get_thumbnail,
             commands::get_video_source,
+            commands::warm_thumbnails,
             commands::get_full_image_bytes,
             commands::get_hd_image_bytes,
             commands::cancel_image_request,

@@ -147,7 +147,7 @@ export class PfSettings extends LitElement implements SettingsHost {
           <wa-tab-panel name="storage">
           <section>
             <div class="heading"><h3>Storage &amp; memory</h3><p class="note">Retain previews to open photos faster. Disk caches are off by default.</p></div>
-            ${this.renderSelect("thumbnail_disk_max_entries", "Thumbnails on disk", "Small previews for the photo grid", [0, 1000, 5000, 10000, 25000], "files")}
+            ${this.renderSelect("thumbnail_disk_max_entries", "Thumbnails on disk", "Small previews for the photo grid", [0, 1000, 5000, 10000, 25000, 50000, 100000], "files")}
             ${this.renderSelect("hd_image_disk_max_entries", "HD previews on disk", "1920px previews for browsing and editing", [0, 500, 1000, 2000, 5000], "files")}
             ${this.renderSelect("full_image_memory_max_entries", "Originals in memory", "Encoded image data", [0, 2, 4, 8, 16], "images")}
             ${this.renderSelect("full_image_bitmap_max_entries", "Decoded originals in memory", "Each image can use 100 MB or more", [1, 2, 4, 8], "images")}

@@ -1,11 +1,15 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { TaskPriority, Unsubscribe } from "@warble/core";
-import type { ClearedCache, ImageBackend } from "@warble/media";
+import type { ClearedCache, ImageBackend, ThumbnailWarmupResult } from "@warble/media";
 
 export class TauriImageBackend implements ImageBackend {
   thumbnailBytes(path: string, requestId: number, priority: TaskPriority): Promise<ArrayBuffer> {
     return invoke<ArrayBuffer>("get_thumbnail", { photoPath: path, requestId, priority });
+  }
+
+  warmThumbnails(photoPaths: readonly string[], requestId: number): Promise<ThumbnailWarmupResult> {
+    return invoke<ThumbnailWarmupResult>("warm_thumbnails", { photoPaths, requestId });
   }
 
   hdImageBytes(path: string, requestId: number, priority: TaskPriority): Promise<ArrayBuffer> {

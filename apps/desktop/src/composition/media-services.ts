@@ -6,6 +6,7 @@ import {
   ImageRequests,
   OrientedBitmapDecoder,
   ThumbnailService,
+  ThumbnailWarmupPipeline,
   VideoFrames,
   VideoSources,
   WorkerImageDecoder,
@@ -16,6 +17,7 @@ import type { CacheSettings, CacheSettingsStore } from "../state/cache-settings-
 export class MediaServices {
   readonly requests: ImageRequests;
   readonly thumbnails: ThumbnailService;
+  readonly thumbnailWarmup: ThumbnailWarmupPipeline;
   readonly hdImages: HdImageCache;
   readonly fullImages: FullImageCache;
   readonly videos: VideoSources;
@@ -30,6 +32,7 @@ export class MediaServices {
     const decoder = new WorkerImageDecoder();
     this.requests = new ImageRequests(backend);
     this.thumbnails = new ThumbnailService(backend, this.requests, tasks);
+    this.thumbnailWarmup = new ThumbnailWarmupPipeline(backend, this.requests, tasks);
     this.hdImages = new HdImageCache(backend, this.requests, tasks, decoder);
     this.fullImages = new FullImageCache(backend, this.requests, tasks, decoder);
     this.videos = new VideoSources(backend);
@@ -42,11 +45,15 @@ export class MediaServices {
 
   async start(): Promise<void> {
     this.cacheSettings.subscribe((settings) => this.applyCacheSettings(settings));
+    this.backend.onCacheCleared((cache) => {
+      if (cache === "thumbnail_disk") this.thumbnailWarmup.invalidate();
+    });
     this.applyCacheSettings(await this.cacheSettings.load());
   }
 
   private applyCacheSettings(settings: CacheSettings): void {
     this.hdImages.setCapacity(settings.full_image_bitmap_max_entries);
     this.fullImages.setCapacity(settings.full_image_bitmap_max_entries);
+    this.thumbnailWarmup.setMaxEntries(settings.thumbnail_disk_max_entries);
   }
 }

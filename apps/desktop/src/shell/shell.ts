@@ -181,6 +181,7 @@ export class Shell {
     this.stopAnalysisUpdates?.();
     this.stopAnalysisUpdates = null;
     this.photoList.stopBackgroundWork();
+    this.services.media.thumbnailWarmup.stop();
     this.devices.stop();
     if (this.hiddenResetTimer !== null) window.clearInterval(this.hiddenResetTimer);
     this.hiddenResetTimer = null;
@@ -188,6 +189,9 @@ export class Shell {
 
   afterUpdate(changes: ShellChanges): void {
     if (changes.has("libraryPhotos")) this.services.library.analysis.sync(this.state.libraryPhotos);
+    if (changes.has("libraryPhotos")) {
+      this.services.media.thumbnailWarmup.sync(this.state.libraryPhotos.map(({ path }) => path));
+    }
     if (changes.has("imports")) {
       void this.counts.refresh();
       this.counts.indexNewRoots();

@@ -28,6 +28,7 @@ pub struct DiskCache {
     file_extension: &'static str,
     /// 0 means disabled (no reads or writes).
     max_entries: Mutex<usize>,
+    entry_count: AtomicUsize,
     puts_since_sweep: AtomicUsize,
 }
 
@@ -40,6 +41,7 @@ impl DiskCache {
             root,
             file_extension,
             max_entries: Mutex::new(0),
+            entry_count: AtomicUsize::new(0),
             puts_since_sweep: AtomicUsize::new(0),
         }
     }
@@ -61,6 +63,10 @@ impl DiskCache {
         self.max_entries.lock().map(|g| *g).unwrap_or(0)
     }
 
+    pub fn entry_count(&self) -> usize {
+        self.entry_count.load(Ordering::Acquire)
+    }
+
     /// Filesystem location of this cache. Useful for surfacing the
     /// path to the user (e.g. in the macOS Cache menu) or for
     /// "Reveal in Finder".
@@ -75,6 +81,7 @@ impl DiskCache {
         let mut total: u64 = 0;
         let mut count: usize = 0;
         let Ok(shards) = fs::read_dir(&self.root) else {
+            self.entry_count.store(0, Ordering::Release);
             return (0, 0);
         };
         for shard in shards.flatten() {
@@ -101,6 +108,7 @@ impl DiskCache {
                 }
             }
         }
+        self.entry_count.store(count, Ordering::Release);
         (total, count)
     }
 
@@ -131,6 +139,7 @@ impl DiskCache {
                 .and_then(|n| n.to_str())
                 .unwrap_or("entry")
         ));
+        let existed = target.exists();
         let wrote = (|| -> std::io::Result<()> {
             let mut f = fs::File::create(&tmp)?;
             f.write_all(bytes)?;
@@ -138,7 +147,10 @@ impl DiskCache {
             Ok(())
         })();
         if wrote.is_ok() {
-            let _ = fs::rename(&tmp, &target);
+            let installed = fs::rename(&tmp, &target).is_ok();
+            if installed && !existed {
+                self.entry_count.fetch_add(1, Ordering::Relaxed);
+            }
             // Periodically enforce the size limit. This bounds the
             // per-put cost: we only walk the cache directory tree once
             // every PUTS_PER_SWEEP writes.
@@ -154,6 +166,7 @@ impl DiskCache {
 
     /// Delete every cached entry. Best-effort; preserves the root dir.
     pub fn clear(&self) {
+        self.entry_count.store(0, Ordering::Release);
         let Ok(shards) = fs::read_dir(&self.root) else {
             return;
         };
@@ -178,6 +191,7 @@ impl DiskCache {
         let mut entries: Vec<(SystemTime, PathBuf)> = Vec::new();
         collect_entries(&self.root, self.file_extension, &mut entries);
         if entries.len() <= cap {
+            self.entry_count.store(entries.len(), Ordering::Release);
             return;
         }
         // Oldest first.
@@ -186,6 +200,7 @@ impl DiskCache {
         for (_, p) in entries.into_iter().take(to_remove) {
             let _ = fs::remove_file(&p);
         }
+        self.entry_count.store(cap, Ordering::Release);
     }
 
     fn path_for(&self, key: &CacheKey) -> PathBuf {

@@ -15,6 +15,7 @@ interface PathCache {
 
 export interface ImageCaches {
   readonly thumbnails: PathCache;
+  readonly thumbnailWarmup?: PathCache;
   readonly hdImages: PathCache;
   readonly fullImages: PathCache;
 }
@@ -91,6 +92,7 @@ export class PhotoIndexController {
       state.change({ selectedPhoto: this.withoutMetadata(state.selectedPhoto) });
     }
     this.caches.thumbnails.invalidate(paths);
+    this.caches.thumbnailWarmup?.invalidate(paths);
     this.caches.hdImages.invalidate(paths);
     this.caches.fullImages.invalidate(paths);
     this.analysis.invalidate(paths);

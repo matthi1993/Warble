@@ -65,6 +65,10 @@ pub fn cache_disk_usage() -> Option<(u64, usize)> {
     DISK_CACHE.get().map(|c| c.disk_usage())
 }
 
+pub fn cache_status() -> Option<(usize, usize)> {
+    DISK_CACHE.get().map(|c| (c.entry_count(), c.max_entries()))
+}
+
 /// Generate JPEG thumbnail bytes for the given photo path.
 ///
 /// `cancel` is checked between the major steps (cache lookup, source
