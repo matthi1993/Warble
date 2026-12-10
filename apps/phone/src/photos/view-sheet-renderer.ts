@@ -1,6 +1,6 @@
 import { html, type TemplateResult } from "lit";
 import {
-  HYBRID_RATIOS, colorCss, colorLabel,
+  FRAME_COLORS, FRAME_RADII, FRAME_SIZES, HYBRID_RATIOS, colorCss, colorLabel,
   type BgColor, type SizingMode, type SmoothingQuality, type ViewState,
 } from "@warble/viewer";
 import { PLAYBACK_DURATIONS } from "./view-settings-controller";
@@ -35,6 +35,21 @@ function group<T>(
 
 const colorOptions = (colors: readonly BgColor[]) =>
   colors.map((color) => ({ value: color, label: colorLabel(color), swatch: colorCss(color) }));
+
+export function renderFrameSheet(
+  state: ViewState,
+  change: (patch: Partial<ViewState>) => void,
+  customFrame: boolean,
+): TemplateResult {
+  return html`
+    ${customFrame ? html`<p class="hint">This photo has its own frame from your computer.</p>` : null}
+    ${group("Size", FRAME_SIZES.map((size) => ({ value: size, label: size === 0 ? "None" : `${size}px` })),
+      state.frameSize, (frameSize) => change({ frameSize }))}
+    ${group("Color", colorOptions(FRAME_COLORS), state.frameColor, (frameColor) => change({ frameColor }))}
+    ${group("Inner corners", FRAME_RADII.map((radius) => ({ value: radius, label: radius === 0 ? "Square" : `${radius}px` })),
+      state.frameRadius, (frameRadius) => change({ frameRadius }))}
+  `;
+}
 
 export function renderViewSheet(
   state: ViewState,

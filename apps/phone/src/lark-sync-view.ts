@@ -133,7 +133,7 @@ export class LarkSyncView extends LitElement {
         <dl>
           <pf-info-row label="Photos last synced" value=${formatTime(status.lastSyncedAt)}></pf-info-row>
           <pf-info-row label="Favorites last synced" value=${formatTime(this.favorites.lastSyncedAt)}></pf-info-row>
-          <pf-info-row label="Presets synced" value=${this.presetsStatus()}></pf-info-row>
+          <pf-info-row label="Presets last synced" value=${formatTime(this.favorites.lastSyncedAt)}></pf-info-row>
         </dl>
         <div class="compact-actions">
           <pf-button ?disabled=${busy} @click=${() => this.controller.syncNow()}>
@@ -194,13 +194,6 @@ export class LarkSyncView extends LitElement {
             this.controller.toggleAlbum(event.detail.id, event.detail.selected)}></lark-folder-list>
       </section>
     `;
-  }
-
-  private presetsStatus(): string {
-    const count = this.favorites.presetCount;
-    if (count === null) return "Not yet";
-    if (count === 0) return "Catalog synced · no presets";
-    return `${count} preset${count === 1 ? "" : "s"} synced`;
   }
 
   private accessNotice() {

@@ -8,14 +8,14 @@ import { setStatusBarHidden } from "../platform/status-bar";
 import type { FavoritePhoto } from "../favorites/favorite-photo";
 import { photoViewerStyles } from "./lark-photo-viewer.styles";
 import type { ViewSettingsController } from "./view-settings-controller";
-import { renderViewSheet } from "./view-sheet-renderer";
+import { renderFrameSheet, renderViewSheet } from "./view-sheet-renderer";
 import { PhoneSlideshowController } from "./phone-slideshow-controller";
 
 /**
  * Full-screen photo with its edits and frame. Swipe to move between photos,
  * pinch or double-tap to zoom, tap to show or hide the controls.
  */
-type Sheet = "style" | "view";
+type Sheet = "style" | "frame" | "view";
 
 @customElement("lark-photo-viewer")
 export class LarkPhotoViewer extends LitElement {
@@ -124,9 +124,10 @@ export class LarkPhotoViewer extends LitElement {
         </span>
       </header>
       <footer class="bar bottom" ?hidden=${this.chromeHidden}>
-        ${this.renderSheet(view)}
+        ${this.renderSheet(view, !!custom)}
         <div class="tabs">
           ${this.sheetButton("style", "Style", "wand")}
+          ${this.sheetButton("frame", "Frame", "focus")}
           <button type="button" aria-pressed=${this.slideshow.presenting}
             @click=${() => this.toggleSlideshow()}>
             <pf-icon name=${this.slideshow.presenting ? "pause" : "play"}></pf-icon>
@@ -138,8 +139,13 @@ export class LarkPhotoViewer extends LitElement {
     `;
   }
 
-  private renderSheet(view: ViewState) {
+  private renderSheet(view: ViewState, customFrame: boolean) {
     if (!this.sheet) return nothing;
+    if (this.sheet === "frame") {
+      return html`<div class="sheet">${renderFrameSheet(
+        view, (patch) => this.settings.set(patch), customFrame,
+      )}</div>`;
+    }
     if (this.sheet === "view") {
       return html`<div class="sheet">${renderViewSheet(
         view,

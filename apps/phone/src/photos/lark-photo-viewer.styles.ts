@@ -71,13 +71,13 @@ export const photoViewerStyles = css`
   .title small { color: rgb(255 255 255 / 65%); font-size: var(--pf-text-xs); }
   .tabs {
     display: flex;
-    justify-content: space-around;
   }
   .tabs button {
+    flex: 1;
     display: grid;
     justify-items: center;
     gap: 2px;
-    min-width: 88px;
+    min-width: 0;
     padding: var(--pf-space-2);
     border-radius: var(--pf-radius-md);
     font-size: var(--pf-text-xs);
