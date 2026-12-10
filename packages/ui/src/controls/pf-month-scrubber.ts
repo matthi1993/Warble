@@ -33,7 +33,7 @@ export class PfMonthScrubber extends LitElement {
       position: relative;
       width: 36px;
       pointer-events: none;
-      z-index: 20;
+      z-index: 0;
     }
     .handle {
       position: absolute;

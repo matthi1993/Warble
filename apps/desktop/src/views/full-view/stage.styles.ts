@@ -76,7 +76,7 @@ export const stageStyles = css`
   .face-delete,
   .face-edit {
     position: absolute;
-    top: 4px;
+    top: -13px;
     display: grid;
     place-items: center;
     width: 26px;
@@ -89,14 +89,14 @@ export const stageStyles = css`
     cursor: pointer;
     pointer-events: auto;
   }
-  .face-delete { left: 4px; }
-  .face-edit { right: 4px; }
+  .face-delete { left: -13px; }
+  .face-edit { right: -13px; }
   .face-delete:hover { background: #a32222; }
   .face-edit:hover { background: var(--pf-accent, #4a90e2); }
   .face-name {
     position: absolute;
-    right: 4px;
-    bottom: 4px;
+    right: 0;
+    bottom: 0;
     max-width: calc(100% - 8px);
     padding: 3px 7px;
     overflow: hidden;
@@ -111,8 +111,8 @@ export const stageStyles = css`
   .face-person-select {
     position: absolute;
     z-index: 1;
-    top: 34px;
-    right: 4px;
+    top: 12px;
+    right: 0;
     min-width: 150px;
     max-width: 240px;
     padding: 5px;
