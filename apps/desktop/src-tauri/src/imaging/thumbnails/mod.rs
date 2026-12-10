@@ -106,7 +106,9 @@ pub fn render(path: &str, library_key: &str, cancel: &CancelToken) -> Result<Vec
     };
 
     if let (Some(c), Some(k)) = (cache, cache_key) {
-        c.put(&k, &jpeg_bytes);
+        if let Err(error) = c.put(&k, &jpeg_bytes) {
+            eprintln!("failed to cache thumbnail for {path}: {error}");
+        }
     }
     Ok(jpeg_bytes)
 }

@@ -94,7 +94,6 @@ export class WarbleApp extends LitElement {
           @favorites-select=${() => shell.navigation.selectFavorites()}
           @topic-select=${(event: CustomEvent<{ topic: "folders" | "days" | "albums" | "people" | "devices" }>) =>
             shell.sections.select(event.detail.topic)}
-          @settings-open=${() => void this.renderRoot.querySelector<PfSettings>("pf-settings")?.open()}
           @add-folders=${() => shell.folders.import()}
           @folder-select=${(event: CustomEvent) =>
             shell.folderSelection.selectFromSidebar(event.detail.id, event.detail.path)}
@@ -213,6 +212,7 @@ export class WarbleApp extends LitElement {
       <footer class="app-footer" role="status" aria-live="polite">
         <pf-app-footer .mode=${state.fullViewIndex === null ? "grid" : "image"}
           .imageDisabled=${!state.photos.length}
+          @settings-open=${() => void this.renderRoot.querySelector<PfSettings>("pf-settings")?.open()}
           @view-mode-change=${(event: CustomEvent<{ mode: "grid" | "image" }>) => {
             if (event.detail.mode === "grid") shell.photoView.closeFullView();
             else shell.photoView.openSelected();

@@ -35,7 +35,7 @@ const ID_REFRESH_USAGE: &str = "cache.usage.refresh";
 /// counts; conservative on the low end, generous on the high end so users
 /// with large libraries can opt in.
 const THUMB_PRESETS: &[usize] = &[0, 1_000, 5_000, 10_000, 25_000, 50_000, 100_000];
-const HD_PRESETS: &[usize] = &[0, 500, 1_000, 2_000, 5_000, 10_000];
+const HD_PRESETS: &[usize] = &[0, 500, 1_000, 2_000, 5_000, 10_000, 25_000, 50_000, 100_000];
 const FULL_MEM_PRESETS: &[usize] = &[0, 4, 8, 16, 32];
 const FULL_BITMAP_PRESETS: &[usize] = &[1, 2, 4, 8, 16];
 

@@ -11,7 +11,7 @@ export const libraryPlaceholderStyles = css`
   h1 {
     font-family: var(--pf-font-serif);
     margin: 0 0 var(--pf-space-4);
-    font-size: var(--pf-text-xl);
+    font-size: clamp(1.5rem, 3vw, 2rem);
     font-weight: 600;
     letter-spacing: -0.01em;
   }
@@ -48,7 +48,7 @@ export const libraryPlaceholderStyles = css`
     margin: 0;
   }
   .welcome h1 {
-    font-size: var(--pf-text-xl);
+    font-size: clamp(1.5rem, 3vw, 2rem);
   }
   .welcome p {
     max-width: 30ch;
@@ -68,7 +68,7 @@ export const libraryPlaceholderStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--pf-text-xl);
+    font-size: clamp(1.5rem, 3vw, 2rem);
     font-weight: 600;
     letter-spacing: -0.01em;
   }

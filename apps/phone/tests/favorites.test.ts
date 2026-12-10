@@ -207,6 +207,7 @@ describe("favorites", () => {
 
       expect(controller.editing.presets.presets.map((preset) => preset.name)).toEqual(["Film"]);
       expect(controller.editing.presets.groups).toEqual(["Looks"]);
+      expect(controller.view.presetCount).toBe(1);
     });
 
     it("retries a thumbnail that could not be rendered during the previous local reload", async () => {

@@ -22,12 +22,15 @@ use std::time::{SystemTime, UNIX_EPOCH};
 /// Run a full LRU sweep at most every N successful puts, to bound the
 /// per-write cost while keeping overshoot small (~N entries above the cap).
 const PUTS_PER_SWEEP: usize = 64;
+static TEMP_SEQUENCE: AtomicUsize = AtomicUsize::new(0);
 
 pub struct DiskCache {
     root: PathBuf,
     file_extension: &'static str,
     /// 0 means disabled (no reads or writes).
     max_entries: Mutex<usize>,
+    /// Serializes install/count updates without blocking reads or image writes.
+    mutation: Mutex<()>,
     entry_count: AtomicUsize,
     puts_since_sweep: AtomicUsize,
 }
@@ -41,6 +44,7 @@ impl DiskCache {
             root,
             file_extension,
             max_entries: Mutex::new(0),
+            mutation: Mutex::new(()),
             entry_count: AtomicUsize::new(0),
             puts_since_sweep: AtomicUsize::new(0),
         }
@@ -56,7 +60,8 @@ impl DiskCache {
             self.clear();
             return;
         }
-        self.enforce_limit();
+        let _guard = self.mutation.lock().unwrap_or_else(|e| e.into_inner());
+        self.enforce_limit_locked();
     }
 
     pub fn max_entries(&self) -> usize {
@@ -78,6 +83,7 @@ impl DiskCache {
     /// file_count)` across every entry matching this cache's
     /// extension. Best-effort: unreadable shards are skipped.
     pub fn disk_usage(&self) -> (u64, usize) {
+        let _guard = self.mutation.lock().unwrap_or_else(|e| e.into_inner());
         let mut total: u64 = 0;
         let mut count: usize = 0;
         let Ok(shards) = fs::read_dir(&self.root) else {
@@ -121,51 +127,61 @@ impl DiskCache {
         fs::read(self.path_for(key)).ok()
     }
 
-    pub fn put(&self, key: &CacheKey, bytes: &[u8]) {
+    pub fn put(&self, key: &CacheKey, bytes: &[u8]) -> Result<(), String> {
         if self.max_entries() == 0 {
-            return;
+            return Ok(());
         }
         let target = self.path_for(key);
         let Some(parent) = target.parent() else {
-            return;
+            return Err("cache entry has no parent directory".into());
         };
-        if fs::create_dir_all(parent).is_err() {
-            return;
-        }
+        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let tmp = parent.join(format!(
-            ".{}.tmp",
+            ".{}-{}-{sequence}.tmp",
             target
                 .file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or("entry")
+                .unwrap_or("entry"),
+            std::process::id(),
         ));
-        let existed = target.exists();
         let wrote = (|| -> std::io::Result<()> {
             let mut f = fs::File::create(&tmp)?;
             f.write_all(bytes)?;
             f.sync_data()?;
             Ok(())
         })();
-        if wrote.is_ok() {
-            let installed = fs::rename(&tmp, &target).is_ok();
-            if installed && !existed {
-                self.entry_count.fetch_add(1, Ordering::Relaxed);
-            }
-            // Periodically enforce the size limit. This bounds the
-            // per-put cost: we only walk the cache directory tree once
-            // every PUTS_PER_SWEEP writes.
-            let n = self.puts_since_sweep.fetch_add(1, Ordering::Relaxed) + 1;
-            if n >= PUTS_PER_SWEEP {
-                self.puts_since_sweep.store(0, Ordering::Relaxed);
-                self.enforce_limit();
-            }
-        } else {
+        wrote.map_err(|error| {
             let _ = fs::remove_file(&tmp);
+            error.to_string()
+        })?;
+        let mutation = self.mutation.lock().unwrap_or_else(|e| e.into_inner());
+        if self.max_entries() == 0 {
+            let _ = fs::remove_file(&tmp);
+            return Ok(());
         }
+        let existed = target.exists();
+        if let Err(error) = fs::rename(&tmp, &target) {
+            let _ = fs::remove_file(&tmp);
+            return Err(error.to_string());
+        }
+        if !existed {
+            self.entry_count.fetch_add(1, Ordering::Relaxed);
+        }
+        // Periodically enforce the size limit. This bounds the per-put cost
+        // while keeping overshoot small.
+        let n = self.puts_since_sweep.fetch_add(1, Ordering::Relaxed) + 1;
+        if n >= PUTS_PER_SWEEP {
+            self.puts_since_sweep.store(0, Ordering::Relaxed);
+            self.enforce_limit_locked();
+        }
+        drop(mutation);
+        Ok(())
     }
 
     /// Delete every cached entry. Best-effort; preserves the root dir.
     pub fn clear(&self) {
+        let _guard = self.mutation.lock().unwrap_or_else(|e| e.into_inner());
         self.entry_count.store(0, Ordering::Release);
         let Ok(shards) = fs::read_dir(&self.root) else {
             return;
@@ -181,9 +197,7 @@ impl DiskCache {
         self.puts_since_sweep.store(0, Ordering::Relaxed);
     }
 
-    /// Walk every cache file, drop the oldest (by mtime) until the entry
-    /// count is at or below `max_entries`.
-    pub fn enforce_limit(&self) {
+    fn enforce_limit_locked(&self) {
         let cap = self.max_entries();
         if cap == 0 {
             return;
@@ -304,5 +318,41 @@ impl CacheKeyBuilder {
 impl Default for CacheKeyBuilder {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn concurrent_writes_count_one_entry() {
+        let root = std::env::temp_dir().join(format!(
+            "warble-disk-cache-test-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+        ));
+        let cache = Arc::new(DiskCache::new(root.clone(), "jpg"));
+        cache.set_max_entries(100);
+        let key = CacheKeyBuilder::new().with("same-entry").build();
+        let writers = (0..16)
+            .map(|_| {
+                let cache = Arc::clone(&cache);
+                let key = key;
+                std::thread::spawn(move || cache.put(&key, b"jpeg"))
+            })
+            .collect::<Vec<_>>();
+
+        for writer in writers {
+            writer.join().unwrap().unwrap();
+        }
+
+        assert_eq!(cache.entry_count(), 1);
+        assert_eq!(cache.disk_usage().1, 1);
+        let _ = fs::remove_dir_all(root);
     }
 }

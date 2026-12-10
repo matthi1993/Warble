@@ -102,7 +102,8 @@ export class PfMonthScrubber extends LitElement {
       background: var(--pf-surface);
       color: var(--pf-text);
       box-shadow: 0 2px 10px rgb(0 0 0 / 25%);
-      font-size: var(--pf-text-sm);
+      font-family: var(--pf-font-serif);
+      font-size: 1rem;
       font-weight: 600;
       white-space: nowrap;
     }

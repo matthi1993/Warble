@@ -18,6 +18,7 @@ export class PhoneSlideshowController {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0;
   private transitionId: string | null = null;
+  private fade: Animation | null = null;
 
   constructor(private readonly services: PlaybackServices) {}
 
@@ -75,6 +76,8 @@ export class PhoneSlideshowController {
     const overlay = this.services.overlay();
     const source = this.services.source();
     if (!overlay || !source) return;
+    this.fade?.cancel();
+    this.fade = null;
     overlay.width = source.width;
     overlay.height = source.height;
     overlay.getContext("2d")?.drawImage(source, 0, 0);
@@ -88,12 +91,29 @@ export class PhoneSlideshowController {
     if (!overlay) return;
     requestAnimationFrame(() => {
       if (!this.playing) return;
+      if (typeof overlay.animate === "function") {
+        overlay.style.transition = "none";
+        this.fade?.cancel();
+        const animation = overlay.animate(
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: FADE_MS, easing: "ease" },
+        );
+        this.fade = animation;
+        animation.onfinish = () => {
+          if (this.fade !== animation) return;
+          overlay.style.opacity = "0";
+          this.fade = null;
+        };
+        return;
+      }
       overlay.style.transition = `opacity ${FADE_MS}ms ease`;
       overlay.style.opacity = "0";
     });
   }
 
   private hideOverlay(): void {
+    this.fade?.cancel();
+    this.fade = null;
     const overlay = this.services.overlay();
     if (overlay) overlay.style.display = "none";
   }

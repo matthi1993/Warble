@@ -2,6 +2,7 @@ import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { app } from "@app/composition/app";
 import "@app/views/settings";
+import "@warble/ui/controls/pf-icon-button";
 import "@warble/ui/controls/pf-view-mode-switch";
 import { FooterTasksController } from "./footer-tasks-controller";
 import { appFooterStyles } from "./pf-app-footer.styles";
@@ -27,6 +28,8 @@ export class PfAppFooter extends LitElement {
   render() {
     const tasks = this.tasks;
     return html`
+      <pf-icon-button icon="settings" label="Settings"
+        @click=${() => this.dispatchEvent(new CustomEvent("settings-open"))}></pf-icon-button>
       ${tasks.working ? html`<span class="footer-task-spinner" aria-hidden="true"></span>` : null}
       <span class="footer-label">${tasks.status}</span>
       <span class="footer-task-details-wrap">

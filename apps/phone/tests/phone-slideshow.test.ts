@@ -16,9 +16,12 @@ describe("PhoneSlideshowController", () => {
     const ids = ["a", "b"];
     let index = 0;
     const context = { drawImage: vi.fn() };
+    const animation = { cancel: vi.fn(), onfinish: null as Animation["onfinish"] };
+    const animate = vi.fn(() => animation as unknown as Animation);
     const overlay = {
       width: 0, height: 0, style: { transition: "", opacity: "", display: "" },
       getContext: () => context,
+      animate,
     } as unknown as HTMLCanvasElement;
     const controller = new PhoneSlideshowController({
       count: () => ids.length,
@@ -38,7 +41,12 @@ describe("PhoneSlideshowController", () => {
     expect(context.drawImage).toHaveBeenCalledOnce();
 
     controller.imageReady("b");
-    expect(overlay.style.transition).toContain("500ms");
+    expect(animate).toHaveBeenCalledWith(
+      [{ opacity: 1 }, { opacity: 0 }],
+      { duration: 500, easing: "ease" },
+    );
+    animation.onfinish?.call(animation as unknown as Animation, {} as AnimationPlaybackEvent);
+    expect(overlay.style.opacity).toBe("0");
     vi.advanceTimersByTime(5000);
     expect(controller.presenting).toBe(false);
   });

@@ -24,6 +24,8 @@ export interface FavoritesView {
   lastSyncedAt: string | null;
   /** Bytes the synced favorites take on the phone. */
   bytes: number;
+  /** Number of desktop presets received; null means the catalog has not been synced. */
+  presetCount: number | null;
 }
 
 const STORAGE_KEY = "warble-lark-favorites-v1";
@@ -57,7 +59,7 @@ export class FavoritesController {
   private readonly thumbnailKeys = new Map<string, string>();
   private current: FavoritesView = {
     photos: [], thumbnails: {}, loaded: false, syncing: false, checked: false, syncError: null,
-    progress: null, lastSyncedAt: null, bytes: 0,
+    progress: null, lastSyncedAt: null, bytes: 0, presetCount: null,
   };
   private rendering = false;
   private syncing = false;
@@ -145,7 +147,13 @@ export class FavoritesController {
         await this.editing.load();
         this.editingLoaded = true;
       }
-      this.update({ photos, loaded: true, thumbnails: this.pruneThumbnails(photos), bytes: stored.bytes });
+      this.update({
+        photos,
+        loaded: true,
+        thumbnails: this.pruneThumbnails(photos),
+        bytes: stored.bytes,
+        presetCount: stored.presets == null ? null : this.editing.presets.presets.length,
+      });
       void this.renderMissing();
     } catch (error) {
       console.warn("Could not read favorites", error);

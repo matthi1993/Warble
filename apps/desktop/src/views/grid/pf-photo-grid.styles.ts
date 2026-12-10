@@ -97,7 +97,7 @@ export const photoGridStyles = css`
   .folder-title {
     margin: 0;
     font-family: var(--pf-font-serif);
-    font-size: clamp(1.25rem, 2.6vw, 1.65rem);
+    font-size: clamp(1.5rem, 3vw, 2rem);
     font-weight: 600;
     letter-spacing: -0.01em;
     color: var(--pf-text);
@@ -108,6 +108,7 @@ export const photoGridStyles = css`
     white-space: nowrap;
   }
   .grid-header .label {
+    font-family: var(--pf-font-serif);
     font-size: var(--pf-text-xs);
     color: var(--pf-text-muted);
     text-transform: uppercase;
@@ -139,7 +140,7 @@ export const photoGridStyles = css`
     display: flex;
     align-items: center;
     width: 100%;
-    height: 36px;
+    height: 44px;
     box-sizing: border-box;
     gap: var(--pf-space-2);
     margin: 0;
@@ -154,8 +155,10 @@ export const photoGridStyles = css`
     color: var(--pf-accent);
   }
   .month-heading .month-title {
-    font-size: var(--pf-text-sm);
+    font-family: var(--pf-font-serif);
+    font-size: 1.05rem;
     font-weight: 600;
+    letter-spacing: -0.01em;
   }
   .month-heading .month-count {
     color: var(--pf-text-muted);

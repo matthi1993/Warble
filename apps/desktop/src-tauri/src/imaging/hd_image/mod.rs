@@ -111,7 +111,9 @@ pub fn load_bytes(path: &str, library_key: &str, cancel: &CancelToken) -> Result
     let jpeg_bytes = render(p, library_key, cancel)?;
 
     if let (Some(c), Some(k)) = (cache, cache_key) {
-        c.put(&k, &jpeg_bytes);
+        if let Err(error) = c.put(&k, &jpeg_bytes) {
+            eprintln!("failed to cache HD image for {path}: {error}");
+        }
     }
     Ok(jpeg_bytes)
 }

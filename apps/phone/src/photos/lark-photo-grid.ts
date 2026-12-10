@@ -26,8 +26,10 @@ export class LarkPhotoGrid extends LitElement {
       gap: var(--pf-space-2);
       margin: 0;
       padding: var(--pf-space-4) var(--pf-space-5) var(--pf-space-2);
-      font-size: var(--pf-text-sm);
+      font-family: var(--pf-font-serif);
+      font-size: 1.25rem;
       font-weight: 600;
+      letter-spacing: -0.01em;
     }
     .month-count {
       color: var(--pf-text-muted);

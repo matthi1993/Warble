@@ -116,15 +116,4 @@ export const appSidebarStyles = css`
   .nav-button > pf-icon { width: 17px; height: 17px; flex: 0 0 auto; }
   .nav-label { flex: 1; }
   .nav-count { margin-left: auto; color: var(--pf-text-muted); font-size: var(--pf-text-xs); }
-  .sidebar-footer {
-    flex: 0 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: var(--pf-space-2);
-    padding: var(--pf-space-2);
-    border-top: 1px solid var(--pf-border);
-    background: var(--pf-surface);
-  }
-  .sidebar-settings { flex: 0 0 auto; }
-  .sidebar-settings pf-button { width: 100%; }
 `;

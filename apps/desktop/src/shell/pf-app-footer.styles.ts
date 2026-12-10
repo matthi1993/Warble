@@ -8,6 +8,10 @@ export const appFooterStyles = css`
     flex: 1 1 auto;
     min-width: 0;
   }
+  pf-icon-button {
+    flex: 0 0 auto;
+    margin-left: calc(-1 * var(--pf-space-2));
+  }
   .footer-label {
     flex-shrink: 0;
   }

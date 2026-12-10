@@ -1,6 +1,5 @@
 import { LitElement, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import "@warble/ui/controls/pf-button";
 import "@warble/ui/controls/pf-icon-button";
 import "@warble/ui/controls/pf-theme-toggle";
 import "@warble/ui/icons/pf-icon";
@@ -132,14 +131,6 @@ export class PfAppSidebar extends LitElement {
           <div class="topic-details-content">${this.renderTopicDetails(view, topic)}</div>
         </section>
       </nav>
-      <div class="sidebar-footer">
-        <div class="sidebar-settings">
-          <pf-button @click=${() => this.emit("settings-open")}>
-            <pf-icon name="settings"></pf-icon>
-            Settings
-          </pf-button>
-        </div>
-      </div>
     `;
   }
 }
