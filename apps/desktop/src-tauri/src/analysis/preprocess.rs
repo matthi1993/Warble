@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU32;
 
-use fast_image_resize::images::Image as FirImage;
+use fast_image_resize::images::{Image as FirImage, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::RgbImage;
 
@@ -11,10 +11,10 @@ pub fn resize(rgb: &RgbImage, width: u32, height: u32, filter: FilterType) -> Re
     if rgb.dimensions() == (width, height) {
         return Ok(rgb.clone());
     }
-    let src = FirImage::from_vec_u8(
+    let src = ImageRef::new(
         NonZeroU32::new(rgb.width()).ok_or("empty image")?.get(),
         NonZeroU32::new(rgb.height()).ok_or("empty image")?.get(),
-        rgb.as_raw().clone(),
+        rgb.as_raw(),
         PixelType::U8x3,
     )
     .map_err(|e| e.to_string())?;

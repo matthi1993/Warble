@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 
 use sha2::{Digest, Sha256};
 
+use super::types::Features;
 use crate::tasks::CancelToken;
 
 pub struct Asset {
@@ -25,7 +26,7 @@ pub struct Asset {
 
 macro_rules! yolo_url {
     ($path:literal) => {
-        concat!("https://huggingface.co/onnx-community/yolo26s-ONNX/resolve/37669b009f416cb1df28751257d6ec5f8e4b4e20", $path)
+        concat!("https://huggingface.co/onnx-community/yolo26n-ONNX/resolve/a8dc7e14743e1cea8ccd493bd99b4c2827de1acf", $path)
     };
 }
 macro_rules! clip_url {
@@ -44,16 +45,16 @@ macro_rules! ort_url {
     };
 }
 
-pub const DETECTOR_MODEL_ID: &str = "yolo26s@37669b0";
+pub const DETECTOR_MODEL_ID: &str = "yolo26n@a8dc7e1";
 pub const CLIP_MODEL_ID: &str = "clip-vit-b32-q8@6b7c523";
 pub const FACE_DETECTOR_MODEL_ID: &str = "yunet-2023mar@48b10fa";
 pub const FACE_RECOGNIZER_MODEL_ID: &str = "sface-2021dec@48b10fa";
 
 pub const DETECTOR: Asset = Asset {
-    file: "yolo26s.onnx",
+    file: "yolo26n.onnx",
     url: yolo_url!("/onnx/model.onnx"),
-    sha256: "c72bc5ad4e7f7c87666a051d0f01fc02d084688c1ca78e825031827a0590efb1",
-    size: 38_239_663,
+    sha256: "cda08d9440217e243e075ee839f40383c59b3f973e493f9f6c7452922a69436e",
+    size: 9_890_454,
     archive_member: None,
 };
 
@@ -138,21 +139,27 @@ pub const RUNTIME: Option<Asset> = Some(Asset {
 )))]
 pub const RUNTIME: Option<Asset> = None;
 
-pub fn all_assets() -> Vec<&'static Asset> {
-    let mut assets: Vec<&'static Asset> = RUNTIME.as_ref().into_iter().collect();
-    assets.extend([
-        &DETECTOR,
-        &CLIP_VISION,
-        &CLIP_TEXT,
-        &CLIP_TOKENIZER,
-        &FACE_DETECTOR,
-        &FACE_RECOGNIZER,
-    ]);
+/// The runtime plus the models of the enabled stages.
+pub fn required_assets(features: Features) -> Vec<&'static Asset> {
+    let mut assets: Vec<&'static Asset> = Vec::new();
+    if !features.any() {
+        return assets;
+    }
+    assets.extend(RUNTIME.as_ref());
+    if features.objects {
+        assets.push(&DETECTOR);
+    }
+    if features.scenes {
+        assets.extend([&CLIP_VISION, &CLIP_TEXT, &CLIP_TOKENIZER]);
+    }
+    if features.faces {
+        assets.extend([&FACE_DETECTOR, &FACE_RECOGNIZER]);
+    }
     assets
 }
 
-pub fn missing_assets(dir: &Path) -> Vec<&'static Asset> {
-    all_assets().into_iter().filter(|asset| !is_installed(dir, asset)).collect()
+pub fn missing_assets(dir: &Path, features: Features) -> Vec<&'static Asset> {
+    required_assets(features).into_iter().filter(|asset| !is_installed(dir, asset)).collect()
 }
 
 /// Downloads are installed atomically after their checksum matched, so a file
@@ -168,11 +175,12 @@ fn is_installed(dir: &Path, asset: &Asset) -> bool {
 /// Download every missing asset into `dir`. `progress(done, total)` reports bytes.
 pub fn download_missing(
     dir: &Path,
+    features: Features,
     cancel: &CancelToken,
     progress: &dyn Fn(u64, u64),
 ) -> Result<(), String> {
     fs::create_dir_all(dir).map_err(|e| format!("failed to create {}: {e}", dir.display()))?;
-    let missing = missing_assets(dir);
+    let missing = missing_assets(dir, features);
     let total: u64 = missing.iter().map(|asset| asset.size).sum();
     let mut done = 0;
     progress(done, total);

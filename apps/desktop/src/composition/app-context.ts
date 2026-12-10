@@ -34,8 +34,16 @@ export class AppContext {
     void this.media.start();
     void this.editing.load();
     void this.cacheSettings.load().then((settings) => {
-      this.library.analysis.setEnabled(settings.photo_analysis_enabled);
-      this.cacheSettings.subscribe((changed) => this.library.analysis.setEnabled(changed.photo_analysis_enabled));
+      const apply = (current: typeof settings): void => {
+        this.library.analysis.setFeatures({
+          objects: current.analysis_objects_enabled,
+          scenes: current.analysis_scenes_enabled,
+          faces: current.analysis_faces_enabled,
+        });
+        this.library.analysis.setEnabled(current.photo_analysis_enabled);
+      };
+      apply(settings);
+      this.cacheSettings.subscribe(apply);
     });
   }
 }

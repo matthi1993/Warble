@@ -116,6 +116,9 @@ pub fn run() {
             commands::get_people,
             commands::rename_person,
             commands::get_person_photos,
+            commands::get_photo_faces,
+            commands::delete_photo_face,
+            commands::set_photo_face_person,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

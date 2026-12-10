@@ -23,6 +23,7 @@ export interface ViewerSettings {
   readonly horizonMode: boolean;
   readonly previewOriginal: boolean;
   cursor: ViewerCursor;
+  onViewportChange?(): void;
 }
 
 export interface ViewerHost extends ViewerSettings {

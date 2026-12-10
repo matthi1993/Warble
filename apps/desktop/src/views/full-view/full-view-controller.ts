@@ -5,6 +5,7 @@ import { ControlsVisibilityController } from "./controls-visibility-controller";
 import { EditingSessionController } from "./editing-session-controller";
 import { ExifLoadController } from "./exif-load-controller";
 import { ExternalAppController } from "./external-app-controller";
+import { FaceOverlayController } from "./face-overlay-controller";
 import type { CanvasAccessor } from "./full-view-canvas";
 import type { FullViewEvents } from "./full-view-events";
 import type { ChangedProperties, FullViewHost, FullViewParts } from "./full-view-parts";
@@ -38,6 +39,7 @@ export class FullViewController {
   readonly externalApps: ExternalAppController;
   readonly keyboard: KeyboardShortcutsController;
   readonly exif: ExifLoadController;
+  readonly faces: FaceOverlayController;
   readonly canvas: CanvasAccessor;
   readonly editorServices: EditorServices;
   private readonly hdPreload: HdPreloadController;
@@ -115,6 +117,12 @@ export class FullViewController {
       ratings: library.ratings,
     });
     this.exif = new ExifLoadController(host, { exif: library.exif, requests: media.requests, tasks: app.tasks });
+    this.faces = new FaceOverlayController(
+      host,
+      () => this.stage.currentPhoto?.path ?? null,
+      platform.library,
+      platform.dialogs,
+    );
     this.hdPreload = new HdPreloadController(this.stage, this.resolver, media.createHdPreloader(), canvas);
     this.videoPreload = new VideoPreloadController(this.stage, this.resolver, media.videoFrames);
   }
@@ -214,6 +222,7 @@ export class FullViewController {
     this.shownPhotoPath = path;
     this.photoShownBefore = true;
     this.slideshow.photosChanged(changed.photos, changed.index);
+    this.faces.photoChanged();
     void this.editing.flushTarget();
     this.editing.deactivateActiveTool();
     this.compare.show(false);

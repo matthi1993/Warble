@@ -221,6 +221,25 @@ pub fn write_analysis(source: &Path, analysis: &PhotoAnalysis) -> Result<(), Str
     write_warble(source, &sidecar)
 }
 
+pub fn remove_analysis_face(source: &Path, bbox: [f32; 4]) -> Result<(), String> {
+    let _lock = sidecar_write_lock().lock().map_err(|e| e.to_string())?;
+    let mut sidecar = read_valid_warble(source).ok_or("photo analysis sidecar not found")?;
+    let faces = &mut sidecar
+        .analysis
+        .as_mut()
+        .ok_or("photo analysis sidecar has no face analysis")?
+        .faces
+        .as_mut()
+        .ok_or("photo analysis sidecar has no faces")?
+        .faces;
+    let Some(index) = faces.iter().position(|face| face.bbox == bbox) else {
+        return Err("detected face not found in analysis sidecar".into());
+    };
+    faces.remove(index);
+    sidecar.updated_at = now_secs();
+    write_warble(source, &sidecar)
+}
+
 /// Persist Warble's non-destructive edit recipe next to the source image.
 pub fn write_edits(source: &Path, edits: &PhotoEdits) -> Result<(), String> {
     let _lock = sidecar_write_lock().lock().map_err(|e| e.to_string())?;

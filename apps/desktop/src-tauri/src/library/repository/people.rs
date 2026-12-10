@@ -12,11 +12,23 @@ use rusqlite::{params, Transaction};
 use serde::Serialize;
 
 use super::LibraryRepository;
-use crate::analysis::types::FaceAnalysis;
+use crate::analysis::types::{DetectedFace, FaceAnalysis};
 
 /// Cosine similarity of a face to a person's mean embedding for it to join them.
 /// On LFW this keeps every group pure while splitting fewer than 1% of faces away.
 const MATCH_THRESHOLD: f32 = 0.45;
+/// Faces that are too small, blurry or turned away are stored but not grouped:
+/// their embeddings are unreliable and would split or merge people wrongly.
+/// Rows analysed before these measures existed have none and stay ungrouped.
+fn groupable() -> String {
+    format!(
+        "eye_distance >= {} AND sharpness >= {} AND ABS(yaw) <= {}",
+        DetectedFace::MIN_GROUP_EYE_DISTANCE,
+        DetectedFace::MIN_GROUP_SHARPNESS,
+        DetectedFace::MAX_GROUP_YAW,
+    )
+}
+
 /// Unnamed people seen in a single photo are mostly bystanders; they are listed
 /// once a second photo shows them or when they are named.
 const MIN_UNNAMED_PHOTOS: usize = 2;
@@ -30,6 +42,19 @@ pub struct FaceRef {
     pub y: f32,
     pub w: f32,
     pub h: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PhotoFace {
+    pub id: i64,
+    pub path: String,
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub person_id: Option<i64>,
+    pub person_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -59,16 +84,24 @@ pub(super) fn replace_faces_tx(
                 .collect()
         })
         .unwrap_or_default();
-    let existing: Vec<Vec<u8>> = {
+    type Stored = (Vec<u8>, Option<f32>, Option<f32>, Option<f32>);
+    let existing: Vec<Stored> = {
         let mut statement = tx
-            .prepare("SELECT embedding FROM photo_faces WHERE path = ?1 ORDER BY id")
+            .prepare("SELECT embedding, eye_distance, sharpness, yaw FROM photo_faces WHERE path = ?1 ORDER BY id")
             .map_err(|e| e.to_string())?;
         let rows = statement
-            .query_map(params![path], |row| row.get::<_, Vec<u8>>(0))
+            .query_map(params![path], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))
             .map_err(|e| e.to_string())?;
         rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
     };
-    if existing.len() == new.len() && existing.iter().zip(&new).all(|(old, (_, bytes))| old == bytes) {
+    let unchanged = existing.len() == new.len()
+        && existing.iter().zip(&new).all(|(old, (face, bytes))| {
+            old.0 == *bytes
+                && old.1 == Some(face.eye_distance)
+                && old.2 == Some(face.sharpness)
+                && old.3 == Some(face.yaw)
+        });
+    if unchanged {
         return Ok(());
     }
     tx.execute("DELETE FROM photo_faces WHERE path = ?1", params![path])
@@ -76,8 +109,9 @@ pub(super) fn replace_faces_tx(
     for (face, bytes) in new {
         let [x, y, w, h] = face.bbox;
         tx.execute(
-            "INSERT INTO photo_faces (path, x, y, w, h, score, embedding) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![path, x, y, w, h, face.score, bytes],
+            "INSERT INTO photo_faces (path, x, y, w, h, score, embedding, eye_distance, sharpness, yaw)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![path, x, y, w, h, face.score, bytes, face.eye_distance, face.sharpness, face.yaw],
         )
         .map_err(|e| e.to_string())?;
     }
@@ -134,7 +168,10 @@ impl LibraryRepository {
         self.with_transaction(|tx| {
             let unassigned: Vec<(i64, Vec<f32>)> = {
                 let mut statement = tx
-                    .prepare("SELECT id, embedding FROM photo_faces WHERE person_id IS NULL ORDER BY id")
+                    .prepare(&format!(
+                        "SELECT id, embedding FROM photo_faces WHERE person_id IS NULL AND {} ORDER BY id",
+                        groupable()
+                    ))
                     .map_err(|e| e.to_string())?;
                 let rows = statement
                     .query_map([], |row| Ok((row.get::<_, i64>(0)?, to_floats(&row.get::<_, Vec<u8>>(1)?))))
@@ -196,11 +233,15 @@ impl LibraryRepository {
     /// Whether faces are waiting to be grouped.
     pub fn has_unassigned_faces(&self) -> Result<bool, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
-        conn.query_row("SELECT EXISTS(SELECT 1 FROM photo_faces WHERE person_id IS NULL)", [], |row| row.get(0))
-            .map_err(|e| e.to_string())
+        conn.query_row(
+            &format!("SELECT EXISTS(SELECT 1 FROM photo_faces WHERE person_id IS NULL AND {})", groupable()),
+            [],
+            |row| row.get(0),
+        )
+        .map_err(|e| e.to_string())
     }
 
-    /// People worth listing, named ones first. Hidden photos are left out unless asked for.
+    /// People worth listing, ordered by photo count. Hidden photos are left out unless asked for.
     pub fn people(&self, include_hidden: bool) -> Result<Vec<PersonSummary>, String> {
         let (hidden_photos, hidden_folders) = if include_hidden {
             (HashSet::new(), HashSet::new())
@@ -259,13 +300,125 @@ impl LibraryRepository {
                 })
             })
             .collect();
-        people.sort_by(|a, b| match (&a.name, &b.name) {
-            (Some(x), Some(y)) => x.to_lowercase().cmp(&y.to_lowercase()).then(a.id.cmp(&b.id)),
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (None, None) => b.photo_count.cmp(&a.photo_count).then(a.id.cmp(&b.id)),
+        people.sort_by(|a, b| {
+            match (&a.name, &b.name) {
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (Some(x), Some(y)) => b
+                    .photo_count
+                    .cmp(&a.photo_count)
+                    .then_with(|| x.to_lowercase().cmp(&y.to_lowercase()))
+                    .then(a.id.cmp(&b.id)),
+                (None, None) => b.photo_count.cmp(&a.photo_count).then(a.id.cmp(&b.id)),
+            }
         });
         Ok(people)
+    }
+
+    pub fn photo_faces(&self, path: &str) -> Result<Vec<PhotoFace>, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        let mut statement = conn
+            .prepare(
+                "SELECT f.id, f.path, f.x, f.y, f.w, f.h, f.person_id, p.name
+                 FROM photo_faces f
+                 LEFT JOIN people p ON p.id = f.person_id
+                 WHERE f.path = ?1
+                 ORDER BY f.y, f.x, f.id",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = statement
+            .query_map(params![path], |row| {
+                Ok(PhotoFace {
+                    id: row.get(0)?,
+                    path: row.get(1)?,
+                    x: row.get(2)?,
+                    y: row.get(3)?,
+                    w: row.get(4)?,
+                    h: row.get(5)?,
+                    person_id: row.get(6)?,
+                    person_name: row.get(7)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+    }
+
+    pub fn photo_face(&self, id: i64) -> Result<PhotoFace, String> {
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.query_row(
+            "SELECT f.id, f.path, f.x, f.y, f.w, f.h, f.person_id, p.name
+             FROM photo_faces f
+             LEFT JOIN people p ON p.id = f.person_id
+             WHERE f.id = ?1",
+            params![id],
+            |row| {
+                Ok(PhotoFace {
+                    id: row.get(0)?,
+                    path: row.get(1)?,
+                    x: row.get(2)?,
+                    y: row.get(3)?,
+                    w: row.get(4)?,
+                    h: row.get(5)?,
+                    person_id: row.get(6)?,
+                    person_name: row.get(7)?,
+                })
+            },
+        )
+        .map_err(|e| e.to_string())
+    }
+
+    pub fn delete_photo_face(&self, id: i64) -> Result<(), String> {
+        self.with_transaction(|tx| {
+            let person_id: Option<i64> = tx
+                .query_row(
+                    "SELECT person_id FROM photo_faces WHERE id = ?1",
+                    params![id],
+                    |row| row.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+            tx.execute("DELETE FROM photo_faces WHERE id = ?1", params![id])
+                .map_err(|e| e.to_string())?;
+            if let Some(person_id) = person_id {
+                refresh_person_from_faces_tx(tx, person_id)?;
+            }
+            remove_unnamed_without_faces(tx)
+        })
+    }
+
+    pub fn set_photo_face_person(&self, id: i64, person_id: Option<i64>) -> Result<(), String> {
+        self.with_transaction(|tx| {
+            let previous: Option<i64> = tx
+                .query_row(
+                    "SELECT person_id FROM photo_faces WHERE id = ?1",
+                    params![id],
+                    |row| row.get(0),
+                )
+                .map_err(|e| e.to_string())?;
+            if let Some(target) = person_id {
+                let exists: bool = tx
+                    .query_row(
+                        "SELECT EXISTS(SELECT 1 FROM people WHERE id = ?1)",
+                        params![target],
+                        |row| row.get(0),
+                    )
+                    .map_err(|e| e.to_string())?;
+                if !exists {
+                    return Err("person not found".into());
+                }
+            }
+            tx.execute(
+                "UPDATE photo_faces SET person_id = ?1 WHERE id = ?2",
+                params![person_id, id],
+            )
+            .map_err(|e| e.to_string())?;
+            if let Some(previous) = previous.filter(|previous| Some(*previous) != person_id) {
+                refresh_person_from_faces_tx(tx, previous)?;
+            }
+            if let Some(person_id) = person_id.filter(|person_id| Some(*person_id) != previous) {
+                refresh_person_from_faces_tx(tx, person_id)?;
+            }
+            remove_unnamed_without_faces(tx)
+        })
     }
 
     pub fn person_photo_paths(&self, person_id: i64) -> Result<Vec<String>, String> {
@@ -345,6 +498,34 @@ fn remove_unnamed_without_faces(tx: &Transaction<'_>) -> Result<(), String> {
     Ok(())
 }
 
+fn refresh_person_from_faces_tx(tx: &Transaction<'_>, person_id: i64) -> Result<(), String> {
+    let embeddings: Vec<Vec<f32>> = {
+        let mut statement = tx
+            .prepare("SELECT embedding FROM photo_faces WHERE person_id = ?1")
+            .map_err(|e| e.to_string())?;
+        let rows = statement
+            .query_map(params![person_id], |row| Ok(to_floats(&row.get::<_, Vec<u8>>(0)?)))
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
+    };
+    if embeddings.is_empty() {
+        return Ok(());
+    }
+    let mut centroid = embeddings[0].clone();
+    for embedding in &embeddings[1..] {
+        if embedding.len() != centroid.len() {
+            continue;
+        }
+        centroid.iter_mut().zip(embedding).for_each(|(sum, value)| *sum += value);
+    }
+    tx.execute(
+        "UPDATE people SET centroid = ?1, face_count = ?2 WHERE id = ?3",
+        params![to_bytes(&centroid), embeddings.len() as i64, person_id],
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -373,7 +554,7 @@ mod tests {
             faces: faces
                 .iter()
                 .enumerate()
-                .map(|(i, e)| DetectedFace::new([0.1 * i as f32, 0.1, 0.2, 0.2], 0.9, e))
+                .map(|(i, e)| DetectedFace::new([0.1 * i as f32, 0.1, 0.2, 0.2], 0.9, e).with_quality(60.0, 200.0, 0.1))
                 .collect(),
             ..FaceAnalysis::default()
         });
@@ -397,6 +578,86 @@ mod tests {
         assert!(people.iter().all(|p| p.photo_count == 2 && p.name.is_none()));
         let first = repo.person_photo_paths(people[0].id).unwrap();
         assert_eq!(first.len(), 2);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn orders_named_people_before_unnamed_then_by_number_of_photos() {
+        let (repo, dir) = repository();
+        photo_with_faces(&repo, "root/a.jpg", &[embedding(0, 0.0)]);
+        photo_with_faces(&repo, "root/b.jpg", &[embedding(0, 0.1)]);
+        photo_with_faces(&repo, "root/c.jpg", &[embedding(0, 0.2)]);
+        photo_with_faces(&repo, "root/d.jpg", &[embedding(4, 0.0)]);
+        photo_with_faces(&repo, "root/e.jpg", &[embedding(4, 0.1)]);
+        photo_with_faces(&repo, "root/f.jpg", &[embedding(4, 0.2)]);
+        photo_with_faces(&repo, "root/g.jpg", &[embedding(6, 0.0)]);
+        photo_with_faces(&repo, "root/h.jpg", &[embedding(6, 0.1)]);
+        repo.assign_people().unwrap();
+        let unnamed = repo.people(false).unwrap();
+        let find_with_photo = |path: &str| {
+            unnamed
+                .iter()
+                .find(|person| repo.person_photo_paths(person.id).unwrap().iter().any(|photo| photo == path))
+                .unwrap()
+                .id
+        };
+        let unnamed_person = find_with_photo("root/a.jpg");
+        repo.rename_person(find_with_photo("root/g.jpg"), "Anna").unwrap();
+        repo.rename_person(find_with_photo("root/d.jpg"), "Ben").unwrap();
+
+        let people = repo.people(false).unwrap();
+        assert_eq!(
+            people
+                .iter()
+                .map(|person| (person.name.as_deref(), person.photo_count))
+                .collect::<Vec<_>>(),
+            [(Some("Ben"), 3), (Some("Anna"), 2), (None, 3)],
+        );
+        assert_eq!(people[2].id, unnamed_person);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn detected_faces_can_be_reassigned_and_deleted() {
+        let (repo, dir) = repository();
+        photo_with_faces(
+            &repo,
+            "root/a.jpg",
+            &[embedding(0, 0.0), embedding(4, 0.0)],
+        );
+        photo_with_faces(&repo, "root/b.jpg", &[embedding(0, 0.1)]);
+        photo_with_faces(&repo, "root/c.jpg", &[embedding(4, 0.1)]);
+        repo.assign_people().unwrap();
+        let faces = repo.photo_faces("root/a.jpg").unwrap();
+        assert_eq!(faces.len(), 2);
+        assert!(faces.iter().all(|face| face.person_id.is_some()));
+
+        repo.set_photo_face_person(faces[0].id, faces[1].person_id).unwrap();
+        let reassigned = repo.photo_faces("root/a.jpg").unwrap();
+        assert_eq!(reassigned[0].person_id, reassigned[1].person_id);
+        repo.delete_photo_face(reassigned[0].id).unwrap();
+        assert_eq!(repo.photo_faces("root/a.jpg").unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn tiny_blurry_or_profile_faces_are_not_grouped() {
+        let (repo, dir) = repository();
+        for (path, quality) in [
+            ("root/small.jpg", (20.0, 200.0, 0.0)),
+            ("root/blurry.jpg", (60.0, 5.0, 0.0)),
+            ("root/profile.jpg", (60.0, 200.0, 0.9)),
+        ] {
+            let mut analysis = PhotoAnalysis::default();
+            analysis.faces = Some(FaceAnalysis {
+                faces: vec![DetectedFace::new([0.1, 0.1, 0.2, 0.2], 0.9, &embedding(0, 0.0))
+                    .with_quality(quality.0, quality.1, quality.2)],
+                ..FaceAnalysis::default()
+            });
+            repo.set_photo_analysis(path, &analysis).unwrap();
+        }
+        assert!(!repo.has_unassigned_faces().unwrap());
+        assert!(!repo.assign_people().unwrap());
         let _ = std::fs::remove_dir_all(dir);
     }
 

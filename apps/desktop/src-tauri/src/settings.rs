@@ -42,6 +42,20 @@ pub struct CacheSettings {
     /// Tag photos with objects and scenes in the background. Off by default
     /// because enabling it downloads the analysis models.
     pub photo_analysis_enabled: bool,
+    /// Which analysis stages run while photo analysis is enabled.
+    pub analysis_objects_enabled: bool,
+    pub analysis_scenes_enabled: bool,
+    pub analysis_faces_enabled: bool,
+}
+
+impl CacheSettings {
+    pub fn analysis_features(&self) -> crate::analysis::types::Features {
+        crate::analysis::types::Features {
+            objects: self.analysis_objects_enabled,
+            scenes: self.analysis_scenes_enabled,
+            faces: self.analysis_faces_enabled,
+        }
+    }
 }
 
 impl Default for CacheSettings {
@@ -54,6 +68,9 @@ impl Default for CacheSettings {
             full_image_bitmap_max_entries: DEFAULT_FULL_BITMAP_CACHE_MAX,
             full_resolution_enabled: false,
             photo_analysis_enabled: false,
+            analysis_objects_enabled: true,
+            analysis_scenes_enabled: true,
+            analysis_faces_enabled: true,
         }
     }
 }

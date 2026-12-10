@@ -38,6 +38,7 @@ export class ViewerScene {
     readonly geometry: ViewerGeometry,
     readonly pipeline: ViewerPipeline,
     private readonly overlays: () => readonly Overlay[],
+    private readonly viewportChanged: () => void = () => {},
   ) {}
 
   attach(canvas: HTMLCanvasElement): void {
@@ -100,6 +101,7 @@ export class ViewerScene {
       renderScale: this.quality.scale,
       overlays: image ? this.overlays() : [],
     });
+    this.viewportChanged();
   }
 
   /** Uploads the sources to the GPU ahead of the first edit, when the browser is idle. */
@@ -143,6 +145,20 @@ export class ViewerScene {
   imageRect(): Rect | null {
     const image = this.surface.attached ? this.geometry.image() : null;
     return image ? this.viewport.imageRect(this.surface.size, image.region) : null;
+  }
+
+  /** Projects a rectangle in normalised source-image coordinates into CSS canvas coordinates. */
+  projectImageRect(rect: Rect): Rect | null {
+    const normalized = this.geometry.projectImageRect(rect);
+    const drawn = this.imageRect();
+    if (!normalized || !drawn) return null;
+    const ratio = this.surface.pixelRatio;
+    return {
+      x: (drawn.x + normalized.x * drawn.width) / ratio,
+      y: (drawn.y + normalized.y * drawn.height) / ratio,
+      width: (normalized.width * drawn.width) / ratio,
+      height: (normalized.height * drawn.height) / ratio,
+    };
   }
 
   /** A pointer position in normalised image coordinates, which may lie outside 0..1. */

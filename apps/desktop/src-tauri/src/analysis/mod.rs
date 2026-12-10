@@ -1,11 +1,13 @@
-//! Offline photo analysis: object detection (YOLO) and scene tags plus image
-//! embeddings (CLIP), run through ONNX Runtime.
+//! Offline photo analysis: object detection (YOLO), scene tags plus image
+//! embeddings (CLIP) and faces (YuNet, SFace), each stage switchable on its
+//! own, run through ONNX Runtime.
 //!
 //! Models and the runtime library are downloaded once into the app's local
 //! data directory (see [`assets`]); inference itself never touches the
 //! network. Sessions are created lazily on first use and kept until analysis
 //! is disabled.
 
+pub mod timing;
 pub mod types;
 
 #[cfg(desktop)]
@@ -17,6 +19,8 @@ mod detector;
 #[cfg(desktop)]
 mod engine;
 #[cfg(desktop)]
+mod face_align;
+#[cfg(desktop)]
 mod faces;
 #[cfg(desktop)]
 mod preprocess;
@@ -24,7 +28,7 @@ mod preprocess;
 mod scenes;
 
 #[cfg(desktop)]
-pub use engine::{add_faces, analyze_image, ensure_loaded, init, is_enabled, prepare, set_enabled, status};
+pub use engine::{active_features, analyze, configure, ensure_loaded, init, is_enabled, prepare, status};
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -39,7 +43,8 @@ pub struct AnalysisStatus {
 
 #[cfg(not(desktop))]
 mod unsupported {
-    use super::types::PhotoAnalysis;
+    use super::timing::Timings;
+    use super::types::{Features, PhotoAnalysis};
     use super::AnalysisStatus;
     use crate::tasks::CancelToken;
 
@@ -53,25 +58,28 @@ mod unsupported {
         Err("photo analysis is not available on this device".into())
     }
 
-    pub type FullResolution<'a> = &'a mut dyn FnMut() -> Result<Option<image::RgbImage>, String>;
-
-    pub fn analyze_image(_rgb: &image::RgbImage, _full: FullResolution) -> Result<PhotoAnalysis, String> {
+    pub fn analyze(
+        _existing: Option<PhotoAnalysis>,
+        _rgb: &image::RgbImage,
+        _wanted: Features,
+        _timings: &mut Timings,
+    ) -> Result<PhotoAnalysis, String> {
         Err("photo analysis is not available on this device".into())
     }
 
-    pub fn add_faces(_analysis: &mut PhotoAnalysis, _rgb: &image::RgbImage, _full: FullResolution) -> Result<(), String> {
-        Err("photo analysis is not available on this device".into())
+    pub fn active_features() -> Features {
+        Features::NONE
     }
 
     pub fn ensure_loaded() -> Result<(), String> {
         Err("photo analysis is not available on this device".into())
     }
 
-    pub fn set_enabled(_enabled: bool) {}
+    pub fn configure(_enabled: bool, _features: Features) {}
 
     pub fn is_enabled() -> bool {
         false
     }
 }
 #[cfg(not(desktop))]
-pub use unsupported::{add_faces, analyze_image, ensure_loaded, init, is_enabled, prepare, set_enabled, status};
+pub use unsupported::{active_features, analyze, configure, ensure_loaded, init, is_enabled, prepare, status};

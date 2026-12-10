@@ -20,6 +20,16 @@ export function renderBottombar(view: FullViewController): TemplateResult {
       <button class="menu-trigger" type="button" title="Start slideshow" @click=${() => view.events.slideshowStart()}>
         <pf-icon name="play"></pf-icon> Play
       </button>
+      <button
+        class="menu-trigger"
+        type="button"
+        aria-pressed=${view.faces.visible}
+        title=${view.faces.visible ? "Hide detected faces" : "Show detected faces"}
+        ?disabled=${view.faces.loading || !!view.stage.activeVideoPath || view.stage.presenting}
+        @click=${() => view.faces.toggle()}
+      >
+        <pf-icon name="users"></pf-icon> Faces
+      </button>
     </div>
   `;
 }

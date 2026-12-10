@@ -81,6 +81,9 @@ export class PfImageCanvas extends LitElement {
   @property({ type: Boolean, reflect: true })
   previewOriginal = false;
 
+  @property({ attribute: false })
+  onViewportChange?: () => void;
+
   private readonly viewer = new ImageViewer(this, requireDependencies());
 
   firstUpdated(): void {
@@ -114,6 +117,10 @@ export class PfImageCanvas extends LitElement {
 
   resetView(): void {
     this.viewer.resetView();
+  }
+
+  projectImageRect(rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }) {
+    return this.viewer.projectImageRect(rect);
   }
 
   exportJpeg(options?: JpegExportOptions): Promise<Uint8Array> {

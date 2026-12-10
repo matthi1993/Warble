@@ -35,6 +35,10 @@ export interface SyncTarget {
   token: string;
 }
 
+interface ThumbnailGenerator {
+  render(photo: FavoritePhoto): Promise<Blob>;
+}
+
 /**
  * The phone's copy of the computer's favorites: asks the native plugin to
  * mirror them, reads the result, and renders edited grid thumbnails.
@@ -51,7 +55,7 @@ export class FavoritesController {
   private readonly repository: FavoriteEditRepository;
   private readonly signatures: EditSignatures;
   private readonly store = new ThumbnailStore();
-  private readonly renderer: ThumbnailRenderer;
+  private readonly renderer: ThumbnailGenerator;
   /** id → render key the stored thumbnail belongs to. */
   private readonly thumbnailKeys = new Map<string, string>();
   private current: FavoritesView = {
@@ -70,6 +74,7 @@ export class FavoritesController {
     private readonly native: FavoritesNative = nativeFavorites,
     private readonly storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> | null = globalThis.localStorage ?? null,
     filter: FavoritesFilterStore = new FavoritesFilterStore(),
+    renderer?: ThumbnailGenerator,
   ) {
     this.filter = filter;
     this.current = { ...this.current, ...this.loadStatus() };
@@ -85,7 +90,7 @@ export class FavoritesController {
     };
     this.watchEdits();
     this.viewer = { images: this.images, edits: new EditingEditState(this.editing, this.recipes) };
-    this.renderer = new ThumbnailRenderer(this.recipes, (photo) => this.images.decode(photo));
+    this.renderer = renderer ?? new ThumbnailRenderer(this.recipes, (photo) => this.images.decode(photo));
   }
 
   get view(): FavoritesView { return this.current; }
@@ -192,21 +197,24 @@ export class FavoritesController {
     if (this.rendering || this.paused) return;
     this.rendering = true;
     try {
+      const failed = new Set<string>();
       while (!this.paused && this.editing.post.committed === this.editing.post.settings) {
         const stale = (candidate: FavoritePhoto) =>
-          this.thumbnailKeys.get(candidate.id) !== renderKey(candidate, this.signatures.of(candidate));
+          !failed.has(candidate.id)
+          && this.thumbnailKeys.get(candidate.id) !== renderKey(candidate, this.signatures.of(candidate));
         const photo = this.current.photos.find(stale);
         if (!photo) return;
         const key = renderKey(photo, this.signatures.of(photo));
-        this.thumbnailKeys.set(photo.id, key);
         try {
           const blob = await this.renderer.render(photo);
+          this.thumbnailKeys.set(photo.id, key);
           await this.store.put({ id: photo.id, key, blob }).catch(() => undefined);
           const thumbnails = { ...this.current.thumbnails };
           if (thumbnails[photo.id]) URL.revokeObjectURL(thumbnails[photo.id]);
           thumbnails[photo.id] = URL.createObjectURL(blob);
           this.update({ thumbnails });
         } catch (error) {
+          failed.add(photo.id);
           console.warn(`Could not render a thumbnail for ${photo.name}`, error);
         }
       }

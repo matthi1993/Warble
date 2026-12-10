@@ -14,6 +14,7 @@ import type {
   PersistedPhotoRating,
   PersistedVariantPref,
   Person,
+  PhotoFace,
   Photo,
   PhotoFilterMetadata,
   PhotoFormat,
@@ -180,6 +181,18 @@ export class TauriLibraryBackend implements LibraryBackend {
 
   getPersonPhotos(id: number): Promise<Photo[]> {
     return invoke<Photo[]>("get_person_photos", { id });
+  }
+
+  getPhotoFaces(path: string): Promise<PhotoFace[]> {
+    return invoke<PhotoFace[]>("get_photo_faces", { path });
+  }
+
+  deletePhotoFace(id: number): Promise<void> {
+    return invoke("delete_photo_face", { id });
+  }
+
+  setPhotoFacePerson(id: number, personId: number | null): Promise<void> {
+    return invoke("set_photo_face_person", { id, personId });
   }
 
   onPeopleChanged(listener: () => void): Promise<Unsubscribe> {

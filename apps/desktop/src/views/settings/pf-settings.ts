@@ -70,14 +70,22 @@ export class PfSettings extends LitElement implements SettingsHost {
     (event.shiftKey ? last : first)?.focus();
   }
 
-  private renderToggle(key: keyof CacheSettings, title: string, detail: string) {
+  private renderToggle(key: keyof CacheSettings, title: string, detail: string, parentOff = false) {
     const { saving, loaded, draft } = this.settings;
     return html`<div class="row"><label for=${key}>${title}<small>${detail}</small></label><wa-switch id=${key}
-      ?disabled=${saving || !loaded} .checked=${draft[key] as boolean}
+      ?disabled=${saving || !loaded || parentOff} .checked=${draft[key] as boolean}
       @change=${(event: Event) =>
         this.settings.setBoolean(key, (event.target as HTMLElementTagNameMap["wa-switch"]).checked)}
       aria-label=${title}
     ></wa-switch></div>`;
+  }
+
+  private renderAnalysisStages() {
+    const off = !this.settings.draft.photo_analysis_enabled;
+    return html`
+      ${this.renderToggle("analysis_objects_enabled", "Object detection", "Tag photos with objects such as people, pets and vehicles (about 10 MB).", off)}
+      ${this.renderToggle("analysis_scenes_enabled", "Scene detection", "Tag photos with scenes such as beach or portrait (about 155 MB).", off)}
+      ${this.renderToggle("analysis_faces_enabled", "Face detection", "Find large, clear faces and group them into people (about 39 MB).", off)}`;
   }
 
   private renderAnalysisModels() {
@@ -131,7 +139,8 @@ export class PfSettings extends LitElement implements SettingsHost {
             <div class="heading"><h3>Performance</h3><p class="note">Balance background speed, memory use, and battery life.</p></div>
             ${this.renderSelect("parallel_workers", "Parallel workers", "Thumbnail, image, and metadata tasks. Lower values use less memory; with two or more workers, one stays ready for browsing.", WORKER_COUNTS, "")}
             ${this.renderToggle("full_resolution_enabled", "Full-resolution preview", "Load the original after a pause. Editing uses a fast HD preview; saved variants retain full quality.")}
-            ${this.renderToggle("photo_analysis_enabled", "Photo analysis", "Tag photos with objects and scenes in the background for filtering. Runs offline; the first run downloads about 250 MB of models. Faces are also found and grouped into people.")}
+            ${this.renderToggle("photo_analysis_enabled", "Photo analysis", "Analyse photos in the background. Runs offline; models are downloaded once for the stages you enable.")}
+            ${this.renderAnalysisStages()}
             ${this.renderAnalysisModels()}
           </section>
           </wa-tab-panel>

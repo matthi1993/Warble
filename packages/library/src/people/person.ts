@@ -7,6 +7,13 @@ export interface FaceRef {
   h: number;
 }
 
+/** One detected face in a photo and its current person assignment. */
+export interface PhotoFace extends FaceRef {
+  id: number;
+  personId: number | null;
+  personName: string | null;
+}
+
 /** A group of similar faces; `name` is null until the user names them. */
 export interface Person {
   id: number;

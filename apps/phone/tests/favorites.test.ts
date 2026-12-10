@@ -170,5 +170,50 @@ describe("favorites", () => {
       expect(sync).toHaveBeenCalledTimes(2);
       expect(sync.mock.calls[1][2]).toEqual({ minRating: 5, labels: [] });
     });
+
+    it("renders an already-synced thumbnail without contacting the computer", async () => {
+      const synced = photo("a", "2024-04-02T12:00:00");
+      const sync = vi.fn<FavoritesNative["sync"]>();
+      const native: FavoritesNative = {
+        sync,
+        list: async () => ({ items: [synced], bytes: 123 }),
+        fileUrl: (file) => file,
+      };
+      const render = vi.fn().mockResolvedValue(new Blob(["thumbnail"], { type: "image/jpeg" }));
+      const controller = new FavoritesController(
+        native, null, new FavoritesFilterStore(null), { render },
+      );
+
+      await controller.start();
+      await vi.waitFor(() => expect(render).toHaveBeenCalledWith(synced));
+      await vi.waitFor(() => expect(controller.view.thumbnails.a).toBeTypeOf("string"));
+
+      expect(sync).not.toHaveBeenCalled();
+      expect(controller.view.loaded).toBe(true);
+    });
+
+    it("retries a thumbnail that could not be rendered during the previous local reload", async () => {
+      const synced = photo("a", "2024-04-02T12:00:00");
+      const native: FavoritesNative = {
+        sync: vi.fn(),
+        list: async () => ({ items: [synced], bytes: 123 }),
+        fileUrl: (file) => file,
+      };
+      const render = vi.fn()
+        .mockRejectedValueOnce(new Error("temporarily unavailable"))
+        .mockResolvedValueOnce(new Blob(["thumbnail"], { type: "image/jpeg" }));
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const controller = new FavoritesController(
+        native, null, new FavoritesFilterStore(null), { render },
+      );
+
+      await controller.start();
+      await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
+      await controller.reload();
+      await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(controller.view.thumbnails.a).toBeTypeOf("string"));
+
+      warn.mockRestore();
+    });
   });
 });

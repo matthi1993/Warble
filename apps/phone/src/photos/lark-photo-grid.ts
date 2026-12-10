@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import "@warble/ui/controls/pf-month-scrubber";
 import "@warble/ui/icons/pf-icon";
+import { monthAtTop, type MonthSection } from "@warble/ui/controls/month-scrub-math.ts";
 import { groupByMonth, type FavoritePhoto } from "../favorites/favorite-photo";
 
 /** Month heading text like the computer's grid, for example "March 2025". */
@@ -77,6 +78,10 @@ export class LarkPhotoGrid extends LitElement {
   @property({ type: Boolean }) loaded = false;
   @property({ type: Boolean }) paired = false;
 
+  private readonly locator = {
+    monthAt: (scrollTop: number) => this.monthAt(scrollTop),
+  };
+
   render() {
     if (this.photos.length === 0) return this.renderEmpty();
     const groups = groupByMonth(this.photos);
@@ -97,7 +102,29 @@ export class LarkPhotoGrid extends LitElement {
         </div>
       </section>
     `)}
-    <pf-month-scrubber .scroller=${this.parentElement} .months=${months}></pf-month-scrubber>`;
+    <pf-month-scrubber
+      persistent
+      .scroller=${this.parentElement}
+      .months=${months}
+      .locator=${this.locator}
+    ></pf-month-scrubber>`;
+  }
+
+  /**
+   * The scroll viewport and the month sections live on opposite sides of this
+   * component's shadow root, so the scrubber cannot discover the sections itself.
+   */
+  private monthAt(scrollTop: number): { index: number; progress: number } {
+    const scroller = this.parentElement;
+    if (!scroller) return { index: 0, progress: 0 };
+    const viewportTop = scroller.getBoundingClientRect().top;
+    const sections: MonthSection[] = Array.from(this.renderRoot.querySelectorAll<HTMLElement>("[data-month]"))
+      .map((element) => {
+        const box = element.getBoundingClientRect();
+        const contentTop = box.top - viewportTop + scroller.scrollTop;
+        return { key: element.dataset.month ?? "", top: contentTop - scrollTop, height: box.height };
+      });
+    return monthAtTop(sections) ?? { index: 0, progress: 0 };
   }
 
   private renderEmpty() {

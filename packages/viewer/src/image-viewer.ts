@@ -56,8 +56,15 @@ export class ImageViewer {
     this.edits = new ViewerEdits(host, edits);
     const surface = new ViewerSurface();
     const viewerGeometry = new ViewerGeometry(host, this.sources, this.edits, surface, geometry);
-    this.scene = new ViewerScene(host, surface, this.sources, this.edits, viewerGeometry, pipeline, () =>
-      this.overlays(),
+    this.scene = new ViewerScene(
+      host,
+      surface,
+      this.sources,
+      this.edits,
+      viewerGeometry,
+      pipeline,
+      () => this.overlays(),
+      () => host.onViewportChange?.(),
     );
     this.upgrade = new FullImageUpgrade(host, this.scene, images, this.sources);
     this.loader = new ImageLoader(host, this.scene, images, this.sources, this.upgrade);
@@ -137,6 +144,10 @@ export class ImageViewer {
     this.scene.fit();
     this.scene.viewport.snapToFit();
     this.scene.redraw();
+  }
+
+  projectImageRect(rect: { readonly x: number; readonly y: number; readonly width: number; readonly height: number }) {
+    return this.scene.projectImageRect(rect);
   }
 
   /** Renders the whole edited photo, so zoom, pan and the frame never end up in the file. */

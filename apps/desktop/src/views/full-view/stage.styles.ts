@@ -65,4 +65,61 @@ export const stageStyles = css`
   :host([immersive][controls-hidden]) .fv-rating-overlay {
     visibility: hidden;
   }
+  .face-box {
+    position: absolute;
+    z-index: 13;
+    border: 2px solid #fff;
+    border-radius: 3px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.72), 0 1px 7px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+  }
+  .face-delete,
+  .face-edit {
+    position: absolute;
+    top: 4px;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    padding: 5px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .face-delete { left: 4px; }
+  .face-edit { right: 4px; }
+  .face-delete:hover { background: #a32222; }
+  .face-edit:hover { background: var(--pf-accent, #4a90e2); }
+  .face-name {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    max-width: calc(100% - 8px);
+    padding: 3px 7px;
+    overflow: hidden;
+    border-radius: var(--pf-radius-sm);
+    background: rgba(0, 0, 0, 0.8);
+    color: #fff;
+    font-size: var(--pf-text-xs);
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .face-person-select {
+    position: absolute;
+    z-index: 1;
+    top: 34px;
+    right: 4px;
+    min-width: 150px;
+    max-width: 240px;
+    padding: 5px;
+    border: 1px solid var(--pf-border-strong);
+    border-radius: var(--pf-radius-sm);
+    background: var(--pf-surface);
+    color: var(--pf-text);
+    pointer-events: auto;
+  }
 `;

@@ -1,4 +1,4 @@
-//! Tauri commands for offline photo analysis (object and scene tags).
+//! Tauri commands for offline photo analysis (object, scene and face stages).
 //!
 //! The frontend drives the work in small batches, like the metadata
 //! pipeline: each photo is a background-priority job on the shared task
@@ -11,9 +11,9 @@ use image::ImageFormat;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
-use crate::analysis::{self, types::PhotoTags, AnalysisStatus};
+use crate::analysis::{self, timing::Timings, types::PhotoTags, AnalysisStatus};
 use crate::app_state::AppState;
-use crate::imaging::{full_rgb, hd_image};
+use crate::imaging::hd_image;
 use crate::library::{is_video_extension, LibraryRepository};
 use crate::sidecar;
 use crate::tasks::{self, CancelToken, Priority};
@@ -120,37 +120,41 @@ fn analyze_photo(
     source: &Path,
     cancel: &CancelToken,
 ) -> Result<PhotoTags, String> {
+    let features = analysis::active_features();
     let existing = sidecar::read_analysis(source);
-    if let Some(existing) = existing.as_ref().filter(|analysis| !analysis.needs_faces()) {
-        repo.set_photo_analysis(key, existing)?;
-        return Ok(existing.tags(key.to_string()));
+    // Only the enabled stages this photo has not been through yet.
+    let wanted = existing.as_ref().map_or(features, |analysis| analysis.missing(features));
+    if !wanted.any() {
+        return match existing {
+            Some(existing) => {
+                repo.set_photo_analysis(key, &existing)?;
+                Ok(existing.tags(key.to_string()))
+            }
+            None => Err("no analysis stage is enabled".into()),
+        };
     }
+    let mut timings = Timings::default();
     // The 1920px HD rendition is already EXIF-oriented and handles every
     // supported format (RAW previews, HEIF, …); it may also be disk-cached.
-    let jpeg = hd_image::load_bytes(&source.to_string_lossy(), key, cancel)?;
+    let jpeg = timings.measure("hd", || hd_image::load_bytes(&source.to_string_lossy(), key, cancel))?;
     cancel.check()?;
-    let rgb = image::load_from_memory_with_format(&jpeg, ImageFormat::Jpeg)
-        .map_err(|e| format!("failed to decode analysis image: {e}"))?
-        .to_rgb8();
+    let rgb = timings.measure("decode", || {
+        image::load_from_memory_with_format(&jpeg, ImageFormat::Jpeg)
+            .map(|decoded| decoded.to_rgb8())
+            .map_err(|e| format!("failed to decode analysis image: {e}"))
+    })?;
     cancel.check()?;
-    // Small faces are recognised from the original, which is only decoded when needed.
-    let preview_long_side = rgb.width().max(rgb.height());
-    let mut full_resolution = || full_rgb::load_larger_than(source, key, preview_long_side, cancel);
-    let result = match existing {
-        // Analysed before faces existed: only the face stage is missing.
-        Some(mut analysis) => {
-            analysis::add_faces(&mut analysis, &rgb, &mut full_resolution)?;
-            analysis
-        }
-        None => analysis::analyze_image(&rgb, &mut full_resolution)?,
-    };
+    let result = analysis::analyze(existing, &rgb, wanted, &mut timings)?;
     // A cancelled run must not be stored as finished.
     cancel.check()?;
     // Read-only folders still get indexed; the sidecar is a portable copy.
-    if let Err(error) = sidecar::write_analysis(source, &result) {
-        eprintln!("failed to write analysis sidecar for {key}: {error}");
-    }
-    repo.set_photo_analysis(key, &result)?;
+    timings.measure("sidecar", || {
+        if let Err(error) = sidecar::write_analysis(source, &result) {
+            eprintln!("failed to write analysis sidecar for {key}: {error}");
+        }
+    });
+    timings.measure("index", || repo.set_photo_analysis(key, &result))?;
+    timings.report(key);
     Ok(result.tags(key.to_string()))
 }
 

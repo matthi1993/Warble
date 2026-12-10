@@ -160,7 +160,7 @@ pub fn init_settings_and_caches(app: &tauri::App) {
     thumbnails::set_disk_cache_max_entries(s.thumbnail_disk_max_entries);
     hd_image::set_disk_cache_max_entries(s.hd_image_disk_max_entries);
     full_image::set_memory_cache_capacity(s.full_image_memory_max_entries);
-    crate::analysis::set_enabled(s.photo_analysis_enabled);
+    crate::analysis::configure(s.photo_analysis_enabled, s.analysis_features());
 }
 
 #[cfg(desktop)]

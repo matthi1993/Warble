@@ -3,18 +3,19 @@ import { VIDEO_EXTENSIONS } from "../photo/media-type";
 import type { Photo } from "../photo/photo";
 import type { AnalysisBackend } from "../ports/analysis-backend";
 import type { BackendRequests } from "../ports/backend-requests";
-import type { PhotoTagIndex } from "./photo-tags";
+import type { AnalysisFeatures, PhotoTagIndex } from "./photo-tags";
 
 const BATCH_SIZE = 4;
 const MB = 1024 * 1024;
 
 /**
- * Tags library photos with objects and scenes in the background. Results are
+ * Tags library photos with objects, scenes and faces in the background. Results are
  * persisted by the backend, so each photo is analysed once per model version;
  * the first run downloads the models.
  */
 export class PhotoAnalysisPipeline {
   private isEnabled = false;
+  private features: AnalysisFeatures = { objects: true, scenes: true, faces: true };
   private photos: readonly Photo[] = [];
   /** Photos tried this session that produced no result (unreadable, unsupported). */
   private readonly attempted = new Set<string>();
@@ -65,10 +66,10 @@ export class PhotoAnalysisPipeline {
     );
   }
 
-  /** Not analysed yet, or analysed before the face stage and showing a person. */
+  /** Not analysed yet, or missing a stage that is switched on. */
   private needsAnalysis(path: string): boolean {
     const tags = this.tags.get(path);
-    return !tags || tags.facesPending === true;
+    return !tags || (tags.missingStages ?? []).some((stage) => this.features[stage]);
   }
 
   private changed(): void {
@@ -106,6 +107,18 @@ export class PhotoAnalysisPipeline {
     this.changed();
     if (enabled) this.schedule();
     else this.stop();
+  }
+
+  /** Chooses the stages to run. Photos missing a newly enabled stage are analysed again. */
+  setFeatures(features: AnalysisFeatures): void {
+    const same = (["objects", "scenes", "faces"] as const).every((stage) => features[stage] === this.features[stage]);
+    if (same) return;
+    this.features = { ...features };
+    this.changed();
+    if (!this.isEnabled) return;
+    // The models of a newly enabled stage still have to be downloaded, so restart the run.
+    this.stop();
+    this.schedule();
   }
 
   /** The library's photos; analysis covers all of them, not only the visible ones. */

@@ -26,6 +26,9 @@ function peopleFixture(initial: Person[]) {
       photoRequests.push({ id, answer });
       return answer.promise;
     },
+    getPhotoFaces: async () => [],
+    deletePhotoFace: async () => {},
+    setPhotoFacePerson: async () => {},
     onPeopleChanged: async () => () => {},
   };
   const controller = new PeopleController(fixture.state, backend, fixture.photoList, fixture.sections);

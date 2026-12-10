@@ -8,13 +8,60 @@ use serde::{Deserialize, Serialize};
 pub const ANALYSIS_VERSION: u32 = 1;
 
 /// Bump when the face models or thresholds change so faces are found again.
-pub const FACES_VERSION: u32 = 1;
+pub const FACES_VERSION: u32 = 2;
+
+/// Model ids start with these, so results survive a switch to another size of the same model.
+pub const OBJECT_MODEL_PREFIX: &str = "yolo";
+pub const SCENE_MODEL_PREFIX: &str = "clip";
 
 pub const KIND_OBJECT: &str = "object";
 pub const KIND_SCENE: &str = "scene";
 
 /// Minimum detection score for an object to become a filterable tag.
 pub const OBJECT_TAG_SCORE: f32 = 0.7;
+
+/// The independent analysis stages; also used as a set of stages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Features {
+    pub objects: bool,
+    pub scenes: bool,
+    pub faces: bool,
+}
+
+impl Features {
+    pub const ALL: Self = Self { objects: true, scenes: true, faces: true };
+    pub const NONE: Self = Self { objects: false, scenes: false, faces: false };
+
+    pub fn any(self) -> bool {
+        self.objects || self.scenes || self.faces
+    }
+
+    /// The stages of `self` that are not in `done`.
+    pub fn without(self, done: Self) -> Self {
+        Self {
+            objects: self.objects && !done.objects,
+            scenes: self.scenes && !done.scenes,
+            faces: self.faces && !done.faces,
+        }
+    }
+
+    pub fn names(self) -> Vec<&'static str> {
+        [(self.objects, "objects"), (self.scenes, "scenes"), (self.faces, "faces")]
+            .into_iter()
+            .filter_map(|(on, name)| on.then_some(name))
+            .collect()
+    }
+
+    /// Stages recorded by a stored analysis: its model ids and face stage version.
+    pub fn completed<'a>(models: impl IntoIterator<Item = &'a str>, faces_version: Option<u32>) -> Self {
+        let mut done = Self { faces: faces_version == Some(FACES_VERSION), ..Self::NONE };
+        for model in models {
+            done.objects |= model.starts_with(OBJECT_MODEL_PREFIX);
+            done.scenes |= model.starts_with(SCENE_MODEL_PREFIX);
+        }
+        done
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
@@ -28,7 +75,7 @@ pub struct PhotoAnalysis {
     /// L2-normalised CLIP image embedding: base64 of little-endian `f32`s.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub embedding: Option<String>,
-    /// `None` until the face stage ran; it only runs on photos with a person.
+    /// `None` until the face stage ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub faces: Option<FaceAnalysis>,
 }
@@ -55,12 +102,33 @@ pub struct DetectedFace {
     pub score: f32,
     /// L2-normalised face embedding: base64 of little-endian `f32`s.
     pub embedding: String,
+    /// Distance between the eyes in pixels of the analysed image.
+    #[serde(default)]
+    pub eye_distance: f32,
+    /// Variance of the Laplacian of the aligned face; low means blurry.
+    #[serde(default)]
+    pub sharpness: f32,
+    /// Nose offset from the eye midpoint in eye distances; 0 is frontal, ±1 a profile.
+    #[serde(default)]
+    pub yaw: f32,
 }
 
 impl DetectedFace {
+    /// A face needs at least this many pixels between the eyes to be grouped into a person.
+    pub const MIN_GROUP_EYE_DISTANCE: f32 = 40.0;
+    pub const MIN_GROUP_SHARPNESS: f32 = 100.0;
+    pub const MAX_GROUP_YAW: f32 = 0.45;
+
     pub fn new(bbox: [f32; 4], score: f32, embedding: &[f32]) -> Self {
         let bytes: Vec<u8> = embedding.iter().flat_map(|value| value.to_le_bytes()).collect();
-        Self { bbox, score, embedding: BASE64.encode(bytes) }
+        Self { bbox, score, embedding: BASE64.encode(bytes), eye_distance: 0.0, sharpness: 0.0, yaw: 0.0 }
+    }
+
+    pub fn with_quality(mut self, eye_distance: f32, sharpness: f32, yaw: f32) -> Self {
+        self.eye_distance = eye_distance;
+        self.sharpness = sharpness;
+        self.yaw = yaw;
+        self
     }
 
     pub fn embedding_bytes(&self) -> Option<Vec<u8>> {
@@ -121,19 +189,19 @@ impl PhotoAnalysis {
         rows
     }
 
-    /// Whether YOLO found a person, which is what lets the face stage run.
-    pub fn has_person(&self) -> bool {
-        self.objects.iter().any(|o| o.label == "person" && o.score >= OBJECT_TAG_SCORE)
+    /// Stages this analysis already contains.
+    pub fn completed(&self) -> Features {
+        Features::completed(self.models.iter().map(String::as_str), self.faces.as_ref().map(|f| f.version))
     }
 
-    /// A person is in the photo but the current face stage has not looked at it yet.
-    pub fn needs_faces(&self) -> bool {
-        self.has_person() && self.faces.as_ref().map(|f| f.version) != Some(FACES_VERSION)
+    /// The stages of `wanted` this analysis still lacks.
+    pub fn missing(&self, wanted: Features) -> Features {
+        wanted.without(self.completed())
     }
 
     pub fn tags(&self, path: String) -> PhotoTags {
         let mut tags = PhotoTags {
-            faces_pending: self.needs_faces(),
+            missing_stages: Features::ALL.without(self.completed()).names(),
             path,
             objects: Vec::new(),
             scenes: Vec::new(),
@@ -166,8 +234,9 @@ pub struct PhotoTags {
     pub path: String,
     pub objects: Vec<String>,
     pub scenes: Vec<String>,
-    /// Photos with a person whose faces have not been looked at yet.
-    pub faces_pending: bool,
+    /// Stages (`objects`, `scenes`, `faces`) this photo has not been through yet.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub missing_stages: Vec<&'static str>,
 }
 
 #[cfg(test)]
@@ -189,6 +258,17 @@ mod tests {
         assert_eq!(tags.objects, ["person", "cat"]);
         assert_eq!(tags.scenes, ["beach"]);
         assert_eq!(analysis.tag_rows()[0].2, 0.9);
+    }
+
+    #[test]
+    fn stages_are_derived_from_stored_models_and_face_version() {
+        let mut analysis = PhotoAnalysis { models: vec!["yolo26n@abc".into()], ..PhotoAnalysis::default() };
+        assert_eq!(analysis.missing(Features::ALL), Features { objects: false, scenes: true, faces: true });
+        analysis.models.push("clip-vit-b32-q8@abc".into());
+        analysis.faces = Some(FaceAnalysis::default());
+        assert!(!analysis.missing(Features::ALL).any());
+        analysis.faces = Some(FaceAnalysis { version: FACES_VERSION - 1, ..FaceAnalysis::default() });
+        assert_eq!(analysis.tags("a.jpg".into()).missing_stages, ["faces"]);
     }
 
     #[test]

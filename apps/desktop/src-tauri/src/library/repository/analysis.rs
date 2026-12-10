@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use rusqlite::{params, Connection, Transaction};
 
 use super::{people, LibraryRepository};
-use crate::analysis::types::{PhotoAnalysis, PhotoTags, ANALYSIS_VERSION, FACES_VERSION, KIND_OBJECT};
+use crate::analysis::types::{Features, PhotoAnalysis, PhotoTags, ANALYSIS_VERSION, KIND_OBJECT};
 
 pub(super) fn migrate_to_v15(conn: &Connection) -> Result<(), String> {
     conn.execute_batch(
@@ -70,6 +70,24 @@ pub(super) fn migrate_to_v16(conn: &Connection) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
+pub(super) fn migrate_to_v17(conn: &Connection) -> Result<(), String> {
+    for column in ["eye_distance", "sharpness", "yaw"] {
+        let has_column: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('photo_faces') WHERE name = ?1)",
+                params![column],
+                |row| row.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if !has_column {
+            conn.execute_batch(&format!("ALTER TABLE photo_faces ADD COLUMN {column} REAL;"))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    conn.execute_batch("INSERT OR IGNORE INTO schema_version (version) VALUES (17);")
+        .map_err(|e| e.to_string())
+}
+
 impl LibraryRepository {
     pub fn set_photo_analysis(&self, path: &str, analysis: &PhotoAnalysis) -> Result<(), String> {
         self.with_transaction(|tx| Self::set_photo_analysis_tx(tx, path, analysis))
@@ -125,19 +143,25 @@ impl LibraryRepository {
     pub fn photo_tag_index(&self) -> Result<Vec<PhotoTags>, String> {
         let conn = self.conn.lock().map_err(|e| e.to_string())?;
         let mut photos: HashMap<String, PhotoTags> = HashMap::new();
-        let mut faces_versions: HashMap<String, Option<u32>> = HashMap::new();
         let mut analysed = conn
-            .prepare("SELECT path, faces_version FROM photo_analysis WHERE version = ?1")
+            .prepare("SELECT path, models, faces_version FROM photo_analysis WHERE version = ?1")
             .map_err(|e| e.to_string())?;
         let rows = analysed
-            .query_map(params![ANALYSIS_VERSION], |row| Ok((row.get::<_, String>(0)?, row.get::<_, Option<u32>>(1)?)))
+            .query_map(params![ANALYSIS_VERSION], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?, row.get::<_, Option<u32>>(2)?))
+            })
             .map_err(|e| e.to_string())?;
         for row in rows {
-            let (path, faces_version) = row.map_err(|e| e.to_string())?;
-            faces_versions.insert(path.clone(), faces_version);
+            let (path, models, faces_version) = row.map_err(|e| e.to_string())?;
+            let done = Features::completed(models.split(','), faces_version);
             photos.insert(
                 path.clone(),
-                PhotoTags { path, objects: Vec::new(), scenes: Vec::new(), faces_pending: false },
+                PhotoTags {
+                    path,
+                    objects: Vec::new(),
+                    scenes: Vec::new(),
+                    missing_stages: Features::ALL.without(done).names(),
+                },
             );
         }
         let mut tags = conn
@@ -155,10 +179,6 @@ impl LibraryRepository {
                     photo.scenes.push(tag);
                 }
             }
-        }
-        for photo in photos.values_mut() {
-            let has_person = photo.objects.iter().any(|tag| tag == "person");
-            photo.faces_pending = has_person && faces_versions.get(&photo.path) != Some(&Some(FACES_VERSION));
         }
         Ok(photos.into_values().collect())
     }
@@ -185,6 +205,8 @@ mod tests {
         let index = repo.photo_tag_index().unwrap();
         assert_eq!(index.len(), 1);
         assert_eq!((index[0].objects.as_slice(), index[0].scenes.as_slice()), (&["dog".to_string()][..], &["beach".to_string()][..]));
+        // No model ran for this analysis, so every stage is still to do.
+        assert_eq!(index[0].missing_stages, ["objects", "scenes", "faces"]);
 
         repo.set_photo_analysis(&path, &PhotoAnalysis::default()).unwrap();
         let index = repo.photo_tag_index().unwrap();

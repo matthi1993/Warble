@@ -11,7 +11,7 @@ pub use catalog::{scan_folder_images, scan_root_tree, scan_subtree_tree};
 pub use folder::Folder;
 pub use photo::{is_photo_extension, is_video_extension, parse_variant, Photo};
 pub use portable_path::{make_portable_key, split_portable_key};
-pub use repository::{LibraryRepository, PersonSummary, PhotoSourceState};
+pub use repository::{LibraryRepository, PersonSummary, PhotoFace, PhotoSourceState};
 
 pub use loader::delete_photo_keys;
 pub use loader::enqueue_media_root_scan;

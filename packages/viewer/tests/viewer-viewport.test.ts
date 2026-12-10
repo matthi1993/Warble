@@ -93,6 +93,22 @@ describe("viewer while zooming and panning", () => {
     expect(wheel.defaultPrevented).toBe(true);
     expect(scene.viewport.scale).toBe(0.5);
   });
+
+  it("projects source-image rectangles through the current zoom and pan", () => {
+    const { host, sources, viewer, scene, connect } = createViewer({ width: 1200, height: 800 });
+    sources.setHd("photo", fakeBitmap(1200, 800));
+    host.path = "photo";
+    connect();
+    scene.viewport.scale = 2;
+    scene.viewport.offsetX = 100;
+
+    expect(viewer.projectImageRect({ x: 0.25, y: 0.25, width: 0.5, height: 0.5 })).toEqual({
+      x: 100,
+      y: 0,
+      width: 1200,
+      height: 800,
+    });
+  });
 });
 
 describe("viewer following its container and the screen", () => {

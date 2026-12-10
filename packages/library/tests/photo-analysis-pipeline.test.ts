@@ -89,9 +89,9 @@ describe("PhotoAnalysisPipeline", () => {
     expect(pipeline.isPending("a.jpg")).toBe(false);
   });
 
-  it("analyses photos again whose faces were not looked at when only the earlier stages ran", async () => {
+  it("analyses photos again that miss a stage which is switched on", async () => {
     const { pipeline, batches, tags } = fixture({ supported: true, ready: true, downloadBytes: 0 }, [
-      { path: "old.jpg", objects: ["person"], scenes: [], facesPending: true },
+      { path: "old.jpg", objects: ["person"], scenes: [], missingStages: ["faces"] },
       tagged("landscape.jpg"),
     ]);
     pipeline.sync(photos("old.jpg", "landscape.jpg"));
@@ -100,11 +100,29 @@ describe("PhotoAnalysisPipeline", () => {
     expect(pipeline.isPending("old.jpg")).toBe(true);
     expect(pipeline.isPending("landscape.jpg")).toBe(false);
     expect(batches[0].paths).toEqual(["old.jpg"]);
-    batches[0].answer.resolve([{ path: "old.jpg", objects: ["person"], scenes: [], facesPending: false }]);
+    batches[0].answer.resolve([{ path: "old.jpg", objects: ["person"], scenes: [] }]);
     await settle();
-    expect(tags.get("old.jpg")?.facesPending).toBe(false);
+    expect(tags.get("old.jpg")?.missingStages).toEqual([]);
     expect(pipeline.isPending("old.jpg")).toBe(false);
     expect(batches).toHaveLength(1);
+  });
+
+  it("ignores missing stages that are switched off and picks them up when enabled", async () => {
+    const { pipeline, batches, cancelled } = fixture({ supported: true, ready: true, downloadBytes: 0 }, [
+      { path: "a.jpg", objects: [], scenes: [], missingStages: ["faces"] },
+    ]);
+    pipeline.sync(photos("a.jpg"));
+    pipeline.setFeatures({ objects: true, scenes: true, faces: false });
+    pipeline.setEnabled(true);
+    await settle();
+    expect(pipeline.isPending("a.jpg")).toBe(false);
+    expect(batches).toHaveLength(0);
+
+    pipeline.setFeatures({ objects: true, scenes: true, faces: true });
+    await settle();
+    expect(pipeline.isPending("a.jpg")).toBe(true);
+    expect(batches[0].paths).toEqual(["a.jpg"]);
+    expect(cancelled).toEqual([]);
   });
 
   it("reloads tags restored by a folder sync", async () => {

@@ -18,7 +18,7 @@ export { buildFolderForest, findFolderByPath } from "./folder/folder-tree";
 
 export type { Album } from "./album/album";
 
-export type { FaceRef, Person } from "./people/person";
+export type { FaceRef, Person, PhotoFace } from "./people/person";
 
 export type { ColorLabel, PhotoRating } from "./rating/rating";
 export {
@@ -61,6 +61,8 @@ export { PhotoProcessingPipeline } from "./processing/photo-processing-pipeline"
 
 export {
   PhotoTagIndex,
+  type AnalysisFeatures,
+  type AnalysisStage,
   type PhotoTagEntry,
   type PhotoTagLookup,
   type PhotoTags,

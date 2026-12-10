@@ -54,6 +54,7 @@ function renderImage(view: FullViewController, path: string): TemplateResult {
     .previewOriginal=${compare.showing}
     .editing=${view.canvasEditing}
     .enableFullRes=${view.fullResolutionEnabled}
+    .onViewportChange=${() => view.host.requestUpdate()}
     background=${viewState.backgroundCss}
     @crop-change=${() => editing.canvasCropChanged()}
     @orientation-flip=${() => editing.canvasOrientationFlipped()}
@@ -66,6 +67,64 @@ function renderImage(view: FullViewController, path: string): TemplateResult {
     @image-preview-start=${() => compare.show(true)}
     @image-preview-end=${() => compare.show(false)}
   ></pf-image-canvas>`;
+}
+
+function renderFaces(view: FullViewController): TemplateResult[] {
+  if (!view.faces.visible || view.stage.presenting) return [];
+  const canvas = view.canvas();
+  if (!canvas) return [];
+  return view.faces.faces.flatMap((face) => {
+    const rect = canvas.projectImageRect({ x: face.x, y: face.y, width: face.w, height: face.h });
+    if (!rect) return [];
+    const editing = view.faces.editingFaceId === face.id;
+    const personName = face.personName ?? "Unknown person";
+    return [html`
+      <div
+        class="face-box"
+        style=${`left:${rect.x}px;top:${rect.y}px;width:${rect.width}px;height:${rect.height}px`}
+      >
+        <button
+          class="face-delete"
+          type="button"
+          title="Delete detected face"
+          aria-label="Delete detected face"
+          @click=${(event: MouseEvent) => {
+            event.stopPropagation();
+            void view.faces.remove(face.id);
+          }}
+        ><pf-icon name="trash"></pf-icon></button>
+        <button
+          class="face-edit"
+          type="button"
+          title="Change detected person"
+          aria-label="Change detected person"
+          aria-expanded=${editing}
+          @click=${(event: MouseEvent) => {
+            event.stopPropagation();
+            view.faces.edit(face.id);
+          }}
+        ><pf-icon name="pencil"></pf-icon></button>
+        ${editing
+          ? html`<select
+              class="face-person-select"
+              aria-label="Person"
+              .value=${face.personId === null ? "" : String(face.personId)}
+              @click=${(event: MouseEvent) => event.stopPropagation()}
+              @change=${(event: Event) => {
+                const value = (event.currentTarget as HTMLSelectElement).value;
+                void view.faces.assign(face.id, value ? Number(value) : null);
+              }}
+            >
+              <option value="">Unassigned</option>
+              ${view.faces.people.map((person) => {
+                return html`<option value=${person.id}>${person.name ?? `Unnamed person ${person.id}`}</option>`;
+              })}
+            </select>`
+          : null}
+        <span class="face-name">${personName}</span>
+      </div>
+    `];
+  });
 }
 
 function hideWhenFaded(event: TransitionEvent): void {
@@ -85,6 +144,7 @@ export function renderStage(view: FullViewController, path: string): TemplateRes
           </button>`
         : null}
       ${videoPath ? renderVideo(view, videoPath) : renderImage(view, path)}
+      ${videoPath ? null : renderFaces(view)}
       ${hidden
         ? html`<pf-icon class="hidden-indicator" name="eye-off" title="Hidden"
             aria-label="Hidden"></pf-icon>`

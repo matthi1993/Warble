@@ -15,7 +15,7 @@ use crate::imaging::filter_metadata::PhotoFilterMetadata;
 mod analysis;
 mod people;
 
-pub use people::PersonSummary;
+pub use people::{PersonSummary, PhotoFace};
 
 #[derive(Debug, Clone)]
 pub struct MediaRoot {
@@ -261,6 +261,10 @@ impl LibraryRepository {
 
         if current < 16 {
             analysis::migrate_to_v16(&conn)?;
+        }
+
+        if current < 17 {
+            analysis::migrate_to_v17(&conn)?;
         }
 
         Ok(())

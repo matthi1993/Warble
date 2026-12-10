@@ -9,6 +9,10 @@ export interface CacheSettings {
   full_image_bitmap_max_entries: number;
   full_resolution_enabled: boolean;
   photo_analysis_enabled: boolean;
+  /** Which analysis stages run while photo analysis is on. */
+  analysis_objects_enabled: boolean;
+  analysis_scenes_enabled: boolean;
+  analysis_faces_enabled: boolean;
 }
 
 export interface CacheUsageEntry {
@@ -30,6 +34,9 @@ export const SAFE_CACHE_DEFAULTS: CacheSettings = {
   full_image_bitmap_max_entries: 1,
   full_resolution_enabled: false,
   photo_analysis_enabled: false,
+  analysis_objects_enabled: true,
+  analysis_scenes_enabled: true,
+  analysis_faces_enabled: true,
 };
 
 export class CacheSettingsStore {

@@ -1,14 +1,20 @@
 import { Emitter, type Unsubscribe } from "@warble/core";
 import type { Photo } from "../photo/photo";
 
+/** The independent stages of photo analysis. */
+export type AnalysisStage = "objects" | "scenes" | "faces";
+
+/** Which analysis stages are switched on. */
+export type AnalysisFeatures = Readonly<Record<AnalysisStage, boolean>>;
+
 /** Filterable analysis tags of one photo. */
 export interface PhotoTags {
   /** Detected object classes such as "person" or "dog". */
   readonly objects: readonly string[];
   /** Scene and photo-type tags such as "beach" or "portrait". */
   readonly scenes: readonly string[];
-  /** A person is in the photo but its faces have not been looked at yet. */
-  readonly facesPending?: boolean;
+  /** Stages this photo has not been through yet; absent when it is complete. */
+  readonly missingStages?: readonly AnalysisStage[];
 }
 
 export interface PhotoTagEntry extends PhotoTags {
@@ -50,8 +56,8 @@ export class PhotoTagIndex implements PhotoTagLookup {
 
   update(entries: readonly PhotoTagEntry[]): void {
     if (entries.length === 0) return;
-    for (const { path, objects, scenes, facesPending } of entries) {
-      this.tags.set(path, { objects, scenes, facesPending: facesPending === true });
+    for (const { path, objects, scenes, missingStages } of entries) {
+      this.tags.set(path, { objects, scenes, missingStages: missingStages ?? [] });
     }
     this.changed();
   }
