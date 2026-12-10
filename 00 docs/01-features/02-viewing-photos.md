@@ -14,4 +14,6 @@ Start in [the detail panel](../../apps/desktop/src/views/detail/pf-detail-panel.
 
 The grid loads thumbnails; larger previews arrive when a photo is opened. RAW viewing uses an embedded preview when available. The footer shows active image and library work, while Settings controls parallel workers, preview quality, and cache limits.
 
+When an external drive is disconnected, existing thumbnail and HD disk caches remain available. The viewer keeps a cached thumbnail if no larger preview can be loaded, with a question-mark warning and “Photo can't be found” in the canvas's top-right corner. Without a cached preview, missing photos show a large grey question-mark icon; the viewer also says “Photo can't be found”. Missing videos use the same icon and say “Video can't be found”.
+
 Start in [the image canvas](../../packages/ui/src/viewer/pf-image-canvas.ts) for display. See [Background work](04-background-work.md) for what loads first and [Images and background work](../02-technical/03-images-and-background-work.md) for implementation.

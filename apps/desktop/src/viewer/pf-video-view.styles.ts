@@ -64,4 +64,15 @@ export const videoViewStyles = css`
     background-size: cover;
   }
   .error { color: #ff8080; padding: 1rem; }
+  .missing {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--pf-space-3, 12px);
+    color: var(--pf-text-muted);
+    font-size: var(--pf-text-sm);
+  }
+  .missing pf-icon {
+    font-size: 3rem;
+  }
 `;

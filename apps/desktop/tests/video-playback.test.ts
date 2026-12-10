@@ -25,14 +25,18 @@ function setup(cached: VideoFrame | null = null, preloading: Promise<VideoFrame>
     play: vi.fn().mockResolvedValue(undefined),
     pause: vi.fn(),
   } as unknown as HTMLVideoElement;
+  const sources = {
+    sourceFor: vi.fn(async () => "video:clip.mov"),
+    isAvailable: vi.fn(async () => true),
+  };
   const controller = new VideoPlaybackController(
     view,
     () => video,
-    { sourceFor: async () => "video:clip.mov" },
+    sources,
     { peek: (path) => (path === cached?.path ? cached : null), pending: () => preloading },
     new VideoViewEvents(view),
   );
-  return { controller, video, view };
+  return { controller, video, view, sources };
 }
 
 describe("VideoPlaybackController", () => {
@@ -115,7 +119,28 @@ describe("VideoPlaybackController", () => {
 
     Object.assign(video, { error: { code: 4 } });
     controller.playbackFailed(video);
+    await Promise.resolve();
     expect(controller.error).toBe("This device cannot play the video's codec.");
+  });
+
+  it("reports missing video sources instead of a raw source error", async () => {
+    const { controller, sources } = setup();
+    sources.sourceFor.mockRejectedValueOnce("PHOTO_UNAVAILABLE: media root is unavailable");
+    controller.pathChanged();
+    await Promise.resolve();
+    expect(controller.error).toContain("PHOTO_UNAVAILABLE:");
+  });
+
+  it("distinguishes a disconnected cached video from an unsupported codec", async () => {
+    const { controller, sources, video } = setup({
+      path: "clip.mov", sourceUrl: "video:clip.mov", width: 1080, height: 1920, posterUrl: "blob:poster",
+    });
+    sources.isAvailable.mockResolvedValue(false);
+    controller.pathChanged();
+    Object.assign(video, { error: { code: 4 } });
+    controller.playbackFailed(video);
+    await Promise.resolve();
+    expect(controller.error).toContain("PHOTO_UNAVAILABLE:");
   });
 
   it("takes the first frame from a preload that is still running", async () => {

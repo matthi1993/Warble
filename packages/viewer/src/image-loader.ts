@@ -1,6 +1,7 @@
 import type { FullImageUpgrade } from "./full-image-upgrade";
 import type { ImageDisplay } from "./image-display";
 import type { ImageLoadingPort } from "./image-loading-port";
+import { isPhotoUnavailable } from "./image-loading-port";
 import type { ImageSources } from "./image-sources";
 import type { ViewerSettings } from "./viewer-settings";
 
@@ -15,6 +16,7 @@ export interface ImageLoaderHost extends Pick<ViewerSettings, "path" | "enableFu
 export class ImageLoader {
   status: LoadStatus = "idle";
   errorMessage = "";
+  sourceMissing = false;
   private abort: AbortController | null = null;
 
   constructor(
@@ -26,7 +28,7 @@ export class ImageLoader {
   ) {}
 
   get ready(): boolean {
-    return this.status === "ready" && this.sources.hdPath === this.host.path;
+    return this.status === "ready" && !!this.sources.current;
   }
 
   reload(): void {
@@ -40,6 +42,7 @@ export class ImageLoader {
     this.upgrade.cancel();
     const abort = new AbortController();
     this.abort = abort;
+    this.setSourceMissing(false);
 
     const path = this.host.path;
     if (!path) {
@@ -50,6 +53,7 @@ export class ImageLoader {
     }
     this.setStatus("loading");
     this.sources.keepOnly(path);
+    void this.checkSource(path, abort);
 
     const cached = this.images.cachedHd(path);
     if (cached) {
@@ -62,8 +66,8 @@ export class ImageLoader {
       return;
     }
     this.display.redraw();
-    this.loadThumbnail(path, abort);
-    void this.loadHd(path, abort);
+    const thumbnail = this.loadThumbnail(path, abort);
+    void this.loadHd(path, abort, thumbnail);
     this.upgrade.schedule(path, abort);
   }
 
@@ -82,11 +86,11 @@ export class ImageLoader {
     return false;
   }
 
-  private loadThumbnail(path: string, abort: AbortController): void {
+  private loadThumbnail(path: string, abort: AbortController): Promise<void> {
     const request = this.images.loadThumbnail(path);
     const cancel = () => request.cancel();
     abort.signal.addEventListener("abort", cancel, { once: true });
-    void request.promise
+    return request.promise
       .then((bitmap) => {
         const superseded = abort.signal.aborted || this.host.path !== path || this.sources.hdPath === path;
         if (superseded) {
@@ -102,7 +106,7 @@ export class ImageLoader {
       .finally(() => abort.signal.removeEventListener("abort", cancel));
   }
 
-  private async loadHd(path: string, abort: AbortController): Promise<void> {
+  private async loadHd(path: string, abort: AbortController, thumbnail: Promise<void>): Promise<void> {
     try {
       const bitmap = await this.images.loadHd(path, abort.signal);
       if (abort.signal.aborted || this.host.path !== path) return;
@@ -113,11 +117,34 @@ export class ImageLoader {
       this.display.warmup();
       this.announce("image-ready", path);
     } catch (error) {
+      await thumbnail;
       if (abort.signal.aborted || this.host.path !== path) return;
       console.error("HD preview load failed", error);
+      if (isPhotoUnavailable(error)) this.setSourceMissing(true);
+      if (this.sources.current) {
+        this.setStatus("ready");
+        this.announce("image-ready", path);
+        return;
+      }
       this.setStatus("error", String(error));
       this.announce("image-error", path);
     }
+  }
+
+  private async checkSource(path: string, abort: AbortController): Promise<void> {
+    if (!this.images.sourceAvailable) return;
+    try {
+      const available = await this.images.sourceAvailable(path);
+      if (!available && !abort.signal.aborted && this.host.path === path) this.setSourceMissing(true);
+    } catch (error) {
+      if (!abort.signal.aborted && this.host.path === path) console.warn("Source availability check failed", error);
+    }
+  }
+
+  private setSourceMissing(missing: boolean): void {
+    if (missing === this.sourceMissing) return;
+    this.sourceMissing = missing;
+    this.host.requestUpdate();
   }
 
   private setStatus(status: LoadStatus, errorMessage = ""): void {

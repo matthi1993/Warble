@@ -1,6 +1,7 @@
 import { LitElement, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { VIDEO_EXTENSIONS, VideoSources } from "@warble/media";
+import { isPhotoUnavailable } from "@warble/viewer";
 import { app } from "@app/composition/app";
 import "@app/views/rating/pf-rating-overlay";
 import "@warble/ui/icons/pf-icon";
@@ -83,7 +84,8 @@ export class PfThumbnailCard extends LitElement {
     if (videoUrl) {
       // `muted` must be a property binding: the attribute is not applied to cloned template nodes.
       return html`<video src=${videoUrl} draggable="false" .muted=${true} playsinline preload="auto"
-        @loadeddata=${this.showFirstVideoFrame}></video>`;
+        @loadeddata=${this.showFirstVideoFrame}
+        @error=${() => void this.thumbnail.videoFailed()}></video>`;
     }
     const cachedHd = this.useHd ? app.media.hdImages.get(this.path) : null;
     if (cachedHd) {
@@ -93,8 +95,11 @@ export class PfThumbnailCard extends LitElement {
       return html`<img src=${thumbnailUrl} alt=${this.filename} draggable="false" decoding="async" />`;
     }
     if (error) {
-      return html`<div class="error" title=${error}>
-        <pf-icon name="alert"></pf-icon>
+      const message = isPhotoUnavailable(error)
+        ? VideoSources.isVideo(this.path) ? "Video can't be found" : "Photo can't be found"
+        : error;
+      return html`<div class="error" title=${message} role="img" aria-label=${message}>
+        <pf-icon name="question"></pf-icon>
       </div>`;
     }
     return html`<div class="placeholder">

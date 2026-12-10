@@ -126,6 +126,27 @@ pub fn cached(path: &str) -> Option<Vec<u8>> {
     DISK_CACHE.get()?.get(&cache_key(Path::new(path)))
 }
 
+pub fn cached_offline(path: &Path, size: u64, mtime: u128) -> Option<Vec<u8>> {
+    DISK_CACHE.get()?.get(&fingerprint_key(path, size, mtime))
+}
+
+pub fn contains(path: &Path) -> bool {
+    DISK_CACHE.get().is_some_and(|cache| cache.contains(&cache_key(path)))
+}
+
+pub fn offline_entry(path: &Path, size: u64, mtime: u128) -> Option<()> {
+    DISK_CACHE.get()?.contains(&fingerprint_key(path, size, mtime)).then_some(())
+}
+
+fn fingerprint_key(path: &Path, size: u64, mtime: u128) -> crate::caching::CacheKey {
+    CacheKeyBuilder::new()
+        .with_source_fingerprint(path, size, mtime)
+        .with(TARGET_WIDTH)
+        .with(JPEG_QUALITY)
+        .with(PIPELINE_VERSION)
+        .build()
+}
+
 fn render_from_jpeg_file(
     path: &Path,
     library_key: &str,

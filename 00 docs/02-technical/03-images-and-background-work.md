@@ -29,3 +29,9 @@ Caches avoid repeating work, while the task list reports its progress.
 SQLite stores a normalized metadata index for Days, filters, and sorting. The full EXIF JSON cache remains for detailed metadata. Changed sources invalidate only affected rows.
 
 Memory and disk caches reuse previews. [The task tracker](../../packages/core/src/task-tracker.ts) reports active and recent work but does not schedule it.
+
+Offline preview lookups rebuild the existing disk-cache key using the bound path and the last locally indexed source size and modification time. Source reads still require canonical path validation; online cache lookups always use the current fingerprint.
+
+Thumbnail warmup and photo analysis count only successful photos as completed. Failed photos leave the task incomplete with a failed status, without an immediate retry loop. They are retried on the next library sync; failed analysis remains marked as not analyzed.
+
+Both progress counters use all non-video photos in the library as their total, including photos completed earlier, rather than only the current pending batch. Thumbnail warmup first checks existing disk entries without reading JPEG payloads, so earlier cached thumbnails count even when the cache is full. Reaching the thumbnail cache limit does not shrink that total. The viewer checks original-file availability separately from preview loading, so disk- and memory-cached previews can carry a missing-original warning even when full-resolution loading is disabled.

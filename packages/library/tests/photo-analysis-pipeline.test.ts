@@ -56,8 +56,8 @@ describe("PhotoAnalysisPipeline", () => {
     expect(batches).toHaveLength(0);
   });
 
-  it("reports photos as pending only while enabled, once the saved tags are known and until tried", async () => {
-    const { pipeline, batches } = fixture({ supported: true, ready: true, downloadBytes: 0 }, [tagged("done.jpg")]);
+  it("keeps failed photos pending and retries them on the next sync", async () => {
+    const { pipeline, batches, finished } = fixture({ supported: true, ready: true, downloadBytes: 0 }, [tagged("done.jpg")]);
     let notifications = 0;
     pipeline.subscribe(() => notifications++);
     pipeline.sync(photos("done.jpg", "new.jpg", "bad.jpg", "clip.mov"));
@@ -72,13 +72,35 @@ describe("PhotoAnalysisPipeline", () => {
     await settle();
     batches[0].answer.resolve([tagged("new.jpg")]);
     await settle();
-    // A photo that failed is not retried, so it stops being marked.
     expect(pipeline.isPending("new.jpg")).toBe(false);
-    expect(pipeline.isPending("bad.jpg")).toBe(false);
+    expect(pipeline.isPending("bad.jpg")).toBe(true);
+    expect(finished()[0]).toMatchObject({ status: "failed", completed: 2, total: 3 });
+    expect(batches).toHaveLength(1);
     expect(notifications).toBeGreaterThan(1);
 
+    pipeline.sync(photos("done.jpg", "new.jpg", "bad.jpg", "clip.mov"));
+    await settle();
+    expect(batches[1].paths).toEqual(["bad.jpg"]);
+    batches[1].answer.resolve([tagged("bad.jpg")]);
+    await settle();
+    expect(pipeline.isPending("bad.jpg")).toBe(false);
+    expect(finished()[0]).toMatchObject({ status: "completed", completed: 3, total: 3 });
     pipeline.invalidate(["new.jpg"]);
     expect(pipeline.isPending("new.jpg")).toBe(true);
+  });
+
+  it("includes previously analyzed photos in progress before and during a resumed run", async () => {
+    const { pipeline, batches, finished } = fixture(
+      { supported: true, ready: true, downloadBytes: 0 },
+      [tagged("done.jpg")],
+    );
+    pipeline.sync(photos("done.jpg", "new.jpg", "clip.mov"));
+    pipeline.setEnabled(true);
+    await settle();
+    expect(finished()[0]).toMatchObject({ completed: 1, total: 2, status: "running" });
+    batches[0].answer.resolve([tagged("new.jpg")]);
+    await settle();
+    expect(finished()[0]).toMatchObject({ completed: 2, total: 2, status: "completed" });
   });
 
   it("does not mark photos on devices that cannot run the models", async () => {
@@ -156,7 +178,7 @@ describe("PhotoAnalysisPipeline", () => {
     expect(tags.get("1.jpg")?.objects).toEqual(["person"]);
     expect(batches).toHaveLength(2);
     expect(finished().map((task) => [task.kind, task.status])).toEqual([
-      ["analysis", "completed"],
+      ["analysis", "failed"],
       ["analysis-download", "completed"],
     ]);
   });

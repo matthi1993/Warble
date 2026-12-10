@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FULL_IMAGE_DELAY_MS } from "../src/full-image-upgrade";
-import { fakeBitmap } from "./support/viewer-fakes";
+import { Deferred, fakeBitmap } from "./support/viewer-fakes";
 import { createViewer, installBrowser, settle, uninstallBrowser } from "./support/viewer-harness";
 
 describe("viewer image loading", () => {
@@ -65,10 +65,89 @@ describe("viewer image loading", () => {
     expect(sources.current).toBeNull();
 
     images.hdLoads.get("second")!.reject(new Error("decode failed"));
+    images.thumbnails.get("second")!.reject(new Error("decode failed"));
     await settle();
     expect(viewer.status).toBe("error");
     expect(viewer.errorMessage).toBe("Error: decode failed");
     expect(host.eventTypes()).toEqual(["image-error"]);
+  });
+
+  it.each([true, false])("keeps the thumbnail when HD is unavailable (thumbnail first: %s)", async (thumbnailFirst) => {
+    const { host, images, sources, viewer, connect } = createViewer();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    host.path = "offline";
+    connect();
+    const thumbnail = fakeBitmap(320, 213);
+    if (thumbnailFirst) {
+      images.thumbnails.get("offline")!.resolve(thumbnail);
+      await settle();
+    }
+    images.hdLoads.get("offline")!.reject("PHOTO_UNAVAILABLE: disconnected");
+    await settle();
+    if (!thumbnailFirst) {
+      expect(viewer.status).toBe("loading");
+      images.thumbnails.get("offline")!.resolve(thumbnail);
+      await settle();
+    }
+    expect(sources.current).toBe(thumbnail);
+    expect(viewer.status).toBe("ready");
+    expect(viewer.imageReady).toBe(true);
+    expect(viewer.sourceMissing).toBe(true);
+    expect(viewer.awaitingFirstImage).toBe(false);
+    expect(host.eventTypes()).toEqual(["image-ready"]);
+    vi.advanceTimersByTime(FULL_IMAGE_DELAY_MS);
+    images.fullRequests[0].reject("PHOTO_UNAVAILABLE: disconnected");
+    await settle();
+    expect(sources.current).toBe(thumbnail);
+    expect(viewer.status).toBe("ready");
+    expect(viewer.upgradingToFullResolution).toBe(false);
+  });
+
+  it.each([true, false])("reports missing originals with cached HD previews (memory cached: %s)", async (memoryCached) => {
+    const { host, images, sources, viewer, connect, change } = createViewer();
+    const hd = fakeBitmap(1920, 1280);
+    images.availability.set("offline", false);
+    if (memoryCached) images.hdCache.set("offline", hd);
+    host.path = "offline";
+    host.enableFullRes = false;
+    connect();
+    if (!memoryCached) images.hdLoads.get("offline")!.resolve(hd);
+    await settle();
+    expect(sources.current).toBe(hd);
+    expect(viewer.imageReady).toBe(true);
+    expect(viewer.sourceMissing).toBe(true);
+    images.hdCache.set("online", fakeBitmap(1920, 1280));
+    change({ path: "online" });
+    await settle();
+    expect(viewer.sourceMissing).toBe(false);
+  });
+
+  it("ignores an availability result for a photo that has been replaced", async () => {
+    const { host, images, viewer, connect, change } = createViewer();
+    const availability = new Deferred<boolean>();
+    images.availability.set("first", availability.promise);
+    for (const path of ["first", "second"]) images.hdCache.set(path, fakeBitmap(1920, 1280));
+    host.path = "first";
+    connect();
+    change({ path: "second" });
+    availability.resolve(false);
+    await settle();
+    expect(viewer.sourceMissing).toBe(false);
+  });
+
+  it("reports a missing original when the full-resolution upgrade fails after a cached preview", async () => {
+    const { host, images, sources, viewer, connect } = createViewer();
+    const hd = fakeBitmap(1920, 1280);
+    images.hdCache.set("photo", hd);
+    host.path = "photo";
+    connect();
+    await settle();
+    expect(viewer.sourceMissing).toBe(false);
+    vi.advanceTimersByTime(FULL_IMAGE_DELAY_MS);
+    images.fullRequests[0].reject("PHOTO_UNAVAILABLE: disconnected");
+    await settle();
+    expect(viewer.sourceMissing).toBe(true);
+    expect(sources.current).toBe(hd);
   });
 
   it("turning full resolution on loads the current photo and turning it off cancels the upgrade", async () => {

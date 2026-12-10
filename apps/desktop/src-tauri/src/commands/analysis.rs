@@ -70,11 +70,13 @@ pub async fn analyze_photos(
     state: State<'_, AppState>,
 ) -> Result<Vec<PhotoTags>, String> {
     let repo = state.repository()?;
-    let photos: Vec<(String, PathBuf)> = photo_paths
-        .into_iter()
-        .filter(|key| !is_video(key))
-        .filter_map(|key| state.resolve_library_path(&key).ok().map(|path| (key, path)))
-        .collect();
+    let mut photos: Vec<(String, PathBuf)> = Vec::new();
+    for key in photo_paths.into_iter().filter(|key| !is_video(key)) {
+        match state.resolve_library_path(&key) {
+            Ok(path) => photos.push((key, path)),
+            Err(error) => eprintln!("photo analysis failed for {key}: {error}"),
+        }
+    }
 
     let request = tasks::request_guard(request_id);
     if !photos.is_empty() {

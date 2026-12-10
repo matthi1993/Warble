@@ -95,12 +95,17 @@ export interface FullImageRequest extends Deferred<ImageBitmap> {
 }
 
 export class FakeImages implements ImageLoadingPort {
+  readonly availability = new Map<string, boolean | Promise<boolean>>();
   readonly hdCache = new Map<string, ImageBitmap>();
   readonly fullCache = new Map<string, ImageBitmap>();
   readonly thumbnails = new Map<string, Deferred<ImageBitmap>>();
   readonly hdLoads = new Map<string, Deferred<ImageBitmap>>();
   readonly fullRequests: FullImageRequest[] = [];
   readonly cancelledThumbnails: string[] = [];
+
+  async sourceAvailable(path: string): Promise<boolean> {
+    return this.availability.get(path) ?? true;
+  }
 
   loadThumbnail(path: string): ThumbnailRequest {
     const thumbnail = new Deferred<ImageBitmap>();

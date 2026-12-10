@@ -12,4 +12,8 @@ export class VideoSources {
   sourceFor(path: string): Promise<string> {
     return this.backend.videoSource(path);
   }
+
+  isAvailable(path: string): Promise<boolean> {
+    return this.backend.sourceAvailable(path);
+  }
 }

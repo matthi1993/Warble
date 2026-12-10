@@ -23,6 +23,36 @@ use crate::library::is_video_extension;
 use crate::sidecar::MetadataOverrides;
 use crate::tasks::{self, Priority};
 
+fn offline_preview<T>(
+    state: &AppState,
+    key: &str,
+    lookup: fn(&std::path::Path, u64, u128) -> Option<T>,
+) -> Result<Option<T>, String> {
+    let path = match state.bound_library_path(key) {
+        Ok(path) => path,
+        Err(error) if error.starts_with("PHOTO_UNAVAILABLE:") => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    let Some((size, mtime)) = state.repository()?.photo_cache_fingerprint(key)? else {
+        return Ok(None);
+    };
+    Ok(lookup(&path, size, mtime))
+}
+
+fn source_read_error(path: &str, error: String) -> String {
+    if error != "cancelled" && std::fs::metadata(path).is_err_and(|e| {
+        matches!(e.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory)
+    }) {
+        return format!("PHOTO_UNAVAILABLE: {error}");
+    }
+    error
+}
+
+#[tauri::command]
+pub fn media_source_available(photo_path: String, state: State<'_, AppState>) -> Result<bool, String> {
+    state.source_available(&photo_path)
+}
+
 #[tauri::command]
 pub fn get_video_source(
     photo_path: String,
@@ -39,7 +69,7 @@ pub fn get_video_source(
     }
     let path = state.resolve_library_path(&photo_path)?;
     if !path.is_file() {
-        return Err("Video file is unavailable".into());
+        return Err("PHOTO_UNAVAILABLE: video file is unavailable".into());
     }
     app.asset_protocol_scope()
         .allow_file(&path)
@@ -56,15 +86,20 @@ pub async fn get_thumbnail(
 ) -> Result<Response, String> {
     let priority = priority.unwrap_or(Priority::High);
     let bytes = tasks::run(priority, request_id, move |cancel| {
-        let resolved = app
-            .state::<AppState>()
-            .resolve_library_path(&photo_path)?
-            .to_string_lossy()
-            .into_owned();
+        let state = app.state::<AppState>();
+        let resolved = match state.resolve_library_path(&photo_path) {
+            Ok(path) => path,
+            Err(error) => return offline_preview(&state, &photo_path, |path, size, mtime| {
+                thumbnails::cached_offline(path, size, mtime)
+                    .or_else(|| hd_image::cached_offline(path, size, mtime))
+            })?.ok_or(error),
+        };
+        let resolved = resolved.to_string_lossy().into_owned();
         if let Some(bytes) = thumbnails::cached(&resolved) {
             return Ok(bytes);
         }
         thumbnails::render(&resolved, &photo_path, cancel)
+            .map_err(|error| source_read_error(&resolved, error))
     })
     .await?;
     Ok(Response::new(bytes))
@@ -76,6 +111,41 @@ pub struct ThumbnailWarmupResult {
     processed: usize,
     generated: usize,
     limit_reached: bool,
+    failed_paths: Vec<String>,
+}
+
+/// Find existing thumbnails without reading their JPEG payloads or decoding sources.
+#[tauri::command]
+pub async fn get_cached_thumbnail_paths(
+    app: tauri::AppHandle,
+    photo_paths: Vec<String>,
+    request_id: Option<u64>,
+) -> Result<Vec<String>, String> {
+    tasks::run(Priority::Background, request_id, move |cancel| {
+        cached_thumbnail_paths(&app.state::<AppState>(), photo_paths, cancel)
+    }).await
+}
+
+fn cached_thumbnail_paths(
+    state: &AppState,
+    photo_paths: Vec<String>,
+    cancel: &tasks::CancelToken,
+) -> Result<Vec<String>, String> {
+    let mut cached = Vec::new();
+    for key in photo_paths {
+        cancel.check()?;
+        let exists = match state.resolve_library_path(&key) {
+            Ok(path) => thumbnails::contains(&path),
+            Err(error) if error.starts_with("PHOTO_UNAVAILABLE:") => {
+                offline_preview(state, &key, thumbnails::offline_entry)?.is_some()
+            }
+            Err(error) => return Err(error),
+        };
+        if exists {
+            cached.push(key);
+        }
+    }
+    Ok(cached)
 }
 
 /// Fill missing on-disk thumbnails in a background-priority batch. The batch
@@ -101,6 +171,7 @@ pub async fn warm_thumbnails(
     tasks::run(Priority::Background, request_id, move |cancel| {
         let mut processed = 0;
         let mut generated = 0;
+        let mut failed_paths = Vec::new();
         let state = app.state::<AppState>();
         for key in photos {
             cancel.check()?;
@@ -112,12 +183,18 @@ pub async fn warm_thumbnails(
                     processed,
                     generated,
                     limit_reached: true,
+                    failed_paths,
                 });
             }
             let path = match state.resolve_library_path(&key) {
                 Ok(path) => path,
                 Err(error) => {
+                    if offline_preview(&state, &key, thumbnails::cached_offline)?.is_some() {
+                        processed += 1;
+                        continue;
+                    }
                     eprintln!("thumbnail warmup failed for {key}: {error}");
+                    failed_paths.push(key);
                     processed += 1;
                     continue;
                 }
@@ -130,7 +207,10 @@ pub async fn warm_thumbnails(
             match thumbnails::render(&path, &key, cancel) {
                 Ok(_) => generated += 1,
                 Err(error) if cancel.is_cancelled() => return Err(error),
-                Err(error) => eprintln!("thumbnail warmup failed for {key}: {error}"),
+                Err(error) => {
+                    eprintln!("thumbnail warmup failed for {key}: {error}");
+                    failed_paths.push(key);
+                }
             }
             processed += 1;
         }
@@ -139,6 +219,7 @@ pub async fn warm_thumbnails(
             generated,
             limit_reached: thumbnails::cache_status()
                 .is_some_and(|(count, max)| max == 0 || count >= max),
+            failed_paths,
         })
     })
     .await
@@ -154,6 +235,7 @@ pub async fn get_full_image_bytes(
     let resolved = resolved.to_string_lossy().into_owned();
     let bytes = tasks::run(Priority::Urgent, request_id, move |cancel| {
         full_image::load_bytes(&resolved, cancel)
+            .map_err(|error| source_read_error(&resolved, error))
     })
     .await?;
     Ok(Response::new(bytes))
@@ -166,10 +248,15 @@ pub async fn get_hd_image_bytes(
     priority: Option<Priority>,
     state: State<'_, AppState>,
 ) -> Result<Response, String> {
-    let resolved = state.resolve_library_path(&photo_path)?;
+    let resolved = match state.resolve_library_path(&photo_path) {
+        Ok(path) => path,
+        Err(error) => return offline_preview(&state, &photo_path, hd_image::cached_offline)?
+            .map(Response::new).ok_or(error),
+    };
     let resolved = resolved.to_string_lossy().into_owned();
     let bytes = tasks::run(priority.unwrap_or(Priority::Urgent), request_id, move |cancel| {
         hd_image::load_bytes(&resolved, &photo_path, cancel)
+            .map_err(|error| source_read_error(&resolved, error))
     })
     .await?;
     Ok(Response::new(bytes))
@@ -322,4 +409,86 @@ pub async fn get_photo_filter_metadata(
         result.push(info);
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, sync::Arc, time::UNIX_EPOCH};
+
+    #[test]
+    fn offline_previews_reuse_existing_caches_and_online_changes_invalidate_them() {
+        let temp = std::env::temp_dir().join(format!("warble-offline-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(temp.join("drive")).unwrap();
+        let temp = fs::canonicalize(temp).unwrap();
+        let drive = temp.join("drive");
+        let source = drive.join("photo.jpg");
+        image::RgbImage::from_pixel(32, 24, image::Rgb([120, 40, 20]))
+            .save(&source).unwrap();
+        let state = AppState::default();
+        state.device_storage.init(temp.join("device.json")).unwrap();
+        let repo = Arc::new(crate::library::LibraryRepository::open(&temp.join("library.db")).unwrap());
+        let library_id = repo.library_id().unwrap();
+        state.set_active_library_id(library_id.clone());
+        *state.repository.lock().unwrap() = Some(repo.clone());
+        let root_id = uuid::Uuid::new_v4().to_string();
+        state.device_storage.set_root_binding(&library_id, &root_id, &drive).unwrap();
+        let key = format!("{root_id}/photo.jpg");
+        let meta = fs::metadata(&source).unwrap();
+        let mtime = meta.modified().unwrap().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        repo.set_photo_exif(&key, mtime as i64, meta.len() as i64, 1, "{}").unwrap();
+        assert_eq!(repo.photo_cache_fingerprint(&key).unwrap(), Some((meta.len(), mtime)));
+        thumbnails::init_cache_dir(temp.join("thumbnails"));
+        hd_image::init_cache_dir(temp.join("hd"));
+        thumbnails::set_disk_cache_max_entries(100);
+        hd_image::set_disk_cache_max_entries(100);
+        let request = tasks::request_guard(None);
+        let cancel = request.token();
+        let path = source.to_str().unwrap();
+        let thumbnail = thumbnails::render(path, &key, &cancel).unwrap();
+        let hd = hd_image::load_bytes(path, &key, &cancel).unwrap();
+        assert!(state.source_available(&key).unwrap());
+        let png_source = drive.join("photo.png");
+        image::RgbImage::new(32, 24).save(&png_source).unwrap();
+        let png_key = format!("{root_id}/photo.png");
+        let png_meta = fs::metadata(&png_source).unwrap();
+        let png_mtime = png_meta.modified().unwrap().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+        repo.with_transaction(|tx| {
+            tx.execute(
+                "INSERT INTO photo_source_state (path, image_mtime_ns, image_size) VALUES (?1, ?2, ?3)",
+                rusqlite::params![png_key, png_mtime as i64, png_meta.len() as i64],
+            ).map_err(|e| e.to_string())?;
+            Ok(())
+        }).unwrap();
+        let png_thumbnail = thumbnails::render(png_source.to_str().unwrap(), &png_key, &cancel).unwrap();
+        let inventory = vec![key.clone(), png_key.clone(), format!("{root_id}/uncached.jpg")];
+        assert_eq!(cached_thumbnail_paths(&state, inventory.clone(), &cancel).unwrap(), vec![key.clone(), png_key.clone()]);
+
+        fs::rename(&drive, temp.join("disconnected")).unwrap();
+        assert_eq!(cached_thumbnail_paths(&state, inventory, &cancel).unwrap(), vec![key.clone(), png_key.clone()]);
+        assert!(state.resolve_library_path(&key).unwrap_err().starts_with("PHOTO_UNAVAILABLE:"));
+        assert!(!state.source_available(&key).unwrap());
+        assert_eq!(offline_preview(&state, &key, thumbnails::cached_offline).unwrap(), Some(thumbnail.clone()));
+        assert_eq!(offline_preview(&state, &key, hd_image::cached_offline).unwrap(), Some(hd.clone()));
+        assert_eq!(offline_preview(&state, &png_key, thumbnails::cached_offline).unwrap(), Some(png_thumbnail));
+        assert_eq!(offline_preview(&state, &format!("{root_id}/uncached.jpg"), thumbnails::cached_offline).unwrap(), None);
+        assert!(state.bound_library_path(&format!("{root_id}/../photo.jpg")).is_err());
+        assert!(state.source_available(&format!("{root_id}/../photo.jpg")).is_err());
+        assert!(source_read_error(path, "read failed".into()).starts_with("PHOTO_UNAVAILABLE:"));
+        assert_eq!(source_read_error(path, "cancelled".into()), "cancelled");
+
+        fs::rename(temp.join("disconnected"), &drive).unwrap();
+        image::RgbImage::from_pixel(64, 48, image::Rgb([20, 40, 120]))
+            .save(&source).unwrap();
+        assert!(state.resolve_library_path(&key).is_ok());
+        assert!(state.source_available(&key).unwrap());
+        assert_eq!(source_read_error(path, "decode failed".into()), "decode failed");
+        assert!(thumbnails::cached(path).is_none());
+        assert_ne!(thumbnails::render(path, &key, &cancel).unwrap(), thumbnail);
+        assert_ne!(hd_image::load_bytes(path, &key, &cancel).unwrap(), hd);
+        thumbnails::set_disk_cache_max_entries(0);
+        hd_image::set_disk_cache_max_entries(0);
+        assert!(offline_preview(&state, &key, thumbnails::cached_offline).unwrap().is_none());
+        fs::remove_dir_all(&temp).unwrap();
+    }
 }

@@ -127,6 +127,10 @@ impl DiskCache {
         fs::read(self.path_for(key)).ok()
     }
 
+    pub fn contains(&self, key: &CacheKey) -> bool {
+        self.max_entries() > 0 && self.path_for(key).is_file()
+    }
+
     pub fn put(&self, key: &CacheKey, bytes: &[u8]) -> Result<(), String> {
         if self.max_entries() == 0 {
             return Ok(());
@@ -294,17 +298,24 @@ impl CacheKeyBuilder {
     /// (size + mtime in nanoseconds). The cache entry is automatically
     /// invalidated whenever the underlying file changes.
     pub fn with_source_file(mut self, path: &Path) -> Self {
-        path.to_string_lossy().hash(&mut self.hasher);
         if let Ok(meta) = fs::metadata(path) {
-            meta.len().hash(&mut self.hasher);
             let mtime_ns = meta
                 .modified()
                 .ok()
                 .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
                 .map(|d| d.as_nanos())
                 .unwrap_or(0);
-            mtime_ns.hash(&mut self.hasher);
+            return self.with_source_fingerprint(path, meta.len(), mtime_ns);
         }
+        path.to_string_lossy().hash(&mut self.hasher);
+        self
+    }
+
+    /// Rebuild an existing key from the last indexed identity when the source is offline.
+    pub fn with_source_fingerprint(mut self, path: &Path, size: u64, mtime_ns: u128) -> Self {
+        path.to_string_lossy().hash(&mut self.hasher);
+        size.hash(&mut self.hasher);
+        mtime_ns.hash(&mut self.hasher);
         self
     }
 

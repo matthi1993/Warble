@@ -2,6 +2,8 @@ import { LitElement, html, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { DEFAULT_HYBRID_MAX_ZOOM, imageViewScale } from "@warble/render";
+import { isPhotoUnavailable } from "@warble/viewer";
+import "@warble/ui/icons/pf-icon";
 import { app } from "@app/composition/app";
 import { videoViewStyles } from "./pf-video-view.styles";
 import { VideoControlsController } from "./video-controls-controller";
@@ -132,7 +134,13 @@ export class PfVideoView extends LitElement {
 
   private renderContent() {
     const { error, url, posterUrl, showing } = this.playback;
-    if (error) return html`<span class="error">${error}</span>`;
+    if (error) {
+      return isPhotoUnavailable(error)
+        ? html`<div class="missing" role="status">
+            <pf-icon name="question"></pf-icon><span>Video can't be found</span>
+          </div>`
+        : html`<span class="error">${error}</span>`;
+    }
     if (!url) return html`<span class="loading" role="status" aria-label="Loading video"></span>`;
     const fitted = this.sizing === "fill" || this.fittedWidth > 0;
     // A fresh element per video: a reused one keeps painting the previous video's frame and size.

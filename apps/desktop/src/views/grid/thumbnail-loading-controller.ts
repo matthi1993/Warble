@@ -78,6 +78,20 @@ export class ThumbnailLoadingController {
     if (this.host.path !== this.loadedPath) this.reload();
   }
 
+  async videoFailed(): Promise<void> {
+    const path = this.host.path;
+    this.videoUrl = null;
+    this.error = "Video playback is unavailable on this device.";
+    this.host.requestUpdate();
+    try {
+      await this.videos.sourceFor(path);
+    } catch (error) {
+      if (this.host.path !== path || !this.host.isConnected) return;
+      this.error = String(error);
+      this.host.requestUpdate();
+    }
+  }
+
   private startObserving(): void {
     this.stopObserving();
     const path = this.host.path;

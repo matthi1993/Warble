@@ -1,5 +1,6 @@
 import type { ImageDisplay } from "./image-display";
 import type { ImageLoadingPort } from "./image-loading-port";
+import { isPhotoUnavailable } from "./image-loading-port";
 import type { ImageSources } from "./image-sources";
 import type { ViewerSettings } from "./viewer-settings";
 
@@ -15,6 +16,7 @@ export interface FullImageUpgradeHost extends Pick<ViewerSettings, "path" | "ena
  * full image waits too, so every photo upgrades the same way.
  */
 export class FullImageUpgrade {
+  sourceMissing = false;
   private pending = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private abort: AbortController | null = null;
@@ -31,6 +33,10 @@ export class FullImageUpgrade {
   }
 
   cancel(): void {
+    if (this.sourceMissing) {
+      this.sourceMissing = false;
+      this.host.requestUpdate();
+    }
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -72,7 +78,12 @@ export class FullImageUpgrade {
         if (!abort.signal.aborted && this.host.path === path) this.show(path, bitmap);
       })
       .catch((error) => {
-        if (!abort.signal.aborted) console.warn("full-resolution image load failed", error);
+        if (abort.signal.aborted || this.host.path !== path) return;
+        console.warn("full-resolution image load failed", error);
+        if (isPhotoUnavailable(error)) {
+          this.sourceMissing = true;
+          this.host.requestUpdate();
+        }
       })
       .finally(() => {
         parent.signal.removeEventListener("abort", abortWithParent);

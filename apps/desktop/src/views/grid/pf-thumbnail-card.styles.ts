@@ -110,8 +110,8 @@ export const thumbnailCardStyles = css`
     display: inline-flex;
     align-items: center;
     gap: var(--pf-space-1);
-    font-size: var(--pf-text-xs);
-    color: var(--pf-danger);
+    font-size: 3rem;
+    color: var(--pf-text-muted);
     padding: var(--pf-space-1);
     text-align: center;
   }

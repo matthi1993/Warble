@@ -13,13 +13,14 @@ export class ThumbnailWarmupPipeline {
   private maxEntries = 0;
   private paths: readonly string[] = [];
   private readonly attempted = new Set<string>();
+  private readonly failed = new Set<string>();
   private generation = 0;
   private running = false;
   private requestId: number | null = null;
   private limitReached = false;
 
   constructor(
-    private readonly backend: Pick<ImageBackend, "warmThumbnails">,
+    private readonly backend: Pick<ImageBackend, "warmThumbnails" | "cachedThumbnailPaths">,
     private readonly requests: ImageRequests,
     private readonly tasks: Pick<TaskTracker, "begin">,
   ) {}
@@ -36,11 +37,16 @@ export class ThumbnailWarmupPipeline {
       this.restart();
       return;
     }
-    for (const path of paths) this.attempted.delete(path);
+    for (const path of paths) {
+      this.attempted.delete(path);
+      this.failed.delete(path);
+    }
     this.schedule();
   }
 
   sync(paths: readonly string[]): void {
+    for (const path of this.failed) this.attempted.delete(path);
+    this.failed.clear();
     const next = paths.filter((path) => !VideoSources.isVideo(path));
     const current = new Set(next);
     for (const path of this.attempted) {
@@ -61,6 +67,7 @@ export class ThumbnailWarmupPipeline {
   private restart(): void {
     this.stop();
     this.attempted.clear();
+    this.failed.clear();
     this.limitReached = false;
     if (this.maxEntries > 0) this.schedule();
   }
@@ -75,6 +82,13 @@ export class ThumbnailWarmupPipeline {
     return this.paths.filter((path) => !this.attempted.has(path));
   }
 
+  private progress(): { completed: number; total: number } {
+    return {
+      completed: this.paths.filter((path) => this.attempted.has(path) && !this.failed.has(path)).length,
+      total: this.paths.length,
+    };
+  }
+
   private async run(generation: number): Promise<void> {
     let pending = this.pending();
     if (pending.length === 0) {
@@ -86,12 +100,21 @@ export class ThumbnailWarmupPipeline {
       label: "Generating thumbnails",
       priority: "background",
       target: "Photo library",
-      completed: 0,
-      total: pending.length,
+      ...this.progress(),
     });
     let status: FinishedTaskStatus = "completed";
-    let completed = 0;
     try {
+      const requestId = this.requests.nextRequestId();
+      this.requestId = requestId;
+      const cached = await this.backend.cachedThumbnailPaths(pending, requestId);
+      if (generation !== this.generation) {
+        status = "cancelled";
+        return;
+      }
+      this.requestId = null;
+      for (const path of cached) this.attempted.add(path);
+      task.update(this.progress());
+      pending = this.pending();
       while (pending.length > 0) {
         if (generation !== this.generation) {
           status = "cancelled";
@@ -106,11 +129,9 @@ export class ThumbnailWarmupPipeline {
           for (const path of batch.slice(0, result.processed)) {
             this.attempted.add(path);
           }
-          completed += result.processed;
-          task.update({
-            completed,
-            total: result.limitReached ? completed : completed + Math.max(0, pending.length - batch.length),
-          });
+          for (const path of result.failedPaths) this.failed.add(path);
+          if (result.failedPaths.length > 0) status = "failed";
+          task.update(this.progress());
           if (result.limitReached) {
             this.limitReached = true;
             break;
@@ -129,7 +150,11 @@ export class ThumbnailWarmupPipeline {
         }
         pending = this.pending();
       }
+    } catch (error) {
+      status = generation !== this.generation || isCancellation(error) ? "cancelled" : "failed";
+      if (status === "failed") console.warn("Thumbnail cache lookup failed", error);
     } finally {
+      this.requestId = null;
       task.finish(status);
       this.running = false;
       if (this.maxEntries > 0 && !this.limitReached && generation !== this.generation) this.schedule();

@@ -61,6 +61,30 @@ export const imageCanvasStyles = css`
   .status.error {
     color: #ff8080;
   }
+  .status.missing {
+    flex-direction: column;
+    gap: var(--pf-space-3, 12px);
+  }
+  .missing pf-icon {
+    font-size: 3rem;
+  }
+  .source-warning {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    gap: var(--pf-space-2, 8px);
+    padding: 8px 12px;
+    border-radius: 6px;
+    color: #a3a3a3;
+    background: rgba(0, 0, 0, 0.75);
+    font-size: var(--pf-text-sm);
+    pointer-events: none;
+  }
+  .source-warning pf-icon {
+    font-size: 1.5rem;
+  }
   .loading-spinner {
     position: absolute;
     left: 12px;

@@ -26,7 +26,7 @@ export class VideoPlaybackController {
   constructor(
     private readonly view: VideoViewHost,
     private readonly video: VideoLookup,
-    private readonly sources: Pick<VideoSources, "sourceFor">,
+    private readonly sources: Pick<VideoSources, "sourceFor" | "isAvailable">,
     private readonly frames: Pick<VideoFrames, "peek" | "pending">,
     private readonly events: VideoViewEvents,
   ) {}
@@ -85,7 +85,7 @@ export class VideoPlaybackController {
     if (!video) return false;
     if (video.paused) {
       void video.play().catch((error) => {
-        if (!isAbort(error)) this.fail("Video playback is unavailable on this device.");
+        if (!isAbort(error)) void this.reportPlaybackFailure(video, "Video playback is unavailable on this device.");
       });
     } else {
       video.pause();
@@ -96,8 +96,7 @@ export class VideoPlaybackController {
   /** Errors of a video that was already replaced, or whose load was cancelled by skipping on, are not failures. */
   playbackFailed(video: HTMLVideoElement): void {
     if (video !== this.video() || video.error?.code === MEDIA_ERR_ABORTED) return;
-    this.fail("This device cannot play the video's codec.");
-    if (this.view.presenting) this.events.presentation("video-error");
+    void this.reportPlaybackFailure(video);
   }
 
   /** Starts each newly loaded video when autoplay is enabled. */
@@ -127,9 +126,27 @@ export class VideoPlaybackController {
       this.view.requestUpdate();
     } catch (error) {
       if (!current()) return;
+      console.warn("Video source load failed", error);
       this.fail(String(error));
       if (this.view.presenting) this.events.presentation("video-error");
     }
+  }
+
+  private async reportPlaybackFailure(
+    video: HTMLVideoElement,
+    fallback = "This device cannot play the video's codec.",
+  ): Promise<void> {
+    const path = this.view.path;
+    if (!path) return;
+    let message = fallback;
+    try {
+      if (!(await this.sources.isAvailable(path))) message = "PHOTO_UNAVAILABLE: video can't be found";
+    } catch (error) {
+      console.warn("Video availability check failed", error);
+    }
+    if (this.view.path !== path || !this.view.isConnected || video !== this.video()) return;
+    this.fail(message);
+    if (this.view.presenting) this.events.presentation("video-error");
   }
 
   /** A preload still running for this video gives its first frame and size sooner than the view's own load. */
@@ -159,8 +176,7 @@ export class VideoPlaybackController {
         await video.play();
       } catch (retryError) {
         if (isAbort(retryError) || !stillWanted()) return;
-        this.fail("Video autoplay is unavailable on this device.");
-        if (this.view.presenting) this.events.presentation("video-error");
+        await this.reportPlaybackFailure(video, "Video autoplay is unavailable on this device.");
       }
     }
   }

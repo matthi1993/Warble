@@ -5,6 +5,10 @@ import type { ImageLoadingPort, ThumbnailRequest } from "@warble/viewer";
 export class MediaImageLoading implements ImageLoadingPort {
   constructor(private readonly media: MediaServices) {}
 
+  sourceAvailable(path: string): Promise<boolean> {
+    return this.media.backend.sourceAvailable(path);
+  }
+
   loadThumbnail(path: string): ThumbnailRequest {
     const handle = this.media.thumbnails.request(path, "urgent");
     return {

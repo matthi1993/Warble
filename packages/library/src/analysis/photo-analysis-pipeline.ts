@@ -51,9 +51,9 @@ export class PhotoAnalysisPipeline {
   }
 
   /**
-   * Whether analysis is on and still has to look at this photo. Photos that
-   * cannot be analysed (videos, unreadable files) and devices without model
-   * support never count as pending.
+   * Whether analysis is on and still has to look at this photo. Failed photos
+   * remain pending, but are retried only on the next library sync.
+   * Videos and devices without model support never count as pending.
    */
   isPending(path: string): boolean {
     return (
@@ -61,7 +61,6 @@ export class PhotoAnalysisPipeline {
       this.supported &&
       this.indexLoaded &&
       this.needsAnalysis(path) &&
-      !this.attempted.has(path) &&
       !isVideo(path)
     );
   }
@@ -104,6 +103,7 @@ export class PhotoAnalysisPipeline {
   setEnabled(enabled: boolean): void {
     if (enabled === this.isEnabled) return;
     this.isEnabled = enabled;
+    if (enabled) this.attempted.clear();
     this.changed();
     if (enabled) this.schedule();
     else this.stop();
@@ -123,6 +123,7 @@ export class PhotoAnalysisPipeline {
 
   /** The library's photos; analysis covers all of them, not only the visible ones. */
   sync(photos: readonly Photo[]): void {
+    this.attempted.clear();
     this.photos = photos;
     void this.loadIndex();
     if (this.isEnabled) this.schedule();
@@ -213,11 +214,9 @@ export class PhotoAnalysisPipeline {
       label: "Analyzing photos",
       priority: "background",
       target: "Photo library",
-      completed: 0,
-      total: pending.length,
+      ...this.progress(),
     });
     let status: FinishedTaskStatus = "completed";
-    let completed = 0;
     while (pending.length > 0) {
       if (generation !== this.generation) {
         status = "cancelled";
@@ -230,7 +229,8 @@ export class PhotoAnalysisPipeline {
         const results = await this.backend.analyzePhotos(batch, requestId);
         if (generation !== this.generation) continue;
         for (const path of batch) this.attempted.add(path);
-        // Photos that failed leave the tag index untouched but are no longer pending.
+        if (results.length < batch.length) status = "failed";
+        // Failed photos remain unanalysed; avoid retrying them in a tight loop.
         if (results.length > 0) this.tags.update(results);
         else this.changed();
       } catch (error) {
@@ -242,11 +242,15 @@ export class PhotoAnalysisPipeline {
       } finally {
         if (this.requestId === requestId) this.requestId = null;
       }
-      completed += batch.length;
       pending = this.pendingPaths();
-      task.update({ completed, total: completed + pending.length });
+      task.update(this.progress());
     }
     task.finish(status);
+  }
+
+  private progress(): { completed: number; total: number } {
+    const photos = this.photos.filter(({ path }) => !isVideo(path));
+    return { completed: photos.filter(({ path }) => !this.needsAnalysis(path)).length, total: photos.length };
   }
 }
 

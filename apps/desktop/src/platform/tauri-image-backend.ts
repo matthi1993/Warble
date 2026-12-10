@@ -12,6 +12,10 @@ export class TauriImageBackend implements ImageBackend {
     return invoke<ThumbnailWarmupResult>("warm_thumbnails", { photoPaths, requestId });
   }
 
+  cachedThumbnailPaths(photoPaths: readonly string[], requestId: number): Promise<string[]> {
+    return invoke<string[]>("get_cached_thumbnail_paths", { photoPaths, requestId });
+  }
+
   hdImageBytes(path: string, requestId: number, priority: TaskPriority): Promise<ArrayBuffer> {
     return invoke<ArrayBuffer>("get_hd_image_bytes", { photoPath: path, requestId, priority });
   }
@@ -30,6 +34,10 @@ export class TauriImageBackend implements ImageBackend {
 
   async videoSource(path: string): Promise<string> {
     return convertFileSrc(await invoke<string>("get_video_source", { photoPath: path }));
+  }
+
+  sourceAvailable(path: string): Promise<boolean> {
+    return invoke<boolean>("media_source_available", { photoPath: path });
   }
 
   onCacheCleared(listener: (cache: ClearedCache) => void): Unsubscribe {

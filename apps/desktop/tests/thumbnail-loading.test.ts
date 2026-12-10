@@ -52,12 +52,24 @@ function loadingHarness(path: string) {
   const videos = { sourceFor: async (videoPath: string) => `video:${videoPath}` };
   const loading = new ThumbnailLoadingController(host as typeof host & Element, thumbnails, videos);
   const settle = () => new Promise((resolve) => setTimeout(resolve));
-  return { loading, observers, requests, cache, released, events, settle };
+  return { loading, observers, requests, cache, released, events, videos, settle };
 }
 
 describe("ThumbnailLoadingController", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it("replaces a failed video poster with the missing-source error when the drive disconnects", async () => {
+    const { loading, observers, videos, settle } = loadingHarness("clip.mov");
+    loading.connect();
+    observers[0].report(true);
+    await settle();
+    expect(loading.videoUrl).toBe("video:clip.mov");
+    vi.spyOn(videos, "sourceFor").mockRejectedValue("PHOTO_UNAVAILABLE: disconnected");
+    await loading.videoFailed();
+    expect(loading.videoUrl).toBeNull();
+    expect(loading.error).toBe("PHOTO_UNAVAILABLE: disconnected");
   });
 
   it("requests with the priority of the card's visibility and cancels when the card scrolls away", async () => {

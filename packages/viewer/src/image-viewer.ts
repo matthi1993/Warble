@@ -114,6 +114,10 @@ export class ImageViewer {
     return this.loader.errorMessage;
   }
 
+  get sourceMissing(): boolean {
+    return this.loader.sourceMissing || this.upgrade.sourceMissing;
+  }
+
   get awaitingFirstImage(): boolean {
     return this.loader.status === "loading" && !this.sources.current;
   }

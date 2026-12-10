@@ -528,6 +528,29 @@ impl LibraryRepository {
         Ok(row)
     }
 
+    /// Last locally indexed source identity, used only to look up offline previews.
+    pub fn photo_cache_fingerprint(&self, path: &str) -> Result<Option<(u64, u128)>, String> {
+        use rusqlite::OptionalExtension;
+        let conn = self.conn.lock().map_err(|e| e.to_string())?;
+        conn.query_row(
+            "SELECT file_size, file_mtime FROM photo_exif WHERE path = ?1
+             UNION ALL
+             SELECT image_size, image_mtime_ns FROM photo_source_state WHERE path = ?1
+             LIMIT 1",
+            params![path],
+            |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+        )
+        .optional()
+        .map_err(|e| e.to_string())?
+        .map(|(size, mtime)| {
+            Ok((
+                u64::try_from(size).map_err(|e| e.to_string())?,
+                u128::try_from(mtime).map_err(|e| e.to_string())?,
+            ))
+        })
+        .transpose()
+    }
+
     /// Upsert the EXIF cache row for `path`. `metadata_json` is the
     /// serialized [`crate::imaging::exif::ExifMetadata`].
     pub fn set_photo_exif(

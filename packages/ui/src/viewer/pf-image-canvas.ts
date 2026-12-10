@@ -3,12 +3,14 @@ import { customElement, property } from "lit/decorators.js";
 import { DEFAULT_HYBRID_MAX_ZOOM, type CropFrame, type ImageSizing, type ImageSmoothingQuality } from "@warble/render";
 import {
   ImageViewer,
+  isPhotoUnavailable,
   type ChangedSettings,
   type JpegExportOptions,
   type ViewerCursor,
   type ViewerDependencies,
 } from "@warble/viewer";
 import { imageCanvasStyles } from "./pf-image-canvas.styles";
+import "../icons/pf-icon";
 
 export type { CropFrame, ImageSizing, ImageSmoothingQuality } from "@warble/render";
 
@@ -136,10 +138,21 @@ export class PfImageCanvas extends LitElement {
   }
 
   render() {
-    const { status, errorMessage, awaitingFirstImage, upgradingToFullResolution } = this.viewer;
+    const { status, errorMessage, awaitingFirstImage, upgradingToFullResolution, sourceMissing } = this.viewer;
+    const missing = sourceMissing || isPhotoUnavailable(errorMessage);
     return html`
       <canvas></canvas>
-      ${status === "error" ? html`<div class="status error">Failed to load: ${errorMessage}</div>` : null}
+      ${sourceMissing && this.viewer.sources.current
+        ? html`<div class="source-warning" role="status">
+            <pf-icon name="question"></pf-icon><span>Photo can't be found</span>
+          </div>`
+        : null}
+      ${status === "error" && !this.viewer.sources.current
+        ? html`<div class=${missing ? "status missing" : "status error"} role="status">
+            ${missing ? html`<pf-icon name="question"></pf-icon><span>Photo can't be found</span>`
+              : html`Failed to load: ${errorMessage}`}
+          </div>`
+        : null}
       ${awaitingFirstImage ? html`<div class="status">Loading…</div>` : null}
       ${upgradingToFullResolution
         ? html`<div class="loading-spinner" role="status" aria-label="Loading full resolution"></div>`

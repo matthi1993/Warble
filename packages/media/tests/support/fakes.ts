@@ -23,8 +23,13 @@ export class FakeImageBackend implements ImageBackend {
     processed: number;
     generated: number;
     limitReached: boolean;
+    failedPaths: string[];
   }> {
-    return { processed: paths.length, generated: paths.length, limitReached: false };
+    return { processed: paths.length, generated: paths.length, limitReached: false, failedPaths: [] };
+  }
+
+  async cachedThumbnailPaths(): Promise<string[]> {
+    return [];
   }
 
   hdImageBytes(path: string, requestId: number, priority: TaskPriority): Promise<ArrayBuffer> {
@@ -45,6 +50,10 @@ export class FakeImageBackend implements ImageBackend {
 
   async videoSource(path: string): Promise<string> {
     return `asset://${path}`;
+  }
+
+  async sourceAvailable(): Promise<boolean> {
+    return true;
   }
 
   onCacheCleared(listener: (cache: ClearedCache) => void): Unsubscribe {

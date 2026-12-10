@@ -81,6 +81,16 @@ pub fn cache_disk_usage() -> Option<(u64, usize)> {
 
 const JPEG_EXTENSIONS: &[&str] = &["jpg", "jpeg", "jpe", "jfif"];
 
+pub fn cached_offline(path: &Path, size: u64, mtime: u128) -> Option<Vec<u8>> {
+    let key = CacheKeyBuilder::new()
+        .with_source_fingerprint(path, size, mtime)
+        .with(LONG_SIDE_PX)
+        .with(JPEG_QUALITY)
+        .with(PIPELINE_VERSION)
+        .build();
+    DISK_CACHE.get()?.get(&key)
+}
+
 /// Load an HD JPEG (1920px long side) for the photo at `path`. Returns
 /// the encoded JPEG bytes the frontend can hand to `createImageBitmap`.
 ///
