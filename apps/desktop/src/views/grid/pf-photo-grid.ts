@@ -42,9 +42,8 @@ export class PfPhotoGrid extends LitElement {
   @property({ type: Boolean, reflect: true, attribute: "full-view-open" })
   fullViewOpen = false;
 
-  @state()
-  private scroller: HTMLElement | null = null;
-
+  @state() private scroller: HTMLElement | null = null;
+  @state() private hdRevision = 0;
   private readonly virtual = new GridVirtualController(this);
   private readonly layout = new GridLayoutController(this.virtual, (path): PhotoLocation | null =>
     this.grid.months.locate(path),
@@ -58,26 +57,28 @@ export class PfPhotoGrid extends LitElement {
   });
   private scrubMonths: { groups: PhotoMonthGroup[]; months: { key: string; label: string }[] } | null = null;
   private filterOptions: { photos: Photo[]; cameras: string[]; lenses: string[] } | null = null;
+  private unsubscribeHd: (() => void) | null = null;
 
   connectedCallback(): void {
     super.connectedCallback();
     this.grid.connect();
+    this.unsubscribeHd = app.media.hdImages.subscribe(() => { this.hdRevision++; });
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this.grid.disconnect();
+    this.unsubscribeHd?.();
+    this.unsubscribeHd = null;
     this.virtual.detach();
   }
 
   getSelectionPaths(): string[] {
     return this.grid.selection.getSelectionPaths();
   }
-
   getNavigationPhotos(): Photo[] {
     return this.grid.months.ordered;
   }
-
   selectAll(): void {
     this.grid.selection.selectAll();
   }
@@ -103,6 +104,7 @@ export class PfPhotoGrid extends LitElement {
   }
 
   protected updated(changed: PropertyValues<this>): void {
+    if (changed.get("fullViewOpen") === true && !this.fullViewOpen) this.hdRevision++;
     this.grid.hostUpdated({
       photos: changed.has("photos"),
       selectedPath: changed.has("selectedPath"),
@@ -234,6 +236,8 @@ export class PfPhotoGrid extends LitElement {
             .hidden=${photo.hidden ?? false}
             .directHidden=${photo.directHidden ?? false}
             .analysisPending=${this.grid.isAnalysisPending(photo.path)}
+            .useHd=${this.virtual.cellSize >= 280}
+            .hdRevision=${this.hdRevision}
             ?selected=${selection.isSelected(photo.path)}
             .showSelectionCheck=${!this.fullViewOpen}
           ></pf-thumbnail-card>

@@ -28,6 +28,9 @@ export class PfIconButton extends LitElement {
       background: var(--pf-surface-hover);
       color: var(--pf-accent-hover);
     }
+    :host([neutral]) button:hover {
+      color: var(--pf-text);
+    }
     :host([danger]) button {
       color: var(--pf-danger, #d14a4a);
       background: color-mix(in srgb, var(--pf-danger, #d14a4a) 10%, transparent);
@@ -94,6 +97,9 @@ export class PfIconButton extends LitElement {
 
   @property({ type: Boolean, reflect: true })
   loading = false;
+
+  @property({ type: Boolean, reflect: true })
+  neutral = false;
 
   render() {
     return html`<button

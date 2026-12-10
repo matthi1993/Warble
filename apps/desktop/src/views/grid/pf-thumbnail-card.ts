@@ -39,6 +39,12 @@ export class PfThumbnailCard extends LitElement {
   @property({ type: Boolean })
   showSelectionCheck = true;
 
+  @property({ type: Boolean })
+  useHd = false;
+
+  @property({ type: Number })
+  hdRevision = 0;
+
   private readonly thumbnail = new ThumbnailLoadingController(this, app.media.thumbnails, app.media.videos);
   private readonly gestures = new CardGestureController(this);
 
@@ -57,8 +63,13 @@ export class PfThumbnailCard extends LitElement {
     if (changed.has("path")) this.thumbnail.pathChanged();
   }
 
+  protected updated(): void {
+    this.drawCachedHd();
+  }
+
   reload(): void {
     this.thumbnail.reload();
+    this.drawCachedHd();
   }
 
   private showFirstVideoFrame(event: Event): void {
@@ -74,6 +85,10 @@ export class PfThumbnailCard extends LitElement {
       return html`<video src=${videoUrl} draggable="false" .muted=${true} playsinline preload="auto"
         @loadeddata=${this.showFirstVideoFrame}></video>`;
     }
+    const cachedHd = this.useHd ? app.media.hdImages.get(this.path) : null;
+    if (cachedHd) {
+      return html`<canvas class="hd-preview" aria-label=${this.filename}></canvas>`;
+    }
     if (thumbnailUrl) {
       return html`<img src=${thumbnailUrl} alt=${this.filename} draggable="false" decoding="async" />`;
     }
@@ -85,6 +100,20 @@ export class PfThumbnailCard extends LitElement {
     return html`<div class="placeholder">
       <pf-icon name="image"></pf-icon>
     </div>`;
+  }
+
+  private drawCachedHd(): void {
+    if (!this.useHd || VideoSources.isVideo(this.path)) return;
+    const bitmap = app.media.hdImages.get(this.path);
+    const canvas = this.renderRoot.querySelector<HTMLCanvasElement>(".hd-preview");
+    if (!bitmap || !canvas) return;
+    const size = Math.max(1, Math.round(canvas.clientWidth * devicePixelRatio));
+    canvas.width = size;
+    canvas.height = size;
+    const scale = Math.max(size / bitmap.width, size / bitmap.height);
+    const width = bitmap.width * scale;
+    const height = bitmap.height * scale;
+    canvas.getContext("2d")?.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height);
   }
 
   private renderBadge() {

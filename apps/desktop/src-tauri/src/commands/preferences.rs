@@ -189,6 +189,8 @@ pub struct AppView {
     /// Whether the folder sidebar is collapsed.
     #[serde(default)]
     pub sidebar_collapsed: Option<bool>,
+    #[serde(default, rename = "detailCollapsed")]
+    pub detail_collapsed: Option<bool>,
     /// Whether the right-side edit panel is expanded in windowed mode.
     #[serde(default)]
     pub edit_panel_open: Option<bool>,

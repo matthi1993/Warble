@@ -23,6 +23,18 @@ describe("HdImageCache", () => {
     expect(backend.cancelled).toEqual([]);
   });
 
+  it("announces when a requested image becomes available in the cache", async () => {
+    const { backend, decoder, cache } = hdImageCache();
+    const changed: Array<string | null> = [];
+    cache.subscribe((path) => changed.push(path));
+    const load = cache.load("photo.jpg");
+
+    backend.fetches[0].resolve(decoder.encode(new FakeBitmap()));
+    await load;
+
+    expect(changed).toEqual(["photo.jpg"]);
+  });
+
   it("cancelling visible or background HD consumers preserves shared work at the remaining priority", async () => {
     const { backend, decoder, cache } = hdImageCache();
     const backgroundAbort = new AbortController();

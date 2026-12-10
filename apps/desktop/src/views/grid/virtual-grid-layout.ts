@@ -44,6 +44,7 @@ export class VirtualGridLayout {
           this.rows.push({ kind: "photos", group: index, start, end, top, height: cellSize });
           top += cellSize;
         }
+
       }
       top += GROUP_GAP;
       this.groupTops.push(groupTop);

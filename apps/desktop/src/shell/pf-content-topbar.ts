@@ -13,6 +13,7 @@ export class PfContentTopbar extends LitElement {
   @property({ type: Boolean }) detailOpen = false;
   /** Small screens always show the button; wider ones only while the sidebar is collapsed. */
   @property({ type: Boolean, reflect: true }) sidebarCollapsed = false;
+  @property({ type: Boolean, reflect: true }) detailCollapsed = false;
 
   private emit(name: string): void {
     this.dispatchEvent(new CustomEvent(name));
@@ -29,6 +30,10 @@ export class PfContentTopbar extends LitElement {
           ? html`<span class="breadcrumb-separator">›</span><span class="breadcrumb-current">${this.breadcrumb}</span>`
           : null}
         <span class="topbar-spacer"></span>
+        <pf-icon-button class="detail-collapse-button" neutral
+          icon=${this.detailCollapsed ? "panel-right-open" : "panel-right-close"}
+          label=${this.detailCollapsed ? "Show details panel" : "Hide details panel"}
+          @click=${() => this.emit("detail-collapse")}></pf-icon-button>
         ${this.showDetailToggle
           ? html`<button class="detail-toggle" type="button" aria-label="Photo details" aria-expanded=${this.detailOpen}
               @click=${() => this.emit("detail-toggle")}><pf-icon name="info"></pf-icon> Info</button>`

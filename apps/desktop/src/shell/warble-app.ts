@@ -71,6 +71,7 @@ export class WarbleApp extends LitElement {
     if (changes.has("detailOpen")) this.classList.toggle("detail-open", state.detailOpen);
     if (changes.has("mobileSidebarOpen")) this.classList.toggle("mobile-sidebar-open", state.mobileSidebarOpen);
     if (changes.has("sidebarCollapsed")) this.classList.toggle("sidebar-collapsed", state.sidebarCollapsed);
+    if (changes.has("detailCollapsed")) this.classList.toggle("detail-collapsed", state.detailCollapsed);
     if (!changes.has("immersiveView") && !changes.has("fullViewIndex")) return;
     this.classList.toggle("full-view-open", fullViewOpen);
     this.classList.toggle("fs-fullview", state.immersiveView && fullViewOpen);
@@ -155,8 +156,10 @@ export class WarbleApp extends LitElement {
         @toggle-include-subfolders=${() => shell.folderSelection.toggleIncludeSubfolders()}>
         <pf-content-topbar .breadcrumb=${shell.viewModel.breadcrumb}
           ?sidebarCollapsed=${state.sidebarCollapsed}
+          ?detailCollapsed=${state.detailCollapsed}
           .showDetailToggle=${state.selectedPhoto !== null} .detailOpen=${state.detailOpen}
           @sidebar-toggle=${() => shell.panels.toggleSidebar()}
+          @detail-collapse=${() => shell.panels.toggleDetailCollapsed()}
           @detail-toggle=${() => shell.panels.toggleDetail()}></pf-content-topbar>
         ${this.renderContent()}
       </main>

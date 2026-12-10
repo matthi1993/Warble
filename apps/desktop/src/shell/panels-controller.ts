@@ -20,6 +20,10 @@ export class PanelsController {
     this.state.change({ mobileSidebarOpen: false });
   }
 
+  toggleDetailCollapsed(): void {
+    this.state.change({ detailCollapsed: !this.state.detailCollapsed });
+  }
+
   toggleDetail(): void {
     this.state.change({ mobileSidebarOpen: false, detailOpen: !this.state.detailOpen });
   }

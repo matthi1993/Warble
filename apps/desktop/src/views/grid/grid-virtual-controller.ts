@@ -57,6 +57,10 @@ export class GridVirtualController {
     return this.layout.rows.length > 0 ? this.layout.columns : 0;
   }
 
+  get cellSize(): number {
+    return this.columnCount > 0 ? this.layout.cellSize : 0;
+  }
+
   attach(scroller: HTMLElement, content: HTMLElement): void {
     this.detach();
     this.scroller = scroller;

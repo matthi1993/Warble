@@ -1,8 +1,9 @@
 import { html, type TemplateResult } from "lit";
 import {
-  FRAME_COLORS, FRAME_RADII, FRAME_SIZES, HYBRID_RATIOS, colorCss, colorLabel,
+  HYBRID_RATIOS, colorCss, colorLabel,
   type BgColor, type SizingMode, type SmoothingQuality, type ViewState,
 } from "@warble/viewer";
+import { PLAYBACK_DURATIONS } from "./view-settings-controller";
 
 const BACKGROUNDS: readonly BgColor[] = ["black", "grey", "white"];
 const SCALES: ReadonlyArray<{ mode: SizingMode; label: string }> = [
@@ -11,8 +12,6 @@ const SCALES: ReadonlyArray<{ mode: SizingMode; label: string }> = [
   { mode: "hybrid", label: "Hybrid" },
 ];
 const QUALITIES: readonly SmoothingQuality[] = ["low", "medium", "high"];
-
-export type SheetKind = "frame" | "view";
 
 interface Option<T> {
   value: T;
@@ -37,23 +36,12 @@ function group<T>(
 const colorOptions = (colors: readonly BgColor[]) =>
   colors.map((color) => ({ value: color, label: colorLabel(color), swatch: colorCss(color) }));
 
-/**
- * Frame or view options for the viewer's bottom sheet. `customFrame` is true
- * when the photo carries its own frame from the computer, which then wins.
- */
-export function renderSheet(
-  kind: SheetKind, state: ViewState, change: (patch: Partial<ViewState>) => void, customFrame: boolean,
+export function renderViewSheet(
+  state: ViewState,
+  change: (patch: Partial<ViewState>) => void,
+  playbackSeconds: number,
+  setPlaybackSeconds: (seconds: number) => void,
 ): TemplateResult {
-  if (kind === "frame") {
-    return html`
-      ${customFrame ? html`<p class="hint">This photo has its own frame from your computer.</p>` : null}
-      ${group("Size", FRAME_SIZES.map((size) => ({ value: size, label: size === 0 ? "None" : `${size}px` })),
-        state.frameSize, (frameSize) => change({ frameSize }))}
-      ${group("Color", colorOptions(FRAME_COLORS), state.frameColor, (frameColor) => change({ frameColor }))}
-      ${group("Inner corners", FRAME_RADII.map((radius) => ({ value: radius, label: radius === 0 ? "Square" : `${radius}px` })),
-        state.frameRadius, (frameRadius) => change({ frameRadius }))}
-    `;
-  }
   return html`
     ${group("Background", colorOptions(BACKGROUNDS), state.bg, (bg) => change({ bg }))}
     ${group("Scale", SCALES.map(({ mode, label }) => ({ value: mode, label })), state.sizing, (sizing) => change({ sizing }))}
@@ -65,5 +53,7 @@ export function renderSheet(
       state.autoRotate, (autoRotate) => change({ autoRotate }))}
     ${group("Quality", QUALITIES.map((quality) => ({ value: quality, label: quality.charAt(0).toUpperCase() + quality.slice(1) })),
       state.smoothing, (smoothing) => change({ smoothing }))}
+    ${group("Playback", PLAYBACK_DURATIONS.map((seconds) => ({ value: seconds, label: `${seconds}s` })),
+      playbackSeconds, setPlaybackSeconds)}
   `;
 }

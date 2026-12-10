@@ -25,6 +25,10 @@ export const contentTopbarStyles = css`
   }
   .breadcrumb-separator { color: var(--pf-text-subtle); }
   .sidebar-open-button, .detail-toggle { display: none; }
+  .detail-collapse-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
   :host([sidebarcollapsed]) .sidebar-open-button { display: inline-flex; flex: 0 0 auto; }
   .topbar-spacer { flex: 1; }
   .detail-toggle {
@@ -42,6 +46,7 @@ export const contentTopbarStyles = css`
     flex: 0 0 auto;
   }
   @media (max-width: 1080px) {
+    .detail-collapse-button { display: none; }
     .detail-toggle { display: inline-flex; }
   }
   @media (max-width: 700px) {

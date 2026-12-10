@@ -31,6 +31,7 @@ object FavoritesStore {
     private const val TAG = "WarbleFavorites"
     private const val DIR = "favorites"
     private const val INDEX = "index.json"
+    private const val PRESETS = "presets.json"
     private const val SAVE_EVERY = 5
     private const val DOWNLOAD_TIMEOUT_MS = 60_000
     private val ID = Regex("^[0-9a-fA-F]{16}$")
@@ -63,9 +64,10 @@ object FavoritesStore {
         val complete = response.optBoolean("complete", false)
 
         val dir = directory(context).apply { mkdirs() }
+        val presets = if (response.isNull("presets")) null else response.optString("presets")
+        var changed = savePresets(dir, presets)
         val entries = load(dir)
         val current = remote.mapTo(HashSet()) { it.id }
-        var changed = false
         // A list the computer could not finish (library loading, drive offline) never removes anything.
         if (complete && entries.keys.retainAll(current)) changed = true
         val order = remote.map { it.id } + entries.keys.filter { it !in current }
@@ -122,6 +124,10 @@ object FavoritesStore {
         }
         return result
     }
+
+    /** The desktop preset catalog last received during favorites sync. */
+    fun presets(context: Context): String? =
+        runCatching { File(directory(context), PRESETS).takeIf { it.isFile }?.readText() }.getOrNull()
 
     /** Bytes the mirrored photos take on the phone. */
     fun bytes(context: Context): Long =
@@ -184,6 +190,23 @@ object FavoritesStore {
         if (result.status == 401) throw Unauthorized()
         if (result.status !in 200..299) throw IOException("HTTP ${result.status}: ${result.body}")
         return result.body
+    }
+
+    private fun savePresets(dir: File, presets: String?): Boolean {
+        val file = File(dir, PRESETS)
+        val previous = if (file.isFile) file.readText() else null
+        if (previous == presets) return false
+        if (presets == null) {
+            if (file.exists() && !file.delete()) throw IOException("Could not clear presets")
+        } else {
+            val temp = File(dir, "$PRESETS.tmp")
+            temp.writeText(presets)
+            if (!temp.renameTo(file)) {
+                temp.delete()
+                throw IOException("Could not save presets")
+            }
+        }
+        return true
     }
 
     private fun parse(items: JSONArray): List<Remote> {

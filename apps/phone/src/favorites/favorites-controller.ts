@@ -1,7 +1,6 @@
 import { Emitter } from "@warble/core";
-import { EditingContext, RecipeBuilder, ToolRegistry } from "@warble/editing";
+import { EditingContext, RecipeBuilder } from "@warble/editing";
 import { EditingEditState, type ViewerDependencies } from "@warble/viewer";
-import type { EditorServices } from "@warble/ui/editor/index.ts";
 import { nativeFavorites, type FavoritesNative, type FavoritesProgress } from "../platform/favorites";
 import { FavoriteEditRepository } from "./favorite-edit-repository";
 import { FavoriteImages } from "./favorite-images";
@@ -50,8 +49,6 @@ export class FavoritesController {
   readonly recipes: RecipeBuilder;
   readonly viewer: ViewerDependencies;
   readonly filter: FavoritesFilterStore;
-  /** What the edit and style cards need. */
-  readonly editor: EditorServices;
   private readonly repository: FavoriteEditRepository;
   private readonly signatures: EditSignatures;
   private readonly store = new ThumbnailStore();
@@ -69,6 +66,7 @@ export class FavoritesController {
   private running: FavoritesFilter | null = null;
   private paused = false;
   private renderTimer: ReturnType<typeof setTimeout> | undefined;
+  private editingLoaded = false;
 
   constructor(
     private readonly native: FavoritesNative = nativeFavorites,
@@ -79,15 +77,10 @@ export class FavoritesController {
     this.filter = filter;
     this.current = { ...this.current, ...this.loadStatus() };
     this.images = new FavoriteImages((file) => native.fileUrl(file));
-    this.repository = new FavoriteEditRepository(storage);
+    this.repository = new FavoriteEditRepository();
     this.editing = EditingContext.create(this.repository, storage);
     this.recipes = new RecipeBuilder(this.editing);
     this.signatures = new EditSignatures(this.recipes);
-    this.editor = {
-      editing: this.editing,
-      tools: ToolRegistry.standard(),
-      dialogs: { ask: async (text) => globalThis.confirm?.(text) ?? false },
-    };
     this.watchEdits();
     this.viewer = { images: this.images, edits: new EditingEditState(this.editing, this.recipes) };
     this.renderer = renderer ?? new ThumbnailRenderer(this.recipes, (photo) => this.images.decode(photo));
@@ -96,7 +89,6 @@ export class FavoritesController {
   get view(): FavoritesView { return this.current; }
 
   async start(): Promise<void> {
-    await this.editing.load();
     for (const stored of await this.store.all().catch(() => [])) {
       this.thumbnailKeys.set(stored.id, stored.key);
       this.current.thumbnails[stored.id] = URL.createObjectURL(stored.blob);
@@ -145,8 +137,14 @@ export class FavoritesController {
       const stored = await this.native.list();
       const photos = sortFavorites(stored.items);
       this.repository.setPhotos(photos);
+      this.repository.setPresets(stored.presets ?? null);
       this.images.setPhotos(photos);
-      await this.editing.photoEdits.reload();
+      if (this.editingLoaded) {
+        await Promise.all([this.editing.photoEdits.reload(), this.editing.presets.reload()]);
+      } else {
+        await this.editing.load();
+        this.editingLoaded = true;
+      }
       this.update({ photos, loaded: true, thumbnails: this.pruneThumbnails(photos), bytes: stored.bytes });
       void this.renderMissing();
     } catch (error) {

@@ -9,16 +9,25 @@ export const photoViewerStyles = css`
     background: #000;
     color: #fff;
   }
-  :host { --edit-sheet-height: 46vh; }
   pf-image-canvas {
     position: absolute;
     inset: 0;
+  }
+  .slideshow-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: none;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
   }
   .bar {
     position: absolute;
     left: 0;
     right: 0;
     display: flex;
+    z-index: 2;
     background: rgb(0 0 0 / 55%);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
@@ -79,19 +88,10 @@ export const photoViewerStyles = css`
   .sheet {
     display: grid;
     gap: var(--pf-space-4);
-    padding: var(--pf-space-3) var(--pf-space-2) var(--pf-space-4);
-  }
-  :host([sheet-edit]) pf-image-canvas {
-    bottom: calc(var(--edit-sheet-height) + 72px + env(safe-area-inset-bottom));
-  }
-  .sheet.edit {
-    height: var(--edit-sheet-height);
+    max-height: 52vh;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: var(--pf-space-2);
-    border-radius: var(--pf-radius-md);
-    background: var(--pf-surface);
-    color: var(--pf-text);
+    padding: var(--pf-space-3) var(--pf-space-2) var(--pf-space-4);
   }
   .hint { margin: 0; font-size: var(--pf-text-xs); color: rgb(255 255 255 / 65%); }
   .group { display: grid; gap: var(--pf-space-2); }
@@ -114,6 +114,8 @@ export const photoViewerStyles = css`
     font-size: var(--pf-text-sm);
   }
   .options button[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
+  .options.presets button { display: grid; justify-items: start; border-radius: var(--pf-radius-md); }
+  .options.presets small { font-size: 10px; opacity: 0.65; }
   .swatch {
     width: 12px;
     height: 12px;

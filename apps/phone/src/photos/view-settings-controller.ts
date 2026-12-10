@@ -7,17 +7,23 @@ const STORAGE_KEY = "warble-lark-view-v1";
 const COLORS: readonly BgColor[] = ["black", "grey", "white"];
 const SIZINGS: readonly SizingMode[] = ["fit", "fill", "hybrid"];
 const QUALITIES: readonly SmoothingQuality[] = ["low", "medium", "high"];
+const PLAYBACK_KEY = "warble-lark-playback-v1";
+
+export const PLAYBACK_DURATIONS = [3, 5, 10, 20, 60] as const;
 
 /** Frame and view choices for the photo viewer, saved on the phone. */
 export class ViewSettingsController {
   readonly changes = new Emitter<ViewState>();
   private current: ViewState;
+  private playbackDuration = 5;
 
   constructor(private readonly storage: Pick<Storage, "getItem" | "setItem"> = localStorage) {
     this.current = this.load();
+    this.playbackDuration = this.loadPlaybackDuration();
   }
 
   get value(): ViewState { return this.current; }
+  get playbackSeconds(): number { return this.playbackDuration; }
 
   set(patch: Partial<ViewState>): void {
     this.current = { ...this.current, ...patch };
@@ -27,6 +33,26 @@ export class ViewSettingsController {
       console.warn("Could not save view settings", error);
     }
     this.changes.emit(this.current);
+  }
+
+  setPlaybackSeconds(seconds: number): void {
+    if (!PLAYBACK_DURATIONS.includes(seconds as (typeof PLAYBACK_DURATIONS)[number])) return;
+    this.playbackDuration = seconds;
+    try {
+      this.storage.setItem(PLAYBACK_KEY, JSON.stringify(seconds));
+    } catch (error) {
+      console.warn("Could not save playback duration", error);
+    }
+    this.changes.emit(this.current);
+  }
+
+  private loadPlaybackDuration(): number {
+    try {
+      const stored = JSON.parse(this.storage.getItem(PLAYBACK_KEY) ?? "5");
+      return PLAYBACK_DURATIONS.includes(stored) ? stored : 5;
+    } catch {
+      return 5;
+    }
   }
 
   private load(): ViewState {

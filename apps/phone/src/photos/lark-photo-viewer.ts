@@ -1,23 +1,21 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { colorCss, type ViewState } from "@warble/viewer";
-import "@warble/ui/editor/index.ts";
-import type { EditTab } from "@warble/ui/editor/index.ts";
 import "@warble/ui/icons/pf-icon";
 import "@warble/ui/viewer/pf-image-canvas.ts";
 import type { FavoritesController } from "../favorites/favorites-controller";
 import { setStatusBarHidden } from "../platform/status-bar";
 import type { FavoritePhoto } from "../favorites/favorite-photo";
 import { photoViewerStyles } from "./lark-photo-viewer.styles";
-import { PhotoEditSession } from "./photo-edit-session";
 import type { ViewSettingsController } from "./view-settings-controller";
-import { renderSheet, type SheetKind } from "./view-sheet-renderer";
+import { renderViewSheet } from "./view-sheet-renderer";
+import { PhoneSlideshowController } from "./phone-slideshow-controller";
 
 /**
  * Full-screen photo with its edits and frame. Swipe to move between photos,
  * pinch or double-tap to zoom, tap to show or hide the controls.
  */
-type Sheet = SheetKind | "edit";
+type Sheet = "style" | "view";
 
 @customElement("lark-photo-viewer")
 export class LarkPhotoViewer extends LitElement {
@@ -29,28 +27,38 @@ export class LarkPhotoViewer extends LitElement {
   @property({ attribute: false }) settings!: ViewSettingsController;
   @state() private chromeHidden = false;
   @state() private sheet: Sheet | null = null;
-  @state() private editTab: EditTab = "base";
   @state() private showingOriginal = false;
   private unsubscribe: (() => void) | null = null;
-  private session: PhotoEditSession | null = null;
+  private readonly slideshow = new PhoneSlideshowController({
+    count: () => this.photos.length,
+    idAt: (index) => this.photos[index]?.id ?? null,
+    index: () => this.index,
+    imageReady: () => this.canvas()?.imageReady ?? false,
+    navigate: (index) => this.navigate(index),
+    requestUpdate: () => {
+      if (this.slideshow.presenting) {
+        this.sheet = null;
+        this.chromeHidden = true;
+      } else {
+        this.chromeHidden = false;
+      }
+      this.requestUpdate();
+    },
+    overlay: () => this.renderRoot.querySelector(".slideshow-overlay"),
+    source: () => this.canvas()?.shadowRoot?.querySelector("canvas") ?? null,
+    durationSeconds: () => this.settings.playbackSeconds,
+  });
 
   connectedCallback(): void {
     super.connectedCallback();
     this.unsubscribe = this.settings.changes.subscribe(() => this.requestUpdate());
-    this.session = new PhotoEditSession({
-      target: () => this.photos[this.index]?.id ?? null,
-      canvas: () => this.renderRoot.querySelector("pf-image-canvas"),
-      requestUpdate: () => this.requestUpdate(),
-    }, this.favorites.editor, this.settings);
-    this.session.connect();
     this.favorites.setRenderingPaused(true);
     void setStatusBarHidden(true);
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.session?.deactivate();
-    this.session?.disconnect();
+    this.slideshow.stop();
     this.unsubscribe?.();
     this.favorites.setRenderingPaused(false);
     void setStatusBarHidden(false);
@@ -58,17 +66,19 @@ export class LarkPhotoViewer extends LitElement {
 
   /** Android back: closes the sheet first. Returns false when there was nothing to close. */
   back(): boolean {
+    if (this.slideshow.presenting) {
+      this.slideshow.stop();
+      return true;
+    }
     if (!this.sheet) return false;
     this.closeSheet();
     return true;
   }
 
   protected updated(changed: PropertyValues<this>): void {
-    // The sheet decides how much room the photo gets.
-    if ((changed as Map<PropertyKey, unknown>).has("sheet")) this.toggleAttribute("sheet-edit", this.sheet === "edit");
+    if (changed.has("photos")) this.slideshow.stop();
     if (changed.has("index") || changed.has("photos")) {
       this.showingOriginal = false;
-      this.session?.syncFromStore();
       for (const offset of [1, -1]) {
         const neighbour = this.photos[this.index + offset];
         if (neighbour) this.favorites.images.preload(neighbour.id);
@@ -82,34 +92,28 @@ export class LarkPhotoViewer extends LitElement {
     const view = this.settings.value;
     const custom = this.favorites.frameFor(photo.id);
     const frame = custom ?? { size: view.frameSize, color: view.frameColor, radius: view.frameRadius };
-    const session = this.session!;
-    const overrides = session.overrides;
     return html`
       <pf-image-canvas
         .path=${photo.id}
+        ?presenting=${this.slideshow.presenting}
         .frameSize=${frame.size}
         .frameColor=${colorCss(frame.color)}
         .frameRadius=${frame.radius}
-        .sizing=${overrides.sizing ?? view.sizing}
+        .sizing=${view.sizing}
         .hybridMaxZoom=${view.hybridRatio}
         .autoRotate=${view.autoRotate}
         .smoothingQuality=${view.smoothing}
         .enableFullRes=${false}
-        .editing=${this.sheet === "edit"}
-        .cropMode=${overrides.cropMode ?? false}
-        .cropAspect=${overrides.cropAspect ?? null}
-        .rotation=${overrides.rotation ?? 0}
-        ?horizonMode=${overrides.horizonMode ?? false}
-        @crop-change=${() => session.canvasCropChanged()}
-        @orientation-flip=${() => session.canvasOrientationFlipped()}
-        @horizon-line=${(event: CustomEvent<number>) => session.canvasHorizonDrawn(Number(event.detail))}
         .previewOriginal=${this.showingOriginal}
         background=${colorCss(view.bg)}
+        @image-ready=${(event: CustomEvent<{ path: string }>) => this.slideshow.imageReady(event.detail.path)}
+        @image-error=${() => this.slideshow.stop()}
         @image-activate=${() => this.toggleChrome()}
         @image-preview-start=${() => { this.showingOriginal = true; }}
         @image-preview-end=${() => { this.showingOriginal = false; }}
         @image-swipe=${(event: CustomEvent<{ delta: number }>) => this.go(event.detail.delta)}
       ></pf-image-canvas>
+      <canvas class="slideshow-overlay" aria-hidden="true"></canvas>
       <header class="bar top" ?hidden=${this.chromeHidden}>
         <button type="button" class="icon" aria-label="Back to photos" @click=${() => this.close()}>
           <pf-icon name="chevron-left"></pf-icon>
@@ -120,35 +124,42 @@ export class LarkPhotoViewer extends LitElement {
         </span>
       </header>
       <footer class="bar bottom" ?hidden=${this.chromeHidden}>
-        ${this.renderSheet(photo.id, view, !!custom)}
+        ${this.renderSheet(view)}
         <div class="tabs">
-          ${this.sheetButton("edit", "Edit", "pencil")}
-          ${this.sheetButton("frame", "Frame", "focus")}
-          ${this.sheetButton("view", "View", "settings")}
+          ${this.sheetButton("style", "Style", "wand")}
+          <button type="button" aria-pressed=${this.slideshow.presenting}
+            @click=${() => this.toggleSlideshow()}>
+            <pf-icon name=${this.slideshow.presenting ? "pause" : "play"}></pf-icon>
+            ${this.slideshow.presenting ? "Stop" : "Play"}
+          </button>
+          ${this.sheetButton("view", "View", "eye")}
         </div>
       </footer>
     `;
   }
 
-  private renderSheet(id: string, view: ViewState, customFrame: boolean) {
+  private renderSheet(view: ViewState) {
     if (!this.sheet) return nothing;
-    if (this.sheet !== "edit") {
-      return html`<div class="sheet">${renderSheet(this.sheet, view, (patch) => this.settings.set(patch), customFrame)}</div>`;
+    if (this.sheet === "view") {
+      return html`<div class="sheet">${renderViewSheet(
+        view,
+        (patch) => this.settings.set(patch),
+        this.settings.playbackSeconds,
+        (seconds) => this.settings.setPlaybackSeconds(seconds),
+      )}</div>`;
     }
-    const session = this.session!;
-    return html`<div class="sheet edit" @click=${(event: Event) => event.stopPropagation()}
-      @slider-interaction-start=${() => this.canvas()?.beginEditInteraction()}
-      @slider-interaction-end=${() => this.canvas()?.endEditInteraction()}>
-      <pf-edit-tabs
-        .tab=${this.editTab}
-        .services=${this.favorites.editor}
-        .tools=${[...session.tools]}
-        .toolHost=${session.toolHost}
-        .editsEnabled=${session.editsEnabled}
-        .target=${id}
-        .frame=${session.frameControls()}
-        @edit-tab-change=${(event: CustomEvent<EditTab>) => { this.editTab = event.detail; }}
-      ></pf-edit-tabs>
+    const { presets, post } = this.favorites.editing;
+    return html`<div class="sheet">
+      <div class="group" role="group" aria-label="Global style">
+        <span class="group-label">Global style</span>
+        ${presets.presets.length
+          ? html`<div class="options presets">${presets.presets.map((preset) =>
+            html`<button type="button" aria-pressed=${presets.matches(preset, post.settings)}
+              @click=${() => this.applyPreset(preset.id)}>
+              ${preset.group ? html`<small>${preset.group}</small>` : null}${preset.name}
+            </button>`)}</div>`
+          : html`<p class="hint">Create presets on your computer, then sync favorites to see them here.</p>`}
+      </div>
     </div>`;
   }
 
@@ -164,20 +175,18 @@ export class LarkPhotoViewer extends LitElement {
   }
 
   private chooseSheet(kind: Sheet): void {
+    this.slideshow.stop();
     if (this.sheet === kind) this.closeSheet();
     else {
-      if (this.sheet === "edit") this.session?.deactivate();
       this.sheet = kind;
     }
   }
 
   private closeSheet(): void {
-    this.session?.deactivate();
     this.sheet = null;
   }
 
   private toggleChrome(): void {
-    if (this.sheet === "edit") return;
     if (this.sheet) {
       this.sheet = null;
       return;
@@ -186,15 +195,31 @@ export class LarkPhotoViewer extends LitElement {
   }
 
   private go(delta: number): void {
+    this.slideshow.stop();
     const index = this.index + delta;
     if (index < 0 || index >= this.photos.length) return;
-    this.session?.deactivate();
+    this.navigate(index);
+  }
+
+  private navigate(index: number): void {
     this.dispatchEvent(new CustomEvent("viewer-index", { detail: { index }, bubbles: true, composed: true }));
   }
 
   private close(): void {
-    this.session?.deactivate();
+    this.slideshow.stop();
     this.dispatchEvent(new CustomEvent("viewer-close", { bubbles: true, composed: true }));
+  }
+
+  private toggleSlideshow(): void {
+    this.slideshow.toggle();
+  }
+
+  private applyPreset(id: string): void {
+    const { post, presets } = this.favorites.editing;
+    const preset = presets.presets.find((candidate) => candidate.id === id);
+    if (!preset) return;
+    post.replace(presets.settingsFrom(preset, post.committed));
+    this.requestUpdate();
   }
 }
 

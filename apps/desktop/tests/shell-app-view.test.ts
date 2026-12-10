@@ -56,12 +56,15 @@ describe("AppViewController", () => {
       path: "/root/b.jpg",
       view: "full",
       sidebarCollapsed: true,
+      detailCollapsed: true,
       editPanelOpen: true,
       includeSubfolders: false,
     });
     state.change({ selectedFolderId: "/root", photos: [photo("/root/a.jpg"), photo("/root/b.jpg")] });
     await appView.restore();
-    expect(state).toMatchObject({ sidebarCollapsed: true, editPanelOpen: true, includeSubfolders: false });
+    expect(state).toMatchObject({
+      sidebarCollapsed: true, detailCollapsed: true, editPanelOpen: true, includeSubfolders: false,
+    });
     expect(state.selectedPhoto?.path).toBe("/root/b.jpg");
     expect(state.fullViewIndex).toBe(1);
   });
@@ -108,12 +111,20 @@ describe("AppViewController", () => {
 
     state.change({ selectedPhoto: shown, fullViewIndex: 0 });
     rendered();
-    state.change({ fullViewIndex: null, sidebarCollapsed: true, editPanelOpen: true, includeSubfolders: true });
+    state.change({
+      fullViewIndex: null, sidebarCollapsed: true, detailCollapsed: true, editPanelOpen: true, includeSubfolders: true,
+    });
     rendered();
     await settle();
     expect(saved).toEqual([
-      { path: "/root/a.jpg", view: "full", sidebarCollapsed: false, editPanelOpen: false, includeSubfolders: false },
-      { path: "/root/a.jpg", view: "grid", sidebarCollapsed: true, editPanelOpen: true, includeSubfolders: true },
+      {
+        path: "/root/a.jpg", view: "full", sidebarCollapsed: false, detailCollapsed: false,
+        editPanelOpen: false, includeSubfolders: false,
+      },
+      {
+        path: "/root/a.jpg", view: "grid", sidebarCollapsed: true, detailCollapsed: true,
+        editPanelOpen: true, includeSubfolders: true,
+      },
     ]);
   });
 

@@ -77,11 +77,14 @@ export const thumbnailCardStyles = css`
     position: relative;
     color: var(--pf-text-subtle);
   }
-  .thumb img {
+  .thumb img,
+  .thumb canvas {
     width: 105%;
     height: 105%;
-    object-fit: cover;
     display: block;
+  }
+  .thumb img {
+    object-fit: cover;
     -webkit-user-drag: none;
   }
   .thumb video {

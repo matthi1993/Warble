@@ -76,34 +76,28 @@ describe("favorites", () => {
     ]);
   });
 
-  it("keeps edits made on the phone until the computer's edits of that photo change", async () => {
-    const saved = new Map<string, string>();
-    const storage = { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => void saved.set(key, value) };
+  it("keeps desktop edits and presets read-only on the phone", async () => {
     const original = photo("a", null, { edits: { tone: { exposure: 1 } } });
-    const first = new FavoriteEditRepository(storage);
+    const first = new FavoriteEditRepository();
     first.setPhotos([original, photo("b", null)]);
+    first.setPresets("[1]");
 
     await first.setPhotoEdit({ path: "a", crop: null, tone: { exposure: 2 } as never, curve: null, color: null });
     await first.setPhotoEffects(JSON.stringify({ b: { grain: { amount: 0.5 } } }));
-    await first.setPostProcessPresets("[1]");
+    await first.setPostProcessPresets("[2]");
 
-    const second = new FavoriteEditRepository(storage);
-    second.setPhotos([original, photo("b", null)]);
-    expect((await second.getPhotoEdits())[0].tone).toEqual({ exposure: 2 });
-    expect(JSON.parse((await second.getPhotoEffects())!)).toEqual({ b: { grain: { amount: 0.5 } } });
-    expect(await second.getPostProcessPresets()).toBe("[1]");
-
-    second.setPhotos([{ ...original, editsVersion: "2", edits: { tone: { exposure: 3 } } }, photo("b", null)]);
-    expect((await second.getPhotoEdits())[0].tone).toEqual({ exposure: 3 });
+    expect((await first.getPhotoEdits())[0].tone).toEqual({ exposure: 1 });
+    expect(JSON.parse((await first.getPhotoEffects())!)).toEqual({});
+    expect(await first.getPostProcessPresets()).toBe("[1]");
   });
 
-  it("clears the computer's edits of a photo when they are removed on the phone", async () => {
+  it("keeps desktop edits when the phone asks to clear one", async () => {
     const repository = new FavoriteEditRepository();
     repository.setPhotos([photo("a", null, { edits: { tone: { exposure: 1 } } })]);
 
     await repository.clearPhotoEdit("a");
 
-    expect(await repository.getPhotoEdits()).toEqual([]);
+    expect((await repository.getPhotoEdits())[0].tone).toEqual({ exposure: 1 });
   });
 
   it("renders a thumbnail again only when the image or what is drawn on it changes", () => {
@@ -140,7 +134,9 @@ describe("favorites", () => {
         list: async () => ({ items: [], bytes: 0 }),
         fileUrl: (file) => file,
       };
-      const controller = new FavoritesController(native, null, new FavoritesFilterStore(null));
+      const controller = new FavoritesController(
+        native, null, new FavoritesFilterStore(null), { render: vi.fn() },
+      );
       return { controller, sync };
     }
 
@@ -190,6 +186,27 @@ describe("favorites", () => {
 
       expect(sync).not.toHaveBeenCalled();
       expect(controller.view.loaded).toBe(true);
+    });
+
+    it("loads presets received with the desktop favorites mirror", async () => {
+      const presets = JSON.stringify({
+        groups: ["Looks"],
+        parents: {},
+        presets: [{ id: "film", name: "Film", group: "Looks", values: {} }],
+      });
+      const native: FavoritesNative = {
+        sync: vi.fn(),
+        list: async () => ({ items: [], bytes: 0, presets }),
+        fileUrl: (file) => file,
+      };
+      const controller = new FavoritesController(
+        native, null, new FavoritesFilterStore(null), { render: vi.fn() },
+      );
+
+      await controller.start();
+
+      expect(controller.editing.presets.presets.map((preset) => preset.name)).toEqual(["Film"]);
+      expect(controller.editing.presets.groups).toEqual(["Looks"]);
     });
 
     it("retries a thumbnail that could not be rendered during the previous local reload", async () => {

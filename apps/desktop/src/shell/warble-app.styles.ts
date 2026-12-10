@@ -27,6 +27,15 @@ export const warbleAppStyles = css`
   :host(.sidebar-collapsed) aside.sidebar {
     display: none;
   }
+  :host(.detail-collapsed:not(.full-view-open)) {
+    grid-template-columns: 260px minmax(0, 1fr) 0;
+  }
+  :host(.sidebar-collapsed.detail-collapsed:not(.full-view-open)) {
+    grid-template-columns: 0 minmax(0, 1fr) 0;
+  }
+  :host(.detail-collapsed:not(.full-view-open)) aside.detail {
+    display: none;
+  }
   :host(.fs-fullview), :host(.fs-fullview.sidebar-collapsed) {
     position: relative;
     grid-template-rows: minmax(0, 1fr) auto;
@@ -132,6 +141,10 @@ export const warbleAppStyles = css`
       grid-template-areas: "sidebar main" "footer footer";
     }
     :host(.sidebar-collapsed) { grid-template-columns: 0 minmax(0, 1fr); }
+    :host(.detail-collapsed:not(.full-view-open)) { grid-template-columns: 260px minmax(0, 1fr); }
+    :host(.sidebar-collapsed.detail-collapsed:not(.full-view-open)) {
+      grid-template-columns: 0 minmax(0, 1fr);
+    }
     :host(.fs-fullview), :host(.fs-fullview.sidebar-collapsed) {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: "fullview" "footer";
@@ -160,6 +173,10 @@ export const warbleAppStyles = css`
     :host, :host(.sidebar-collapsed) {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: "main" "footer";
+    }
+    :host(.detail-collapsed:not(.full-view-open)),
+    :host(.sidebar-collapsed.detail-collapsed:not(.full-view-open)) {
+      grid-template-columns: minmax(0, 1fr);
     }
     :host > aside.sidebar { display: none; }
     :host(.fs-fullview) { --pf-fullview-left-inset: 0px; }

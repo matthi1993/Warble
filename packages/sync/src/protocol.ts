@@ -69,6 +69,8 @@ export interface FavoriteEntry {
 export interface FavoritesResponse {
   state: RemoteState;
   items: FavoriteEntry[];
+  /** The desktop post-process preset catalog, as persisted by the editing repository. */
+  presets: string | null;
   /**
    * True when `items` is everything the computer has. While its library is still
    * loading or a drive is offline it is false, and phones must not delete anything.

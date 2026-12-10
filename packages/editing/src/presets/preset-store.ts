@@ -118,6 +118,14 @@ export class PresetStore {
     return this.loadPromise;
   }
 
+  async reload(): Promise<void> {
+    this.savedGroups = [];
+    this.parents.clear();
+    this.loaded = false;
+    this.loadPromise = null;
+    await this.load();
+  }
+
   /** Saving under an existing name (ignoring case) replaces that preset. */
   save(name: string, settings: PostProcessSettings, group: string = ""): PostProcessPreset | null {
     const cleanName = name.trim();

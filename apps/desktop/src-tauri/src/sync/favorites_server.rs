@@ -21,6 +21,7 @@ use crate::library::LibraryRepository;
 use crate::tasks::{self, Priority};
 
 type HttpError = (StatusCode, String);
+const POST_PROCESS_PRESETS_KEY: &str = "post_process_presets_v1";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,8 +55,22 @@ pub async fn list(
     }
     let filter = FavoriteFilter::from_query(&query);
     let Collected { favorites, complete } = load_favorites(&service, filter, None).await?;
+    let app = service.app.clone();
+    let presets = tokio::task::spawn_blocking(move || {
+        app.state::<AppState>()
+            .repository()?
+            .get_setting(POST_PROCESS_PRESETS_KEY)
+    })
+    .await
+    .map_err(internal)?
+    .map_err(internal)?;
     let items: Vec<FavoriteItem> = favorites.into_iter().map(|favorite| favorite.item).collect();
-    Ok(Json(json!({ "state": state, "items": items, "complete": complete })))
+    Ok(Json(json!({
+        "state": state,
+        "items": items,
+        "presets": presets,
+        "complete": complete
+    })))
 }
 
 pub async fn hd(

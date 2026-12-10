@@ -6,6 +6,7 @@ export interface AppViewState {
   path?: string | null;
   view?: string | null;
   sidebarCollapsed?: boolean | null;
+  detailCollapsed?: boolean | null;
   editPanelOpen?: boolean | null;
   includeSubfolders?: boolean | null;
 }

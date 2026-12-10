@@ -6,6 +6,7 @@ const PERSISTED_FIELDS: readonly ShellFieldName[] = [
   "selectedPhoto",
   "fullViewIndex",
   "sidebarCollapsed",
+  "detailCollapsed",
   "editPanelOpen",
   "includeSubfolders",
 ];
@@ -27,6 +28,9 @@ export class AppViewController {
       if (!persisted) return;
       if (typeof persisted.sidebarCollapsed === "boolean") {
         state.change({ sidebarCollapsed: persisted.sidebarCollapsed });
+      }
+      if (typeof persisted.detailCollapsed === "boolean") {
+        state.change({ detailCollapsed: persisted.detailCollapsed });
       }
       if (typeof persisted.editPanelOpen === "boolean") state.change({ editPanelOpen: persisted.editPanelOpen });
       if (typeof persisted.includeSubfolders === "boolean") {
@@ -65,6 +69,7 @@ export class AppViewController {
         path: state.selectedPhoto?.path ?? null,
         view: state.fullViewIndex !== null ? "full" : "grid",
         sidebarCollapsed: state.sidebarCollapsed,
+        detailCollapsed: state.detailCollapsed,
         editPanelOpen: state.editPanelOpen,
         includeSubfolders: state.includeSubfolders,
       });

@@ -262,6 +262,7 @@ class MediaLibraryPlugin(private val activity: Activity) : Plugin(activity) {
         JSObject().apply {
             put("items", FavoritesStore.list(activity))
             put("bytes", FavoritesStore.bytes(activity))
+            put("presets", FavoritesStore.presets(activity) ?: JSONObject.NULL)
         }
     }
 

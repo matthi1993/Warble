@@ -20,6 +20,8 @@ export interface StoredFavorites {
   items: FavoritePhoto[];
   /** Bytes the stored photos take on the phone. */
   bytes: number;
+  /** Desktop preset catalog, or null until one has been synced. */
+  presets?: string | null;
 }
 
 /** Favorites mirrored from the computer into app-private storage by the native plugin. */
@@ -40,8 +42,10 @@ export const nativeFavorites: FavoritesNative = {
     });
   },
   async list() {
-    const { items, bytes } = await invoke<{ items: FavoritePhoto[]; bytes?: number }>(`${PLUGIN}|list_favorites`);
-    return { items, bytes: bytes ?? 0 };
+    const { items, bytes, presets } = await invoke<{
+      items: FavoritePhoto[]; bytes?: number; presets?: string | null;
+    }>(`${PLUGIN}|list_favorites`);
+    return { items, bytes: bytes ?? 0, presets: presets ?? null };
   },
   fileUrl(file) {
     return convertFileSrc(file);

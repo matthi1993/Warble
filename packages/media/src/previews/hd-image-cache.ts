@@ -1,4 +1,6 @@
-import { LruCache, isCancellation, type TaskPriority, type TaskTracker, type Unsubscribe } from "@warble/core";
+import {
+  Emitter, LruCache, isCancellation, type TaskPriority, type TaskTracker, type Unsubscribe,
+} from "@warble/core";
 import type { ImageBackend } from "../ports/image-backend";
 import type { ImageDecoder } from "../ports/image-decoder";
 import type { ImageRequests } from "../requests/image-requests";
@@ -15,6 +17,7 @@ export interface HdImageLoadOptions {
 export class HdImageCache {
   private readonly retained = new Map<string, number>();
   private readonly pending = new Map<string, PendingRequest<ImageBitmap>>();
+  private readonly changes = new Emitter<string | null>();
   private readonly bitmaps = new LruCache<string, ImageBitmap>({
     capacity: MIN_ENTRIES,
     onEvict: (bitmap) => bitmap.close?.(),
@@ -40,6 +43,10 @@ export class HdImageCache {
 
   get(path: string): ImageBitmap | null {
     return this.bitmaps.get(path) ?? null;
+  }
+
+  subscribe(listener: (path: string | null) => void): Unsubscribe {
+    return this.changes.subscribe(listener);
   }
 
   load(path: string, options: HdImageLoadOptions = {}): Promise<ImageBitmap> {
@@ -72,6 +79,7 @@ export class HdImageCache {
   clear(): void {
     for (const [path, request] of [...this.pending]) this.cancel(path, request);
     this.bitmaps.clear();
+    this.changes.emit(null);
   }
 
   invalidate(paths: readonly string[]): void {
@@ -79,11 +87,13 @@ export class HdImageCache {
       const request = this.pending.get(path);
       if (request) this.cancel(path, request);
       this.bitmaps.delete(path);
+      this.changes.emit(path);
     }
   }
 
   dispose(): void {
     this.stopListening();
+    this.changes.clear();
   }
 
   private start(path: string, priority: TaskPriority): PendingRequest<ImageBitmap> {
@@ -112,6 +122,7 @@ export class HdImageCache {
       throw new DOMException("aborted", "AbortError");
     }
     this.bitmaps.set(path, bitmap);
+    this.changes.emit(path);
     return bitmap;
   }
 

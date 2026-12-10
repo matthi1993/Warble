@@ -61,6 +61,7 @@ export class ShellFields {
 
   readonly sidebarTopic: SidebarTopic = "folders";
   readonly sidebarCollapsed: boolean = false;
+  readonly detailCollapsed: boolean = false;
   readonly mobileSidebarOpen: boolean = false;
   readonly detailOpen: boolean = false;
 
