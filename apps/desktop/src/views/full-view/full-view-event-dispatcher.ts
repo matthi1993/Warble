@@ -24,6 +24,10 @@ export class FullViewEventDispatcher implements FullViewEvents {
     this.dispatch("sidebar-toggle");
   }
 
+  showGrid(): void {
+    this.dispatch("view-mode-toggle");
+  }
+
   controlsVisibility(hidden: boolean): void {
     this.dispatch("full-view-controls-visibility", { hidden });
   }

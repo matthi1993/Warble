@@ -82,6 +82,19 @@ describe("PhotoListController", () => {
     expect(state.fullViewPhotos).toEqual([]);
   });
 
+  it("keeps immersive view when switching to the grid and back to the full view", () => {
+    const { state } = createShellFixture();
+    const photos = [photo("/a.jpg"), photo("/b.jpg")];
+    state.change({ photos, selectedPhoto: photos[0], immersiveView: true });
+    const photoView = new PhotoViewController(state, { grid: () => null });
+
+    photoView.openSelected();
+    photoView.closeFullView();
+    photoView.openSelected();
+
+    expect(state.immersiveView).toBe(true);
+  });
+
   it("re-syncs a full view opened against the unfiltered list to the grid's filtered order", () => {
     const { state } = createShellFixture();
     const old = photo("/old.mov", "2024-01-01");

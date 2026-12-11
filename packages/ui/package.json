@@ -16,6 +16,7 @@
     "@warble/editing": "workspace:*",
     "@warble/render": "workspace:*",
     "@warble/viewer": "workspace:*",
+    "cally": "^0.10.1",
     "lit": "^3.2.0"
   }
 }

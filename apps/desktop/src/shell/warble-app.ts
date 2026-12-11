@@ -156,20 +156,24 @@ export class WarbleApp extends LitElement {
         <pf-content-topbar .breadcrumb=${shell.viewModel.breadcrumb}
           ?sidebarCollapsed=${state.sidebarCollapsed}
           ?detailCollapsed=${state.detailCollapsed}
+          ?windowFullscreen=${state.windowFullscreen}
+          .showWindowFullscreen=${!shell.environment.isIPad}
+          .imageDisabled=${!state.photos.length}
           .showDetailToggle=${state.selectedPhoto !== null} .detailOpen=${state.detailOpen}
           @sidebar-toggle=${() => shell.panels.toggleSidebar()}
+          @view-mode-toggle=${() => shell.photoView.openSelected()}
+          @toggle-window-fullscreen=${() => void shell.windowControl.toggleFullscreen()}
           @detail-collapse=${() => shell.panels.toggleDetailCollapsed()}
           @detail-toggle=${() => shell.panels.toggleDetail()}></pf-content-topbar>
         ${this.renderContent()}
       </main>
       <aside class="detail"
         @photo-open=${(event: CustomEvent) => shell.photoView.open(event.detail.path)}
-        @toggle-window-fullscreen=${() => void shell.windowControl.toggleFullscreen()}>
+      >
         <pf-detail-panel
           .photo=${state.selectedPhoto}
           .selectionPaths=${state.fullViewIndex === null ? state.gridSelectionPaths : []}
           ?fullViewOpen=${state.fullViewIndex !== null}
-          ?windowFullscreen=${state.windowFullscreen}
         ></pf-detail-panel>
       </aside>
     `;
@@ -196,6 +200,7 @@ export class WarbleApp extends LitElement {
         this.classList.toggle("fs-controls-hidden", event.detail.hidden)}
       @toggle-window-fullscreen=${() => void shell.windowControl.toggleFullscreen()}
       @toggle-immersive-view=${() => shell.windowControl.toggleImmersive()}
+      @view-mode-toggle=${() => shell.photoView.closeFullView()}
       @sidebar-toggle=${() => shell.panels.toggleSidebar()}
     ></pf-full-view>`;
   }
@@ -210,13 +215,8 @@ export class WarbleApp extends LitElement {
       ${this.renderMain()}
       ${this.renderFullView()}
       <footer class="app-footer" role="status" aria-live="polite">
-        <pf-app-footer .mode=${state.fullViewIndex === null ? "grid" : "image"}
-          .imageDisabled=${!state.photos.length}
-          @settings-open=${() => void this.renderRoot.querySelector<PfSettings>("pf-settings")?.open()}
-          @view-mode-change=${(event: CustomEvent<{ mode: "grid" | "image" }>) => {
-            if (event.detail.mode === "grid") shell.photoView.closeFullView();
-            else shell.photoView.openSelected();
-          }}></pf-app-footer>
+        <pf-app-footer
+          @settings-open=${() => void this.renderRoot.querySelector<PfSettings>("pf-settings")?.open()}></pf-app-footer>
       </footer>
       ${this.overlays.render()}
       <pf-settings .showHidden=${state.showHidden}

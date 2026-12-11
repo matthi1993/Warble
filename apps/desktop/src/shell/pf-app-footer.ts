@@ -1,9 +1,8 @@
 import { LitElement, html } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement } from "lit/decorators.js";
 import { app } from "@app/composition/app";
 import "@app/views/settings";
 import "@warble/ui/controls/pf-icon-button";
-import "@warble/ui/controls/pf-view-mode-switch";
 import { FooterTasksController } from "./footer-tasks-controller";
 import { appFooterStyles } from "./pf-app-footer.styles";
 
@@ -11,8 +10,6 @@ import { appFooterStyles } from "./pf-app-footer.styles";
 export class PfAppFooter extends LitElement {
   static styles = appFooterStyles;
 
-  @property({ type: String }) mode: "grid" | "image" = "grid";
-  @property({ type: Boolean }) imageDisabled = false;
   private readonly tasks = new FooterTasksController(this, app.tasks);
 
   connectedCallback(): void {
@@ -39,8 +36,6 @@ export class PfAppFooter extends LitElement {
         <pf-task-details .open=${tasks.detailsOpen} .tasks=${tasks.recentTasks}
           @task-details-close=${() => tasks.closeDetails()}></pf-task-details>
       </span>
-      <span class="footer-spacer"></span>
-      <pf-view-mode-switch .mode=${this.mode} .imageDisabled=${this.imageDisabled}></pf-view-mode-switch>
     `;
   }
 }

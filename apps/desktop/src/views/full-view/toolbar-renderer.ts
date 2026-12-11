@@ -84,6 +84,11 @@ export function renderToolbar(view: FullViewController, photo: Photo): TemplateR
         ></pf-icon-button>
       </div>
       <div class="toolbar-right">
+        <pf-icon-button
+          icon="grid"
+          label="Grid view (G)"
+          @click=${() => view.events.showGrid()}
+        ></pf-icon-button>
         ${DeviceProfile.current().isIPad
           ? null
           : html`<pf-icon-button

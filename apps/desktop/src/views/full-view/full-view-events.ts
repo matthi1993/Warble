@@ -8,6 +8,7 @@ export interface FullViewEvents {
   toggleWindowFullscreen(): void;
   toggleImmersiveView(): void;
   toggleSidebar(): void;
+  showGrid(): void;
   controlsVisibility(hidden: boolean): void;
   /** Resolves once the listener has finished refreshing the catalog. */
   catalogChanged(kind: CatalogChangeKind, photo: Photo, previousIndex: number): Promise<void>;

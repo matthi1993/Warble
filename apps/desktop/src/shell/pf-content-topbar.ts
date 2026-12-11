@@ -14,6 +14,9 @@ export class PfContentTopbar extends LitElement {
   /** Small screens always show the button; wider ones only while the sidebar is collapsed. */
   @property({ type: Boolean, reflect: true }) sidebarCollapsed = false;
   @property({ type: Boolean, reflect: true }) detailCollapsed = false;
+  @property({ type: Boolean }) windowFullscreen = false;
+  @property({ type: Boolean }) showWindowFullscreen = true;
+  @property({ type: Boolean }) imageDisabled = false;
 
   private emit(name: string): void {
     this.dispatchEvent(new CustomEvent(name));
@@ -30,6 +33,13 @@ export class PfContentTopbar extends LitElement {
           ? html`<span class="breadcrumb-separator">›</span><span class="breadcrumb-current">${this.breadcrumb}</span>`
           : null}
         <span class="topbar-spacer"></span>
+        <pf-icon-button neutral icon="image" label="Full image view (G)" ?disabled=${this.imageDisabled}
+          @click=${() => this.emit("view-mode-toggle")}></pf-icon-button>
+        ${this.showWindowFullscreen
+          ? html`<pf-icon-button neutral icon=${this.windowFullscreen ? "minimize" : "maximize"}
+              label=${this.windowFullscreen ? "Exit fullscreen (F)" : "Enter fullscreen (F)"}
+              @click=${() => this.emit("toggle-window-fullscreen")}></pf-icon-button>`
+          : null}
         <pf-icon-button class="detail-collapse-button" neutral
           icon=${this.detailCollapsed ? "panel-right-open" : "panel-right-close"}
           label=${this.detailCollapsed ? "Show details panel" : "Hide details panel"}

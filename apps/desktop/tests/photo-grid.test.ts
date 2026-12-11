@@ -206,6 +206,33 @@ describe("PhotoGridController months and filtering", () => {
     grid.disconnect();
   });
 
+  it("filters taken dates across the full selected calendar month", () => {
+    const photos = [
+      photo("before", "2024-01-31"),
+      photo("first", "2024-02-01"),
+      photo("middle", "2024-02-15"),
+      photo("last", "2024-02-29"),
+      photo("after", "2024-03-01"),
+    ];
+    const { grid } = gridHarness(photos);
+
+    grid.filters.setTakenMonthRange("2024-02", "2024-02");
+    expect(grid.filters.criteria.startDate).toBe("2024-02-01");
+    expect(grid.filters.criteria.endDate).toBe("2024-02-29");
+    expect(grid.filteredPhotos.map((item) => item.path)).toEqual(["first", "middle", "last"]);
+
+    grid.filters.setTakenMonthRange("2023-02", "2023-02");
+    expect(grid.filters.criteria.endDate).toBe("2023-02-28");
+
+    grid.filters.setTakenMonthRange("2024-01", "2024-02");
+    expect(grid.filters.criteria.startDate).toBe("2024-01-01");
+    expect(grid.filters.criteria.endDate).toBe("2024-02-29");
+    expect(grid.filteredPhotos.map((item) => item.path)).toEqual(["before", "first", "middle", "last"]);
+
+    grid.filters.setTakenMonthRange("", "");
+    expect(grid.filteredPhotos).toEqual(photos);
+  });
+
   it("remembers the column count and maps the inverted size slider", () => {
     const { grid, stored } = gridHarness([]);
     expect(grid.columns.count).toBe(6);

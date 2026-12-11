@@ -69,6 +69,10 @@ export class RecordingEvents implements FullViewEvents {
     this.requests.push("sidebar-toggle");
   }
 
+  showGrid(): void {
+    this.requests.push("view-mode-toggle");
+  }
+
   controlsVisibility(hidden: boolean): void {
     this.controlsHidden.push(hidden);
   }

@@ -104,7 +104,7 @@ export class ShortcutsController {
     } else if (state.albumMenu) {
       event.preventDefault();
       this.menus.closeAlbumMenu();
-    } else if (state.immersiveView) {
+    } else if (state.immersiveView && state.fullViewIndex !== null) {
       this.consume(event, () => state.change({ immersiveView: false }));
     } else if (state.windowFullscreen) {
       this.consume(event, () => void this.windowControl.setFullscreen(false));

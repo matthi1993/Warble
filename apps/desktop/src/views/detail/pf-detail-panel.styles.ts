@@ -29,15 +29,6 @@ export const detailPanelStyles = css`
     box-shadow: var(--pf-shadow-md);
     z-index: 1;
   }
-  .fullscreen-btn {
-    position: absolute;
-    top: var(--pf-space-2);
-    right: calc(var(--pf-space-2) + 40px);
-    background: var(--pf-surface);
-    border-radius: var(--pf-radius-md);
-    box-shadow: var(--pf-shadow-md);
-    z-index: 1;
-  }
   .meta {
     padding: var(--pf-space-2) var(--pf-space-3) var(--pf-space-4);
     font-size: var(--pf-text-sm);

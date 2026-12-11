@@ -47,7 +47,7 @@ export const photoFilterPanelStyles = css`
   .filter-content[hidden] { display: none; }
   .fields {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--pf-space-3);
   }
   .tag-fields {
@@ -60,7 +60,6 @@ export const photoFilterPanelStyles = css`
     font-size: var(--pf-text-xs);
   }
   wa-select::part(form-control-label),
-  wa-input::part(form-control-label),
   .field-label {
     margin-bottom: 4px;
     color: var(--pf-text-muted);

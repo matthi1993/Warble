@@ -127,12 +127,17 @@ export class GridFilterController {
     this.change({ lens });
   }
 
-  setStartDate(startDate: string): void {
-    this.change({ startDate });
-  }
-
-  setEndDate(endDate: string): void {
-    this.change({ endDate });
+  setTakenMonthRange(startMonth: string, endMonth: string): void {
+    if (!startMonth && !endMonth) {
+      this.change({ startDate: "", endDate: "" });
+      return;
+    }
+    const start = parseMonth(startMonth);
+    const end = parseMonth(endMonth);
+    const [from, to] = startMonth && endMonth && startMonth > endMonth ? [endMonth, startMonth] : [startMonth, endMonth];
+    const startDate = start ? `${from}-01` : "";
+    const endDate = end ? lastDayOfMonth(to) : "";
+    this.change({ startDate, endDate });
   }
 
   clearFilters(): void {
@@ -151,4 +156,17 @@ export class GridFilterController {
     this.filter = new PhotoFilter(this.criteria, this.ratings, this.tags);
     this.host.requestUpdate();
   }
+}
+
+function parseMonth(month: string): boolean {
+  if (!month) return false;
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new RangeError(`Invalid calendar month: ${month}`);
+  return true;
+}
+
+function lastDayOfMonth(month: string): string {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  return `${month}-${String(daysInMonth[monthNumber - 1]).padStart(2, "0")}`;
 }

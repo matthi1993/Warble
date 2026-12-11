@@ -47,7 +47,7 @@ export class PhotoViewController {
   }
 
   closeFullView(): void {
-    this.state.change({ fullViewIndex: null, fullViewPhotos: [], immersiveView: false });
+    this.state.change({ fullViewIndex: null, fullViewPhotos: [] });
   }
 
   /**
@@ -89,7 +89,6 @@ export class PhotoViewController {
   private showInFullView(photos: Photo[], index: number): void {
     this.state.change({
       detailOpen: false,
-      immersiveView: false,
       selectedPhoto: photos[index],
       fullViewPhotos: photos,
       fullViewIndex: index,

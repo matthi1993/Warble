@@ -83,7 +83,7 @@ export class DetailPanelController {
     return fileForSelection(photo, selection.format, selection.variant) ?? photo.path;
   }
 
-  /** Whether the buttons for the full view and for window fullscreen are offered. */
+  /** Whether the button for the full view is offered. */
   get offersWindowControls(): boolean {
     return !this.host.fullViewOpen && !this.isIPad();
   }

@@ -24,9 +24,6 @@ export class PfDetailPanel extends LitElement {
   @property({ type: Boolean, attribute: "fullviewopen", reflect: true })
   fullViewOpen = false;
 
-  @property({ type: Boolean, attribute: "windowfullscreen", reflect: true })
-  windowFullscreen = false;
-
   private readonly panel = new DetailPanelController(this, {
     exif: app.library.exif,
     variants: app.library.variants,
@@ -59,7 +56,7 @@ export class PfDetailPanel extends LitElement {
     return this.renderRoot.querySelector("pf-video-view")?.togglePlayback() ?? false;
   }
 
-  private announce(type: "photo-open" | "toggle-window-fullscreen", detail?: unknown): void {
+  private announce(type: "photo-open", detail?: unknown): void {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
@@ -89,12 +86,6 @@ export class PfDetailPanel extends LitElement {
               icon="expand"
               label="Open full view"
               @click=${this.openFullView}
-            ></pf-icon-button>
-            <pf-icon-button
-              class="fullscreen-btn"
-              icon=${this.windowFullscreen ? "minimize" : "maximize"}
-              label=${this.windowFullscreen ? "Exit fullscreen (F)" : "Enter fullscreen (F)"}
-              @click=${() => this.announce("toggle-window-fullscreen")}
             ></pf-icon-button>`
         : null}
     </div>`;

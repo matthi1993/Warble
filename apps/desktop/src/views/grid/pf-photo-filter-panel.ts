@@ -10,6 +10,7 @@ import {
   type TagOption,
   type TagOptions,
 } from "@warble/library";
+import "@warble/ui/controls/pf-month-range-field";
 import "@warble/ui/icons/pf-icon";
 import type { GridFilterController } from "./grid-filter-controller";
 import { photoFilterPanelStyles } from "./pf-photo-filter-panel.styles";
@@ -93,16 +94,6 @@ export class PfPhotoFilterPanel extends LitElement {
         <span slot="end" class="tag-count">${option.count}</span></wa-option>`)}</wa-select>`;
   }
 
-  private renderDate(label: string, value: string, change: (value: string) => void) {
-    return html`<wa-input
-      size="s"
-      type="date"
-      label=${label}
-      .value=${value}
-      @change=${(event: Event) => change((event.target as HTMLElementTagNameMap["wa-input"]).value ?? "")}
-    ></wa-input>`;
-  }
-
   private renderAttributes() {
     const { filters, criteria } = this;
     return html`<div class="attributes">
@@ -171,8 +162,14 @@ export class PfPhotoFilterPanel extends LitElement {
         <div class="fields">
           ${this.renderSelect("Camera", "All cameras", criteria.camera, this.cameras, (camera) => filters.setCamera(camera))}
           ${this.renderSelect("Lens", "All lenses", criteria.lens, this.lenses, (lens) => filters.setLens(lens))}
-          ${this.renderDate("Taken from", criteria.startDate, (date) => filters.setStartDate(date))}
-          ${this.renderDate("Taken until", criteria.endDate, (date) => filters.setEndDate(date))}
+          <pf-month-range-field
+            class="date-range"
+            label="Taken"
+            .start=${criteria.startDate.slice(0, 7)}
+            .end=${criteria.endDate.slice(0, 7)}
+            @range-change=${(event: CustomEvent<{ start: string; end: string }>) =>
+              filters.setTakenMonthRange(event.detail.start, event.detail.end)}
+          ></pf-month-range-field>
         </div>
         <div class="tag-fields">
           ${this.renderTagSelect("Scenes", "Any scene", criteria.scenes, this.tagOptions.scenes, (tags) => filters.setScenes(tags))}
