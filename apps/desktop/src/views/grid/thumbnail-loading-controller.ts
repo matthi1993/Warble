@@ -1,5 +1,6 @@
 import { isCancellation, type TaskPriority } from "@warble/core";
-import { VideoSources, type ThumbnailHandle, type ThumbnailImage } from "@warble/media";
+import { VideoSources, type ImageBackend, type ThumbnailHandle, type ThumbnailImage } from "@warble/media";
+import { isPhotoUnavailable } from "@warble/viewer";
 
 const PRELOAD_MARGIN = "200px";
 
@@ -29,6 +30,8 @@ export class ThumbnailLoadingController {
   thumbnailUrl: string | null = null;
   videoUrl: string | null = null;
   error: string | null = null;
+  sourceMissing = false;
+  private generation = 0;
   private loading = false;
   private visible = false;
   private loadedPath: string | null = null;
@@ -41,6 +44,7 @@ export class ThumbnailLoadingController {
     private readonly host: ThumbnailCardHost & Element,
     private readonly thumbnails: ThumbnailSource,
     private readonly videos: VideoSource,
+    private readonly sources: Pick<ImageBackend, "sourceAvailable">,
   ) {}
 
   connect(): void {
@@ -48,6 +52,8 @@ export class ThumbnailLoadingController {
   }
 
   disconnect(): void {
+    this.generation++;
+    this.sourceMissing = false;
     this.stopObserving();
     this.nearbyObserver = null;
     this.visibilityObserver = null;
@@ -63,6 +69,8 @@ export class ThumbnailLoadingController {
 
   /** Drops the shown image and fetches it again, for example after the thumbnail cache was cleared. */
   reload(): void {
+    this.generation++;
+    this.sourceMissing = false;
     this.pending?.cancel();
     this.pending = null;
     this.clearThumbnailUrl();
@@ -98,6 +106,7 @@ export class ThumbnailLoadingController {
     const cached = this.thumbnails.cached(path);
     if (cached) {
       this.showThumbnail(cached, path);
+      void this.checkSource(path);
       return;
     }
     this.visible = false;
@@ -137,6 +146,7 @@ export class ThumbnailLoadingController {
     const path = this.host.path;
     if (this.loading || this.loadedPath === path) return;
     this.loading = true;
+    void this.checkSource(path);
     if (VideoSources.isVideo(path)) await this.loadVideo(path);
     else await this.loadImage(path);
   }
@@ -152,6 +162,7 @@ export class ThumbnailLoadingController {
     } catch (error) {
       if (this.host.path !== path) return;
       this.error = String(error);
+      if (isPhotoUnavailable(error)) this.sourceMissing = true;
       this.loadedPath = path;
       this.host.requestUpdate();
     } finally {
@@ -169,6 +180,7 @@ export class ThumbnailLoadingController {
     } catch (error) {
       if (isCancellation(error) || this.host.path !== path || this.pending !== handle) return;
       this.error = String(error);
+      if (isPhotoUnavailable(error)) this.sourceMissing = true;
       this.loadedPath = path;
       this.host.requestUpdate();
       this.announce("thumbnail-error");
@@ -178,6 +190,19 @@ export class ThumbnailLoadingController {
         this.loading = false;
         if (this.loadedPath === path) this.stopObserving();
       }
+    }
+  }
+
+  private async checkSource(path: string): Promise<void> {
+    const generation = this.generation;
+    const current = () => generation === this.generation && this.host.path === path && this.host.isConnected;
+    try {
+      if (!(await this.sources.sourceAvailable(path)) && current()) {
+        this.sourceMissing = true;
+        this.host.requestUpdate();
+      }
+    } catch (error) {
+      if (current()) console.warn("Thumbnail source availability check failed", error);
     }
   }
 

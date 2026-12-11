@@ -239,7 +239,6 @@ export class PfPhotoGrid extends LitElement {
             .useHd=${this.virtual.cellSize >= 280}
             .hdRevision=${this.hdRevision}
             ?selected=${selection.isSelected(photo.path)}
-            .showSelectionCheck=${!this.fullViewOpen}
           ></pf-thumbnail-card>
         `,
       )}

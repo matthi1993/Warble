@@ -38,15 +38,14 @@ export class PfThumbnailCard extends LitElement {
   selected = false;
 
   @property({ type: Boolean })
-  showSelectionCheck = true;
-
-  @property({ type: Boolean })
   useHd = false;
 
   @property({ type: Number })
   hdRevision = 0;
 
-  private readonly thumbnail = new ThumbnailLoadingController(this, app.media.thumbnails, app.media.videos);
+  private readonly thumbnail = new ThumbnailLoadingController(
+    this, app.media.thumbnails, app.media.videos, app.media.backend,
+  );
   private readonly gestures = new CardGestureController(this);
 
   connectedCallback(): void {
@@ -99,11 +98,19 @@ export class PfThumbnailCard extends LitElement {
         ? VideoSources.isVideo(this.path) ? "Video can't be found" : "Photo can't be found"
         : error;
       return html`<div class="error" title=${message} role="img" aria-label=${message}>
-        <pf-icon name="question"></pf-icon>
+        <pf-icon name="alert"></pf-icon>
       </div>`;
     }
     return html`<div class="placeholder">
       <pf-icon name="image"></pf-icon>
+    </div>`;
+  }
+
+  private renderSourceWarning() {
+    const preview = this.thumbnail.thumbnailUrl || (this.useHd && app.media.hdImages.get(this.path));
+    if (!this.thumbnail.sourceMissing || !preview || VideoSources.isVideo(this.path)) return null;
+    return html`<div class="source-warning" role="status" title="Photo can't be found">
+      <pf-icon name="alert"></pf-icon><span>Photo can't be found</span>
     </div>`;
   }
 
@@ -155,9 +162,6 @@ export class PfThumbnailCard extends LitElement {
         @contextmenu=${(event: MouseEvent) => gestures.onContextMenu(event)}
       >
         <div class="thumb">
-          ${this.selected && this.showSelectionCheck
-            ? html`<span class="selection-check" aria-label="Selected">✓</span>`
-            : null}
           ${this.renderMedia()}
           ${this.hidden || this.analysisPending
             ? html`<div class="indicators">
@@ -171,7 +175,7 @@ export class PfThumbnailCard extends LitElement {
                   : null}
               </div>`
             : null}
-          ${this.renderBadge()}
+          <div class="corner-overlays">${this.renderSourceWarning()}${this.renderBadge()}</div>
           <pf-rating-overlay .path=${this.path}></pf-rating-overlay>
         </div>
       </div>

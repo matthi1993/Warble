@@ -144,12 +144,12 @@ export class PfImageCanvas extends LitElement {
       <canvas></canvas>
       ${sourceMissing && this.viewer.sources.current
         ? html`<div class="source-warning" role="status">
-            <pf-icon name="question"></pf-icon><span>Photo can't be found</span>
+            <pf-icon name="alert"></pf-icon><span>Photo can't be found</span>
           </div>`
         : null}
       ${status === "error" && !this.viewer.sources.current
         ? html`<div class=${missing ? "status missing" : "status error"} role="status">
-            ${missing ? html`<pf-icon name="question"></pf-icon><span>Photo can't be found</span>`
+            ${missing ? html`<pf-icon name="alert"></pf-icon><span>Photo can't be found</span>`
               : html`Failed to load: ${errorMessage}`}
           </div>`
         : null}

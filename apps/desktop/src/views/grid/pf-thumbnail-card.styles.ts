@@ -6,6 +6,10 @@ export const thumbnailCardStyles = css`
     width: 100%;
   }
   .card {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    aspect-ratio: 1;
     display: flex;
     flex-direction: column;
     align-items: stretch;
@@ -26,19 +30,12 @@ export const thumbnailCardStyles = css`
   :host([selected]) .card {
     border-color: var(--pf-accent);
   }
-  .selection-check {
+  :host([selected]) .card::after {
+    content: "";
     position: absolute;
-    top: 6px;
-    left: 6px;
-    z-index: 2;
-    width: 17px;
-    height: 17px;
-    display: grid;
-    place-items: center;
-    background: #f58a1f;
-    color: #fff;
-    font-size: 13px;
-    font-weight: 700;
+    inset: 0;
+    z-index: 0;
+    border: 3px solid var(--pf-accent);
     pointer-events: none;
   }
   .indicators {
@@ -68,7 +65,8 @@ export const thumbnailCardStyles = css`
   /* A square of the cell width, so the grid's column count drives the thumbnail size. */
   .thumb {
     width: 100%;
-    aspect-ratio: 1 / 1;
+    flex: 1;
+    min-height: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -115,10 +113,32 @@ export const thumbnailCardStyles = css`
     padding: var(--pf-space-1);
     text-align: center;
   }
-  .badge {
+  .corner-overlays {
     position: absolute;
     top: 5px;
     right: 5px;
+    max-width: calc(100% - 10px);
+    z-index: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .source-warning {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    color: #a3a3a3;
+    background: rgba(0, 0, 0, 0.75);
+    font-size: var(--pf-text-xs);
+  }
+  .source-warning pf-icon {
+    font-size: 1.25rem;
+  }
+  .badge {
     display: flex;
     gap: 2px;
     pointer-events: none;

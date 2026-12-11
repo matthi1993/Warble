@@ -137,7 +137,7 @@ export class PfVideoView extends LitElement {
     if (error) {
       return isPhotoUnavailable(error)
         ? html`<div class="missing" role="status">
-            <pf-icon name="question"></pf-icon><span>Video can't be found</span>
+            <pf-icon name="alert"></pf-icon><span>Video can't be found</span>
           </div>`
         : html`<span class="error">${error}</span>`;
     }
