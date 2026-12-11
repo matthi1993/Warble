@@ -1,6 +1,6 @@
 /**
  * Wire protocol shared with the desktop server in
- * `apps/desktop/src-tauri/src/sync/server.rs`. Keep both sides in step.
+ * `apps/desktop/src-tauri/src/api/`. Keep both sides in step.
  */
 export const SYNC_PORT = 49152;
 

@@ -1,4 +1,5 @@
 mod analysis;
+mod api;
 mod app_state;
 mod caching;
 mod commands;

@@ -17,18 +17,31 @@ pub struct FavoriteFilter {
 impl Default for FavoriteFilter {
     /// What phones got before they could choose: two stars or more.
     fn default() -> Self {
-        Self { min_rating: DEFAULT_MIN_RATING, labels: Vec::new() }
+        Self {
+            min_rating: DEFAULT_MIN_RATING,
+            labels: Vec::new(),
+        }
     }
 }
 
 impl FavoriteFilter {
+    pub fn new(min_rating: i64, labels: impl IntoIterator<Item = String>) -> Self {
+        Self {
+            min_rating: min_rating.clamp(0, 5),
+            labels: labels
+                .into_iter()
+                .filter(|label| LABELS.contains(&label.as_str()))
+                .collect(),
+        }
+    }
+
     /// `minRating` is 0–5 and `labels` a comma separated list of label names.
     pub fn from_query(query: &HashMap<String, String>) -> Self {
         let min_rating = query
             .get("minRating")
             .and_then(|value| value.parse::<i64>().ok())
             .map_or(DEFAULT_MIN_RATING, |value| value.clamp(0, 5));
-        let labels = query
+        let labels: Vec<String> = query
             .get("labels")
             .map(|value| {
                 value
@@ -38,7 +51,7 @@ impl FavoriteFilter {
                     .collect()
             })
             .unwrap_or_default();
-        Self { min_rating, labels }
+        Self::new(min_rating, labels)
     }
 
     /// `rating` is 0–5, `label` the color label name or empty.
@@ -53,7 +66,10 @@ mod tests {
     use super::*;
 
     fn query(pairs: &[(&str, &str)]) -> HashMap<String, String> {
-        pairs.iter().map(|(key, value)| (key.to_string(), value.to_string())).collect()
+        pairs
+            .iter()
+            .map(|(key, value)| (key.to_string(), value.to_string()))
+            .collect()
     }
 
     #[test]
@@ -66,7 +82,8 @@ mod tests {
 
     #[test]
     fn stars_and_labels_add_up() {
-        let filter = FavoriteFilter::from_query(&query(&[("minRating", "4"), ("labels", "red,bogus,blue")]));
+        let filter =
+            FavoriteFilter::from_query(&query(&[("minRating", "4"), ("labels", "red,bogus,blue")]));
         assert!(filter.matches(5, ""));
         assert!(!filter.matches(3, ""));
         assert!(filter.matches(0, "blue"));
