@@ -47,6 +47,9 @@ export class PfTaskDetails extends LitElement {
         <div class="target" title=${task.target ?? ""}>${this.model.targetLabel(task)}</div>
         <div class="meta">
           <span class=${`priority ${task.priority}`}>${task.priority}</span>
+          ${this.model.workerLabel(task)
+            ? html`<span class="workers">${this.model.workerLabel(task)}</span>`
+            : nothing}
           <span class="status">${task.status}</span>
         </div>
       </div>

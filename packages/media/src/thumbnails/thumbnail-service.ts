@@ -104,20 +104,34 @@ export class ThumbnailService {
 
   private start(path: string, priority: TaskPriority): PendingRequest<ArrayBuffer> {
     const id = this.requests.nextRequestId();
-    const task = this.tasks.begin({ kind: "thumbnail", label: "Generating thumbnail", priority, target: path });
+    const task = this.tasks.begin({
+      kind: "thumbnail",
+      label: "Generating thumbnail",
+      priority,
+      status: "queued",
+      workers: 0,
+      target: path,
+    });
     const request = new PendingRequest<ArrayBuffer>(id, task, priority);
+    let acquiredWorker = false;
+    let workers = 0;
     request.result = this.backend
-      .thumbnailBytes(path, id, priority)
+      .thumbnailBytes(path, id, priority, (delta) => {
+        acquiredWorker ||= delta > 0;
+        workers = Math.max(0, workers + delta);
+        task.update({ workers, status: workers > 0 ? "running" : "queued" });
+      })
       .then((bytes) => {
         if (this.pending.get(path) === request) this.cache.set(path, bytes);
         return bytes;
       })
       .catch((error) => {
-        task.finish(isCancellation(error) ? "cancelled" : "failed");
+        if (acquiredWorker) task.finish(isCancellation(error) ? "cancelled" : "failed");
         throw error;
       })
       .finally(() => {
-        task.finish();
+        if (acquiredWorker) task.finish();
+        else task.discard();
         if (this.pending.get(path) === request) this.pending.delete(path);
       });
     this.pending.set(path, request);

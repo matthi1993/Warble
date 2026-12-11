@@ -52,6 +52,7 @@ export class MediaServices {
   }
 
   private applyCacheSettings(settings: CacheSettings): void {
+    this.thumbnailWarmup.setWorkerCount(settings.parallel_workers);
     this.hdImages.setCapacity(settings.full_image_bitmap_max_entries);
     this.fullImages.setCapacity(settings.full_image_bitmap_max_entries);
     this.thumbnailWarmup.setMaxEntries(settings.thumbnail_disk_max_entries);

@@ -10,6 +10,7 @@ export interface PhotoAnalysisStatus {
 }
 
 export type DownloadProgressListener = (downloaded: number, total: number) => void;
+export type WorkerCountListener = (delta: number) => void;
 
 export interface AnalysisBackend {
   getPhotoAnalysisStatus(): Promise<PhotoAnalysisStatus>;
@@ -18,5 +19,9 @@ export interface AnalysisBackend {
   /** Tags of every photo analysed with the current models. */
   getPhotoTagIndex(): Promise<PhotoTagEntry[]>;
   /** Analyses a batch; photos that could not be analysed are missing from the result. */
-  analyzePhotos(photoPaths: readonly string[], requestId: number): Promise<PhotoTagEntry[]>;
+  analyzePhotos(
+    photoPaths: readonly string[],
+    requestId: number,
+    onWorkers?: WorkerCountListener,
+  ): Promise<PhotoTagEntry[]>;
 }

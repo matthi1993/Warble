@@ -1,6 +1,6 @@
 import type { Unsubscribe } from "./emitter";
 
-export type TaskPriority = "urgent" | "high" | "normal" | "background";
+export type TaskPriority = "urgent" | "high" | "normal" | "background" | "deferred";
 export type TaskStatus = "queued" | "running" | "completed" | "cancelled" | "failed";
 export type FinishedTaskStatus = "completed" | "cancelled" | "failed";
 
@@ -13,6 +13,7 @@ export interface TaskRecord {
   target?: string;
   completed?: number;
   total?: number;
+  workers?: number;
   startedAt: number;
   finishedAt?: number;
 }
@@ -25,17 +26,25 @@ export interface BeginTaskOptions {
   target?: string;
   completed?: number;
   total?: number;
+  workers?: number;
 }
 
 export interface TaskHandle {
   readonly id: number;
   update(update: Partial<Omit<TaskRecord, "id" | "startedAt">>): void;
   finish(status?: FinishedTaskStatus): void;
+  discard(): void;
 }
 
 export type TaskListener = (active: readonly TaskRecord[], recent: readonly TaskRecord[]) => void;
 
-const PRIORITY_ORDER: Record<TaskPriority, number> = { urgent: 0, high: 1, normal: 2, background: 3 };
+const PRIORITY_ORDER: Record<TaskPriority, number> = {
+  urgent: 0,
+  high: 1,
+  normal: 2,
+  background: 3,
+  deferred: 4,
+};
 
 export class TaskTracker {
   private readonly active = new Map<number, TaskRecord>();
@@ -48,7 +57,14 @@ export class TaskTracker {
 
   begin(options: BeginTaskOptions): TaskHandle {
     const id = this.nextId++;
-    this.active.set(id, { id, ...options, status: options.status ?? "running", startedAt: Date.now() });
+    const status = options.status ?? "running";
+    this.active.set(id, {
+      id,
+      ...options,
+      status,
+      workers: options.workers ?? (status === "running" ? 1 : 0),
+      startedAt: Date.now(),
+    });
     this.schedulePublish();
     let finished = false;
     return {
@@ -56,13 +72,22 @@ export class TaskTracker {
       update: (update) => {
         const current = this.active.get(id);
         if (finished || !current) return;
-        this.active.set(id, { ...current, ...update });
+        const workers =
+          update.workers ??
+          (update.status === "running" ? 1 : update.status === "queued" ? 0 : current.workers);
+        this.active.set(id, { ...current, ...update, workers });
         this.schedulePublish();
       },
       finish: (status = "completed") => {
         if (finished) return;
         finished = true;
         this.finish(id, status);
+      },
+      discard: () => {
+        if (finished) return;
+        finished = true;
+        this.active.delete(id);
+        this.schedulePublish();
       },
     };
   }
@@ -78,7 +103,7 @@ export class TaskTracker {
     const current = this.active.get(id);
     this.active.delete(id);
     if (current) {
-      this.finished.unshift({ ...current, status, finishedAt: Date.now() });
+      this.finished.unshift({ ...current, status, workers: 0, finishedAt: Date.now() });
       this.finished.length = Math.min(this.finished.length, this.recentLimit);
     }
     this.schedulePublish();

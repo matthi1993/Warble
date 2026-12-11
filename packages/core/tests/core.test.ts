@@ -83,6 +83,7 @@ describe("TaskTracker", () => {
 
   it("orders active tasks by priority and keeps finished tasks as recent", async () => {
     const tracker = new TaskTracker();
+    const deferred = tracker.begin({ kind: "analysis", label: "deferred", priority: "deferred" });
     const low = tracker.begin({ kind: "exif", label: "low", priority: "background" });
     tracker.begin({ kind: "hd-image", label: "high", priority: "urgent" });
     low.finish("cancelled");
@@ -92,8 +93,19 @@ describe("TaskTracker", () => {
       active = a.map((task) => task.label);
       recent = r.map((task) => `${task.label}:${task.status}`);
     });
-    expect(active).toEqual(["high"]);
-    expect(recent).toEqual(["high:running", "low:cancelled"]);
+    expect(active).toEqual(["high", "deferred"]);
+    expect(recent).toEqual(["high:running", "deferred:running", "low:cancelled"]);
+  });
+
+  it("can discard work that completed without acquiring a worker", () => {
+    const tracker = new TaskTracker();
+    let recent: string[] = [];
+    tracker.subscribe((_, tasks) => {
+      recent = tasks.map((task) => task.label);
+    });
+    const task = tracker.begin({ kind: "thumbnail", label: "cached", priority: "high" });
+    task.discard();
+    expect(recent).toEqual([]);
   });
 });
 

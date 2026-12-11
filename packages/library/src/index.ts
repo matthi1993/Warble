@@ -76,6 +76,7 @@ export type {
   AnalysisBackend,
   DownloadProgressListener,
   PhotoAnalysisStatus,
+  WorkerCountListener,
 } from "./ports/analysis-backend";
 export type { BackendRequests } from "./ports/backend-requests";
 export type { FolderBackend, FolderImportResult } from "./ports/folder-backend";

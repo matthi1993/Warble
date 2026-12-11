@@ -15,6 +15,19 @@ pub enum Priority {
     High,
     Normal,
     Background,
+    Deferred,
+}
+
+impl Priority {
+    fn index(self) -> usize {
+        match self {
+            Self::Urgent => 0,
+            Self::High => 1,
+            Self::Normal => 2,
+            Self::Background => 3,
+            Self::Deferred => 4,
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -63,10 +76,16 @@ struct Requests {
 }
 
 pub struct TaskPool {
-    queue: Arc<(Mutex<VecDeque<Job>>, Condvar)>,
+    queue: Arc<(Mutex<QueueState>, Condvar)>,
     requests: Arc<Mutex<Requests>>,
     worker_count: AtomicUsize,
     spawned_workers: Mutex<usize>,
+}
+
+#[derive(Default)]
+struct QueueState {
+    jobs: VecDeque<Job>,
+    active: [usize; 5],
 }
 
 pub struct RequestGuard {
@@ -111,7 +130,7 @@ pub fn request_guard(request_id: Option<u64>) -> RequestGuard {
 impl TaskPool {
     fn new() -> Arc<Self> {
         let pool = Arc::new(Self {
-            queue: Arc::new((Mutex::new(VecDeque::new()), Condvar::new())),
+            queue: Arc::new((Mutex::new(QueueState::default()), Condvar::new())),
             requests: Arc::new(Mutex::new(Requests::default())),
             worker_count: AtomicUsize::new(1),
             spawned_workers: Mutex::new(0),
@@ -171,7 +190,7 @@ impl TaskPool {
 
         let (lock, wake) = &*self.queue;
         let mut queue = lock.lock().unwrap();
-        insert_job(&mut queue, job);
+        insert_job(&mut queue.jobs, job);
         drop(request_guard);
         wake.notify_all();
     }
@@ -195,6 +214,7 @@ impl TaskPool {
         let (lock, wake) = &*self.queue;
         let mut queue = lock.lock().unwrap();
         let Some(index) = queue
+            .jobs
             .iter()
             .position(|queued| queued.request_id == Some(request_id))
         else {
@@ -206,11 +226,11 @@ impl TaskPool {
             }
             return;
         };
-        let Some(mut job) = queue.remove(index) else {
+        let Some(mut job) = queue.jobs.remove(index) else {
             return;
         };
         job.priority = priority;
-        insert_job(&mut queue, job);
+        insert_job(&mut queue.jobs, job);
         wake.notify_all();
     }
 
@@ -222,18 +242,29 @@ impl TaskPool {
                 loop {
                     let worker_count = self.worker_count.load(Ordering::Acquire);
                     let interactive_only = worker_count > 1 && worker_index == 0;
-                    if let Some(index) = queue.iter().position(|job| {
+                    let higher_priority_active = queue.active[..4].iter().sum::<usize>();
+                    let higher_priority_pending = queue.jobs
+                        .iter()
+                        .any(|job| job.priority < Priority::Deferred && !job.cancel.is_cancelled());
+                    if let Some(index) = queue.jobs.iter().position(|job| {
                         worker_index < worker_count
                             && (job.cancel.is_cancelled()
                                 || !interactive_only
                                 || job.priority <= Priority::High)
+                            && (job.cancel.is_cancelled()
+                                || job.priority != Priority::Deferred
+                                || (higher_priority_active == 0 && !higher_priority_pending))
                     }) {
-                        break queue.remove(index).unwrap();
+                        let job = queue.jobs.remove(index).unwrap();
+                        queue.active[job.priority.index()] += 1;
+                        break job;
                     }
                     queue = wake.wait(queue).unwrap();
                 }
             };
             (job.work)(&job.cancel);
+            lock.lock().unwrap().active[job.priority.index()] -= 1;
+            wake.notify_all();
         }
     }
 }
@@ -244,6 +275,16 @@ fn insert_job(queue: &mut VecDeque<Job>, job: Job) {
         .position(|queued| queued.priority > job.priority)
         .unwrap_or(queue.len());
     queue.insert(index, job);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Priority;
+
+    #[test]
+    fn background_work_precedes_deferred_work() {
+        assert!(Priority::Background < Priority::Deferred);
+    }
 }
 
 pub fn pool() -> &'static Arc<TaskPool> {

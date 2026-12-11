@@ -2,7 +2,8 @@
 //!
 //! The frontend drives the work in small batches, like the metadata
 //! pipeline: each photo is a background-priority job on the shared task
-//! pool, so browsing stays responsive and stale batches can be cancelled.
+//! pool, after thumbnail generation, so browsing stays responsive and stale
+//! batches can be cancelled.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -24,6 +25,13 @@ static PREPARE_LOCK: Mutex<()> = Mutex::new(());
 struct DownloadProgress {
     downloaded: u64,
     total: u64,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackgroundTaskWorkers {
+    request_id: u64,
+    delta: i8,
 }
 
 #[tauri::command]
@@ -80,7 +88,26 @@ pub async fn analyze_photos(
 
     let request = tasks::request_guard(request_id);
     if !photos.is_empty() {
-        tasks::run(Priority::Background, None, |_| analysis::ensure_loaded()).await?;
+        let worker_app = app.clone();
+        let cancel = request.token();
+        tasks::run(Priority::Deferred, None, move |_| {
+            cancel.check()?;
+            if let Some(id) = request_id {
+                let _ = worker_app.emit("background-task-workers", BackgroundTaskWorkers {
+                    request_id: id,
+                    delta: 1,
+                });
+            }
+            let result = analysis::ensure_loaded();
+            if let Some(id) = request_id {
+                let _ = worker_app.emit("background-task-workers", BackgroundTaskWorkers {
+                    request_id: id,
+                    delta: -1,
+                });
+            }
+            result
+        })
+        .await?;
     }
     let mut result = Vec::with_capacity(photos.len());
     for (key, source) in photos {
@@ -91,9 +118,23 @@ pub async fn analyze_photos(
         }
         let repo = repo.clone();
         let label = key.clone();
-        let outcome = tasks::run(Priority::Background, None, move |_| {
+        let worker_app = app.clone();
+        let outcome = tasks::run(Priority::Deferred, None, move |_| {
             cancel.check()?;
-            analyze_photo(&repo, &key, &source, &cancel)
+            if let Some(id) = request_id {
+                let _ = worker_app.emit("background-task-workers", BackgroundTaskWorkers {
+                    request_id: id,
+                    delta: 1,
+                });
+            }
+            let result = analyze_photo(&repo, &key, &source, &cancel);
+            if let Some(id) = request_id {
+                let _ = worker_app.emit("background-task-workers", BackgroundTaskWorkers {
+                    request_id: id,
+                    delta: -1,
+                });
+            }
+            result
         })
         .await;
         match outcome {

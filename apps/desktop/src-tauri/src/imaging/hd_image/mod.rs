@@ -81,6 +81,17 @@ pub fn cache_disk_usage() -> Option<(u64, usize)> {
 
 const JPEG_EXTENSIONS: &[&str] = &["jpg", "jpeg", "jpe", "jfif"];
 
+pub fn cached(path: &str) -> Option<Vec<u8>> {
+    let p = Path::new(path);
+    let key = CacheKeyBuilder::new()
+        .with_source_file(p)
+        .with(LONG_SIDE_PX)
+        .with(JPEG_QUALITY)
+        .with(PIPELINE_VERSION)
+        .build();
+    DISK_CACHE.get()?.get(&key)
+}
+
 pub fn cached_offline(path: &Path, size: u64, mtime: u128) -> Option<Vec<u8>> {
     let key = CacheKeyBuilder::new()
         .with_source_fingerprint(path, size, mtime)

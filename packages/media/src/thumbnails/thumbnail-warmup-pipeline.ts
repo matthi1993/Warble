@@ -16,6 +16,7 @@ export class ThumbnailWarmupPipeline {
   private readonly failed = new Set<string>();
   private generation = 0;
   private running = false;
+  private workerCount = 1;
   private requestId: number | null = null;
   private limitReached = false;
 
@@ -29,6 +30,10 @@ export class ThumbnailWarmupPipeline {
     if (maxEntries === this.maxEntries) return;
     this.maxEntries = Math.max(0, maxEntries);
     this.restart();
+  }
+
+  setWorkerCount(workerCount: number): void {
+    this.workerCount = Math.max(1, workerCount > 1 ? workerCount - 1 : workerCount);
   }
 
   /** Retry changed paths, or the whole library after the cache is cleared. */
@@ -99,14 +104,21 @@ export class ThumbnailWarmupPipeline {
       kind: "thumbnail-warmup",
       label: "Generating thumbnails",
       priority: "background",
+      status: "queued",
       target: "Photo library",
+      workers: 0,
       ...this.progress(),
     });
     let status: FinishedTaskStatus = "completed";
     try {
       const requestId = this.requests.nextRequestId();
       this.requestId = requestId;
-      const cached = await this.backend.cachedThumbnailPaths(pending, requestId);
+      let workers = 0;
+      const updateWorkers = (delta: number): void => {
+        workers = Math.max(0, Math.min(this.workerCount, workers + delta));
+        task.update({ workers, status: workers > 0 ? "running" : "queued" });
+      };
+      const cached = await this.backend.cachedThumbnailPaths(pending, requestId, updateWorkers);
       if (generation !== this.generation) {
         status = "cancelled";
         return;
@@ -124,9 +136,9 @@ export class ThumbnailWarmupPipeline {
         const requestId = this.requests.nextRequestId();
         this.requestId = requestId;
         try {
-          const result = await this.backend.warmThumbnails(batch, requestId);
+          const result = await this.backend.warmThumbnails(batch, requestId, updateWorkers);
           if (generation !== this.generation) continue;
-          for (const path of batch.slice(0, result.processed)) {
+          for (const path of result.processedPaths) {
             this.attempted.add(path);
           }
           for (const path of result.failedPaths) this.failed.add(path);

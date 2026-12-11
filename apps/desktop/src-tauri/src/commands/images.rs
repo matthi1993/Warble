@@ -14,7 +14,8 @@
 
 use serde::Serialize;
 use tauri::ipc::Response;
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
+use futures_util::future::join_all;
 
 use crate::app_state::AppState;
 use crate::imaging::filter_metadata::{normalize_date, PhotoFilterMetadata};
@@ -22,6 +23,13 @@ use crate::imaging::{exif_cache, full_image, hd_image, thumbnails};
 use crate::library::is_video_extension;
 use crate::sidecar::MetadataOverrides;
 use crate::tasks::{self, Priority};
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BackgroundTaskWorkers {
+    request_id: u64,
+    delta: i8,
+}
 
 fn offline_preview<T>(
     state: &AppState,
@@ -85,21 +93,42 @@ pub async fn get_thumbnail(
     priority: Option<Priority>,
 ) -> Result<Response, String> {
     let priority = priority.unwrap_or(Priority::High);
-    let bytes = tasks::run(priority, request_id, move |cancel| {
+    let resolved = {
         let state = app.state::<AppState>();
-        let resolved = match state.resolve_library_path(&photo_path) {
-            Ok(path) => path,
-            Err(error) => return offline_preview(&state, &photo_path, |path, size, mtime| {
+        match state.resolve_library_path(&photo_path) {
+            Ok(path) => path.to_string_lossy().into_owned(),
+            Err(error) => {
+                let cached = offline_preview(&state, &photo_path, |path, size, mtime| {
                 thumbnails::cached_offline(path, size, mtime)
                     .or_else(|| hd_image::cached_offline(path, size, mtime))
-            })?.ok_or(error),
-        };
-        let resolved = resolved.to_string_lossy().into_owned();
-        if let Some(bytes) = thumbnails::cached(&resolved) {
-            return Ok(bytes);
+                })?;
+                return cached.map(Response::new).ok_or(error);
+            }
         }
-        thumbnails::render(&resolved, &photo_path, cancel)
-            .map_err(|error| source_read_error(&resolved, error))
+    };
+    if let Some(bytes) = thumbnails::cached(&resolved) {
+        return Ok(Response::new(bytes));
+    }
+    let bytes = tasks::run(priority, request_id, move |cancel| {
+        if let Some(id) = request_id {
+            let _ = app.emit("background-task-workers", BackgroundTaskWorkers {
+                request_id: id,
+                delta: 1,
+            });
+        }
+        let result = if let Some(bytes) = thumbnails::cached(&resolved) {
+            Ok(bytes)
+        } else {
+            thumbnails::render(&resolved, &photo_path, cancel)
+                .map_err(|error| source_read_error(&resolved, error))
+        };
+        if let Some(id) = request_id {
+            let _ = app.emit("background-task-workers", BackgroundTaskWorkers {
+                request_id: id,
+                delta: -1,
+            });
+        }
+        result
     })
     .await?;
     Ok(Response::new(bytes))
@@ -109,6 +138,7 @@ pub async fn get_thumbnail(
 #[serde(rename_all = "camelCase")]
 pub struct ThumbnailWarmupResult {
     processed: usize,
+    processed_paths: Vec<String>,
     generated: usize,
     limit_reached: bool,
     failed_paths: Vec<String>,
@@ -122,7 +152,20 @@ pub async fn get_cached_thumbnail_paths(
     request_id: Option<u64>,
 ) -> Result<Vec<String>, String> {
     tasks::run(Priority::Background, request_id, move |cancel| {
-        cached_thumbnail_paths(&app.state::<AppState>(), photo_paths, cancel)
+        if let Some(id) = request_id {
+            let _ = app.emit("background-task-workers", BackgroundTaskWorkers {
+                request_id: id,
+                delta: 1,
+            });
+        }
+        let result = cached_thumbnail_paths(&app.state::<AppState>(), photo_paths, cancel);
+        if let Some(id) = request_id {
+            let _ = app.emit("background-task-workers", BackgroundTaskWorkers {
+                request_id: id,
+                delta: -1,
+            });
+        }
+        result
     }).await
 }
 
@@ -168,61 +211,115 @@ pub async fn warm_thumbnails(
         photos.push(key);
     }
 
-    tasks::run(Priority::Background, request_id, move |cancel| {
-        let mut processed = 0;
-        let mut generated = 0;
-        let mut failed_paths = Vec::new();
-        let state = app.state::<AppState>();
-        for key in photos {
-            cancel.check()?;
-            let Some((count, max)) = thumbnails::cache_status() else {
-                return Err("thumbnail cache is unavailable".into());
-            };
-            if max == 0 || count >= max {
-                return Ok(ThumbnailWarmupResult {
-                    processed,
-                    generated,
-                    limit_reached: true,
-                    failed_paths,
+    let request = tasks::request_guard(request_id);
+    let cancel = request.token();
+    let outcomes = join_all(photos.into_iter().map(|key| {
+        let app = app.clone();
+        let cancel = cancel.clone();
+        tasks::run(Priority::Background, None, move |_| {
+            if let Some(id) = request_id {
+                let _ = app.emit("background-task-workers", BackgroundTaskWorkers {
+                    request_id: id,
+                    delta: 1,
                 });
             }
-            let path = match state.resolve_library_path(&key) {
-                Ok(path) => path,
-                Err(error) => {
-                    if offline_preview(&state, &key, thumbnails::cached_offline)?.is_some() {
-                        processed += 1;
-                        continue;
-                    }
-                    eprintln!("thumbnail warmup failed for {key}: {error}");
-                    failed_paths.push(key);
-                    processed += 1;
-                    continue;
-                }
-            };
-            let path = path.to_string_lossy().into_owned();
-            if thumbnails::cached(&path).is_some() {
-                processed += 1;
-                continue;
+            let result = warm_thumbnail(app.clone(), key, &cancel);
+            if let Some(id) = request_id {
+                let _ = app.emit("background-task-workers", BackgroundTaskWorkers {
+                    request_id: id,
+                    delta: -1,
+                });
             }
-            match thumbnails::render(&path, &key, cancel) {
-                Ok(_) => generated += 1,
-                Err(error) if cancel.is_cancelled() => return Err(error),
-                Err(error) => {
-                    eprintln!("thumbnail warmup failed for {key}: {error}");
-                    failed_paths.push(key);
-                }
-            }
-            processed += 1;
-        }
-        Ok(ThumbnailWarmupResult {
-            processed,
-            generated,
-            limit_reached: thumbnails::cache_status()
-                .is_some_and(|(count, max)| max == 0 || count >= max),
-            failed_paths,
+            result
         })
-    })
-    .await
+    }))
+    .await;
+    let mut result = ThumbnailWarmupResult {
+        processed: 0,
+        processed_paths: Vec::new(),
+        generated: 0,
+        limit_reached: false,
+        failed_paths: Vec::new(),
+    };
+    for outcome in outcomes {
+        match outcome? {
+            WarmThumbnailOutcome::Processed { key, generated, failed } => {
+                result.processed += 1;
+                result.processed_paths.push(key.clone());
+                result.generated += usize::from(generated);
+                if failed {
+                    result.failed_paths.push(key);
+                }
+            }
+            WarmThumbnailOutcome::LimitReached => result.limit_reached = true,
+        }
+    }
+    result.limit_reached |= thumbnails::cache_status()
+        .is_some_and(|(count, max)| max == 0 || count >= max);
+    drop(request);
+    Ok(result)
+}
+
+enum WarmThumbnailOutcome {
+    Processed { key: String, generated: bool, failed: bool },
+    LimitReached,
+}
+
+fn warm_thumbnail(
+    app: tauri::AppHandle,
+    key: String,
+    cancel: &tasks::CancelToken,
+) -> Result<WarmThumbnailOutcome, String> {
+    cancel.check()?;
+    let Some((count, max)) = thumbnails::cache_status() else {
+        return Err("thumbnail cache is unavailable".into());
+    };
+    if max == 0 || count >= max {
+        return Ok(WarmThumbnailOutcome::LimitReached);
+    }
+    let state = app.state::<AppState>();
+    let path = match state.resolve_library_path(&key) {
+        Ok(path) => path,
+        Err(error) => {
+            if offline_preview(&state, &key, thumbnails::cached_offline)?.is_some() {
+                return Ok(WarmThumbnailOutcome::Processed {
+                    key,
+                    generated: false,
+                    failed: false,
+                });
+            }
+            eprintln!("thumbnail warmup failed for {key}: {error}");
+            return Ok(WarmThumbnailOutcome::Processed {
+                key,
+                generated: false,
+                failed: true,
+            });
+        }
+    };
+    let path = path.to_string_lossy().into_owned();
+    if thumbnails::cached(&path).is_some() {
+        return Ok(WarmThumbnailOutcome::Processed {
+            key,
+            generated: false,
+            failed: false,
+        });
+    }
+    match thumbnails::render(&path, &key, cancel) {
+        Ok(_) => Ok(WarmThumbnailOutcome::Processed {
+            key,
+            generated: true,
+            failed: false,
+        }),
+        Err(error) if cancel.is_cancelled() => Err(error),
+        Err(error) => {
+            eprintln!("thumbnail warmup failed for {key}: {error}");
+            Ok(WarmThumbnailOutcome::Processed {
+                key,
+                generated: false,
+                failed: true,
+            })
+        }
+    }
 }
 
 #[tauri::command]
@@ -243,6 +340,7 @@ pub async fn get_full_image_bytes(
 
 #[tauri::command]
 pub async fn get_hd_image_bytes(
+    app: tauri::AppHandle,
     photo_path: String,
     request_id: Option<u64>,
     priority: Option<Priority>,
@@ -254,9 +352,25 @@ pub async fn get_hd_image_bytes(
             .map(Response::new).ok_or(error),
     };
     let resolved = resolved.to_string_lossy().into_owned();
+    if let Some(bytes) = hd_image::cached(&resolved) {
+        return Ok(Response::new(bytes));
+    }
     let bytes = tasks::run(priority.unwrap_or(Priority::Urgent), request_id, move |cancel| {
-        hd_image::load_bytes(&resolved, &photo_path, cancel)
-            .map_err(|error| source_read_error(&resolved, error))
+        if let Some(id) = request_id {
+            let _ = app.emit("background-task-workers", BackgroundTaskWorkers {
+                request_id: id,
+                delta: 1,
+            });
+        }
+        let result = hd_image::load_bytes(&resolved, &photo_path, cancel)
+            .map_err(|error| source_read_error(&resolved, error));
+        if let Some(id) = request_id {
+            let _ = app.emit("background-task-workers", BackgroundTaskWorkers {
+                request_id: id,
+                delta: -1,
+            });
+        }
+        result
     })
     .await?;
     Ok(Response::new(bytes))

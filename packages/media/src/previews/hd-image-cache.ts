@@ -98,23 +98,44 @@ export class HdImageCache {
 
   private start(path: string, priority: TaskPriority): PendingRequest<ImageBitmap> {
     const id = this.requests.nextRequestId();
-    const task = this.tasks.begin({ kind: "hd-image", label: this.labelFor(priority), priority, target: path });
+    const task = this.tasks.begin({
+      kind: "hd-image",
+      label: this.labelFor(priority),
+      priority,
+      status: "queued",
+      workers: 0,
+      target: path,
+    });
     const request = new PendingRequest<ImageBitmap>(id, task, priority);
-    request.result = Promise.race([this.fetchAndDecode(path, request), request.whenCancelled()])
+    let acquiredWorker = false;
+    let workers = 0;
+    request.result = Promise.race([
+      this.fetchAndDecode(path, request, (delta) => {
+        acquiredWorker ||= delta > 0;
+        workers = Math.max(0, workers + delta);
+        task.update({ workers, status: workers > 0 ? "running" : "queued" });
+      }),
+      request.whenCancelled(),
+    ])
       .catch((error) => {
-        task.finish(isCancellation(error) ? "cancelled" : "failed");
+        if (acquiredWorker) task.finish(isCancellation(error) ? "cancelled" : "failed");
         throw error;
       })
       .finally(() => {
-        task.finish();
+        if (acquiredWorker) task.finish();
+        else task.discard();
         if (this.pending.get(path) === request) this.pending.delete(path);
       });
     this.pending.set(path, request);
     return request;
   }
 
-  private async fetchAndDecode(path: string, request: PendingRequest<ImageBitmap>): Promise<ImageBitmap> {
-    const bytes = await this.backend.hdImageBytes(path, request.id, request.priority);
+  private async fetchAndDecode(
+    path: string,
+    request: PendingRequest<ImageBitmap>,
+    onWorkers: (delta: number) => void,
+  ): Promise<ImageBitmap> {
+    const bytes = await this.backend.hdImageBytes(path, request.id, request.priority, onWorkers);
     if (request.cancelled) throw new DOMException("aborted", "AbortError");
     const bitmap = await this.decoder.decode(bytes);
     if (request.cancelled) {

@@ -183,7 +183,7 @@ export class PhotoAnalysisPipeline {
     const task = this.tasks.begin({
       kind: "analysis-download",
       label: "Downloading analysis models (MB)",
-      priority: "background",
+      priority: "deferred",
       target: "Photo analysis",
       completed: 0,
       total: Math.ceil(status.downloadBytes / MB),
@@ -212,7 +212,9 @@ export class PhotoAnalysisPipeline {
     const task = this.tasks.begin({
       kind: "analysis",
       label: "Analyzing photos",
-      priority: "background",
+      priority: "deferred",
+      status: "queued",
+      workers: 0,
       target: "Photo library",
       ...this.progress(),
     });
@@ -225,8 +227,12 @@ export class PhotoAnalysisPipeline {
       const batch = pending.slice(0, BATCH_SIZE);
       const requestId = this.requests.nextRequestId();
       this.requestId = requestId;
+      let workers = 0;
       try {
-        const results = await this.backend.analyzePhotos(batch, requestId);
+        const results = await this.backend.analyzePhotos(batch, requestId, (delta) => {
+          workers = Math.max(0, workers + delta);
+          task.update({ workers, status: workers > 0 ? "running" : "queued" });
+        });
         if (generation !== this.generation) continue;
         for (const path of batch) this.attempted.add(path);
         if (results.length < batch.length) status = "failed";

@@ -1,4 +1,9 @@
-export type { ClearedCache, ImageBackend, ThumbnailWarmupResult } from "./ports/image-backend";
+export type {
+  ClearedCache,
+  ImageBackend,
+  ThumbnailWarmupResult,
+  WorkerCountListener,
+} from "./ports/image-backend";
 export type { ImageDecoder } from "./ports/image-decoder";
 export { ImageRequests } from "./requests/image-requests";
 export { OrientedBitmapDecoder } from "./decode/oriented-bitmap-decoder";

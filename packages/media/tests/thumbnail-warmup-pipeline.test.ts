@@ -14,7 +14,7 @@ describe("ThumbnailWarmupPipeline", () => {
     const backend = new FakeImageBackend();
     backend.cachedThumbnailPaths = async () => ["cached.jpg"];
     backend.warmThumbnails = async () => ({
-      processed: 0, generated: 0, limitReached: true, failedPaths: [],
+      processed: 0, processedPaths: [], generated: 0, limitReached: true, failedPaths: [],
     });
     const tasks = new TaskTracker();
     let recent: readonly TaskRecord[] = [];
@@ -33,6 +33,7 @@ describe("ThumbnailWarmupPipeline", () => {
       batches.push([...paths]);
       return {
         processed: paths.length,
+        processedPaths: [...paths],
         generated: paths.length - (batches.length === 1 ? 1 : 0),
         limitReached: false,
         failedPaths: batches.length === 1 ? ["offline.jpg"] : [],
@@ -65,7 +66,13 @@ describe("ThumbnailWarmupPipeline", () => {
     const batches: readonly string[][] = [];
     backend.warmThumbnails = async (paths) => {
       (batches as string[][]).push([...paths]);
-      return { processed: paths.length, generated: paths.length, limitReached: false, failedPaths: [] };
+      return {
+        processed: paths.length,
+        processedPaths: [...paths],
+        generated: paths.length,
+        limitReached: false,
+        failedPaths: [],
+      };
     };
     const pipeline = new ThumbnailWarmupPipeline(backend, new ImageRequests(backend), new TaskTracker());
     pipeline.sync(Array.from({ length: 20 }, (_, index) => `${index}.jpg`));
@@ -81,10 +88,29 @@ describe("ThumbnailWarmupPipeline", () => {
 
   it("stops at the backend limit and restarts after capacity or cache changes", async () => {
     const backend = new FakeImageBackend();
+    const paths = Array.from({ length: 8 }, (_, index) => `${index}.jpg`);
     const results: ThumbnailWarmupResult[] = [
-      { processed: 4, generated: 2, limitReached: true, failedPaths: [] },
-      { processed: 8, generated: 8, limitReached: false, failedPaths: [] },
-      { processed: 8, generated: 8, limitReached: false, failedPaths: [] },
+      {
+        processed: 4,
+        processedPaths: paths.slice(0, 4),
+        generated: 2,
+        limitReached: true,
+        failedPaths: [],
+      },
+      {
+        processed: 8,
+        processedPaths: paths,
+        generated: 8,
+        limitReached: false,
+        failedPaths: [],
+      },
+      {
+        processed: 8,
+        processedPaths: paths,
+        generated: 8,
+        limitReached: false,
+        failedPaths: [],
+      },
     ];
     backend.warmThumbnails = async () => results.shift()!;
     const tasks = new TaskTracker();
@@ -93,7 +119,6 @@ describe("ThumbnailWarmupPipeline", () => {
       recent = next;
     });
     const pipeline = new ThumbnailWarmupPipeline(backend, new ImageRequests(backend), tasks);
-    const paths = Array.from({ length: 8 }, (_, index) => `${index}.jpg`);
     pipeline.sync(paths);
     pipeline.setMaxEntries(50_000);
     await nextMacrotask();

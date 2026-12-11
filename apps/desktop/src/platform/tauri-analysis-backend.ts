@@ -5,6 +5,7 @@ import type {
   DownloadProgressListener,
   PhotoAnalysisStatus,
   PhotoTagEntry,
+  WorkerCountListener,
 } from "@warble/library";
 
 export class TauriAnalysisBackend implements AnalysisBackend {
@@ -27,7 +28,21 @@ export class TauriAnalysisBackend implements AnalysisBackend {
     return invoke<PhotoTagEntry[]>("get_photo_tag_index");
   }
 
-  analyzePhotos(photoPaths: readonly string[], requestId: number): Promise<PhotoTagEntry[]> {
-    return invoke<PhotoTagEntry[]>("analyze_photos", { photoPaths, requestId });
+  async analyzePhotos(
+    photoPaths: readonly string[],
+    requestId: number,
+    onWorkers?: WorkerCountListener,
+  ): Promise<PhotoTagEntry[]> {
+    const stop = await listen<{ requestId: number; delta: number }>(
+      "background-task-workers",
+      (event) => {
+        if (event.payload.requestId === requestId) onWorkers?.(event.payload.delta);
+      },
+    );
+    try {
+      return await invoke<PhotoTagEntry[]>("analyze_photos", { photoPaths, requestId });
+    } finally {
+      stop();
+    }
   }
 }

@@ -61,6 +61,7 @@ export const taskDetailsStyles = css`
     text-transform: uppercase;
   }
   .priority.urgent, .priority.high { color: var(--pf-accent); }
+  .workers { color: var(--pf-text-muted); font-size: var(--pf-text-xs); white-space: nowrap; }
   .status { color: var(--pf-text-muted); font-size: var(--pf-text-xs); text-transform: capitalize; }
   .empty { padding: var(--pf-space-6) var(--pf-space-4); color: var(--pf-text-muted); text-align: center; }
   .close {

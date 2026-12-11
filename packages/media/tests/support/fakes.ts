@@ -21,11 +21,18 @@ export class FakeImageBackend implements ImageBackend {
 
   async warmThumbnails(paths: readonly string[]): Promise<{
     processed: number;
+    processedPaths: string[];
     generated: number;
     limitReached: boolean;
     failedPaths: string[];
   }> {
-    return { processed: paths.length, generated: paths.length, limitReached: false, failedPaths: [] };
+    return {
+      processed: paths.length,
+      processedPaths: [...paths],
+      generated: paths.length,
+      limitReached: false,
+      failedPaths: [],
+    };
   }
 
   async cachedThumbnailPaths(): Promise<string[]> {

@@ -1,6 +1,12 @@
 import type { TaskHandle, TaskPriority } from "@warble/core";
 
-const PRIORITY_RANK: Record<TaskPriority, number> = { urgent: 0, high: 1, normal: 2, background: 3 };
+const PRIORITY_RANK: Record<TaskPriority, number> = {
+  urgent: 0,
+  high: 1,
+  normal: 2,
+  background: 3,
+  deferred: 4,
+};
 
 export class PendingRequest<T> {
   result!: Promise<T>;

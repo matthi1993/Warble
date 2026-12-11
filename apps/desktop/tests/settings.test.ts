@@ -133,6 +133,9 @@ describe("TaskDetailsModel", () => {
     const model = new TaskDetailsModel();
     const tasks = [task({}), task({ status: "queued" }), task({ status: "completed" })];
     expect(model.activeCount(tasks)).toBe(2);
+    expect(model.workerLabel(task({ workers: 7 }))).toBe("7 workers");
+    expect(model.workerLabel(task({ status: "queued" }))).toBe("0 workers");
+    expect(model.workerLabel(task({ status: "completed" }))).toBe("");
     expect(model.targetLabel(task({ completed: 3, total: 10, target: "Photo library" }))).toBe("3 of 10 photos");
     expect(model.targetLabel(task({ target: "/Volumes/Photos/2024/" }))).toBe("2024");
     expect(model.targetLabel(task({ target: "C:\\Photos\\Trip" }))).toBe("Trip");
