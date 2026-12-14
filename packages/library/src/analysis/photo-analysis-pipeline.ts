@@ -5,7 +5,7 @@ import type { AnalysisBackend } from "../ports/analysis-backend";
 import type { BackendRequests } from "../ports/backend-requests";
 import type { AnalysisFeatures, PhotoTagIndex } from "./photo-tags";
 
-const BATCH_SIZE = 4;
+const BATCH_SIZE = 16;
 const MB = 1024 * 1024;
 
 /**
@@ -68,7 +68,7 @@ export class PhotoAnalysisPipeline {
   /** Not analysed yet, or missing a stage that is switched on. */
   private needsAnalysis(path: string): boolean {
     const tags = this.tags.get(path);
-    return !tags || (tags.missingStages ?? []).some((stage) => this.features[stage]);
+    return !tags || (tags.missingStages ?? []).some((stage) => stage === "metrics" || this.features[stage]);
   }
 
   private changed(): void {

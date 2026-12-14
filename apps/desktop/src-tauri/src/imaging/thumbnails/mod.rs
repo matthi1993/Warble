@@ -7,17 +7,16 @@
 //! 4. Re-encode JPEG, persist to the disk cache, return the JPEG bytes.
 
 use std::fs;
-use std::io::Cursor;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use image::{ImageFormat, ImageReader};
+use image::ImageReader;
 
 use super::exif::{self, IDENTITY};
 use super::exif_cache;
 use super::jpeg_fast_path;
 use super::raw_preview;
-use super::resize::{downscale_dynamic_to_jpeg, downscale_rgb_to_jpeg};
+use super::resize::{downscale_dynamic_to_jpeg, downscale_rgb_to_jpeg, resize_rgb};
 use crate::caching::{CacheKeyBuilder, DiskCache};
 use crate::tasks::CancelToken;
 
@@ -166,26 +165,33 @@ fn render_from_raw(
     library_key: &str,
     cancel: &CancelToken,
 ) -> Result<Vec<u8>, String> {
-    // Use a 2x source so portrait thumbnails can still reach the requested
-    // width after the aspect-preserving resize.
-    let preview = raw_preview::extract_preview_sized(path, Some((TARGET_WIDTH * 2) as usize))?;
+    let preview = raw_preview::preview_pixels(path)?;
     cancel.check()?;
-    // Keep the original EXIF available for the info panel. The preview
-    // has already been oriented and carries no metadata.
+    // Parse EXIF once: it fills the info-panel cache and gives the orientation
+    // that the embedded preview does not apply itself.
     let _ = exif_cache::get_or_compute(library_key, path);
+    let orientation = exif_cache::get(library_key, path)
+        .map(|(orientation, _)| orientation)
+        .or_else(|| exif::read_full_metadata(path).map(|(orientation, _)| orientation))
+        .unwrap_or(IDENTITY);
 
-    if let Ok(out) = render_from_jpeg_bytes(&preview.jpeg_bytes, preview.orientation) {
-        return Ok(out);
-    }
-    // Last-ditch: decode the preview fully via `image`, then resize.
-    match ImageReader::with_format(Cursor::new(&preview.jpeg_bytes), ImageFormat::Jpeg).decode() {
-        Ok(img) => downscale_dynamic_to_jpeg(
-            exif::apply_to_dynamic(img, preview.orientation),
-            TARGET_WIDTH,
-            JPEG_QUALITY,
-        ),
-        Err(_) => Ok(preview.jpeg_bytes),
-    }
+    // Shrink before rotating so the rotation touches ~2x thumbnail pixels
+    // instead of the whole preview (a portrait thumbnail still needs the 2x
+    // source on its long side).
+    let rgb = preview.into_rgb8();
+    let (width, height) = rgb.dimensions();
+    let limit = TARGET_WIDTH * 2;
+    let (pixels, width, height) = if width.max(height) > limit {
+        let scale = limit as f32 / width.max(height) as f32;
+        let w = ((width as f32 * scale).round() as u32).max(1);
+        let h = ((height as f32 * scale).round() as u32).max(1);
+        (resize_rgb(rgb.as_raw(), width, height, w, h)?, w, h)
+    } else {
+        (rgb.into_raw(), width, height)
+    };
+    cancel.check()?;
+    let (pixels, width, height) = exif::apply_to_rgb8(pixels, width, height, orientation);
+    downscale_rgb_to_jpeg(&pixels, width, height, TARGET_WIDTH, JPEG_QUALITY)
 }
 
 fn render_from_jpeg_bytes(bytes: &[u8], orient: u32) -> Result<Vec<u8>, String> {
@@ -214,3 +220,6 @@ fn lowercase_extension(p: &Path) -> String {
         .map(|s| s.to_ascii_lowercase())
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+mod bench;

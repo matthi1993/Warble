@@ -267,6 +267,10 @@ impl LibraryRepository {
             analysis::migrate_to_v17(&conn)?;
         }
 
+        if current < 18 {
+            analysis::migrate_to_v18(&conn)?;
+        }
+
         Ok(())
     }
 

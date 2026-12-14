@@ -1,4 +1,3 @@
-import type { Unsubscribe } from "@warble/core";
 import type { Photo } from "@warble/library";
 import { GridColumnsController, type ColumnStorage } from "./grid-columns-controller";
 import { GridFilterController, type FilterRatings, type FilterTags } from "./grid-filter-controller";
@@ -16,11 +15,6 @@ export interface PhotoGridHost {
 export interface PhotoGridDependencies {
   readonly ratings: FilterRatings;
   readonly tags?: FilterTags;
-  /** Marks photos that photo analysis has yet to look at. */
-  readonly analysis?: {
-    isPending(path: string): boolean;
-    subscribe(listener: () => void): Unsubscribe;
-  };
   readonly storage: ColumnStorage;
   readonly layout: SelectionLayout;
 }
@@ -38,8 +32,6 @@ export class PhotoGridController {
   readonly months: GridMonthsController;
   readonly selection: GridSelectionController;
   private renderedPaths = new Set<string>();
-  private unsubscribeAnalysis: Unsubscribe | null = null;
-
   constructor(
     private readonly host: PhotoGridHost,
     private readonly dependencies: PhotoGridDependencies,
@@ -56,17 +48,10 @@ export class PhotoGridController {
 
   connect(): void {
     this.filters.connect();
-    this.unsubscribeAnalysis = this.dependencies.analysis?.subscribe(() => this.host.requestUpdate()) ?? null;
   }
 
   disconnect(): void {
     this.filters.disconnect();
-    this.unsubscribeAnalysis?.();
-    this.unsubscribeAnalysis = null;
-  }
-
-  isAnalysisPending(path: string): boolean {
-    return this.dependencies.analysis?.isPending(path) ?? false;
   }
 
   firstRendered(): void {

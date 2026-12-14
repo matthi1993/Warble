@@ -138,6 +138,7 @@ export class PfSettings extends LitElement implements SettingsHost {
           <section>
             <div class="heading"><h3>Performance</h3><p class="note">Balance background speed, memory use, and battery life.</p></div>
             ${this.renderSelect("parallel_workers", "Parallel workers", "Thumbnail, image, and metadata tasks. Lower values use less memory; with two or more workers, one stays ready for browsing.", WORKER_COUNTS, "")}
+            ${this.renderToggle("background_thumbnails_enabled", "Background thumbnails", "Generate thumbnails for the whole library ahead of time. When off, thumbnails are created only when they appear in the grid or viewer.")}
             ${this.renderToggle("full_resolution_enabled", "Full-resolution preview", "Load the original after a pause. Editing uses a fast HD preview; saved variants retain full quality.")}
             ${this.renderToggle("photo_analysis_enabled", "Photo analysis", "Analyse photos in the background. Runs offline; models are downloaded once for the stages you enable.")}
             ${this.renderAnalysisStages()}

@@ -9,7 +9,7 @@ export {
   RAW_EXTS,
 } from "./photo/variants";
 export type { MediaType } from "./photo/media-type";
-export { photoMediaTypes, variantCount, VIDEO_EXTENSIONS } from "./photo/media-type";
+export { mediaBadgeLabels, photoMediaTypes, variantCount, VIDEO_EXTENSIONS } from "./photo/media-type";
 export { sortPhotosNewestFirst, sortPhotosOldestFirst } from "./photo/photo-sort";
 export { VariantStore, type VariantPref } from "./photo/variant-store";
 
@@ -63,6 +63,7 @@ export {
   PhotoTagIndex,
   type AnalysisFeatures,
   type AnalysisStage,
+  type PendingStage,
   type PhotoTagEntry,
   type PhotoTagLookup,
   type PhotoTags,

@@ -297,7 +297,7 @@ fn warm_thumbnail(
         }
     };
     let path = path.to_string_lossy().into_owned();
-    if thumbnails::cached(&path).is_some() {
+    if thumbnails::contains(std::path::Path::new(&path)) {
         return Ok(WarmThumbnailOutcome::Processed {
             key,
             generated: false,

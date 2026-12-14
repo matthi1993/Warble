@@ -19,6 +19,13 @@ pub struct RawPreview {
     pub orientation: u32,
 }
 
+/// The embedded preview as decoded pixels, in stored (unrotated) orientation.
+pub fn preview_pixels(path: &Path) -> Result<image::DynamicImage, String> {
+    let params = rawler::decoders::RawDecodeParams::default();
+    rawler::analyze::extract_preview_pixels(path, &params)
+        .map_err(|e| format!("No embedded JPEG preview available: {e}"))
+}
+
 pub fn extract_preview(path: &Path) -> Result<RawPreview, String> {
     extract_preview_sized(path, None)
 }

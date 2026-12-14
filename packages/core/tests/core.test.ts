@@ -83,7 +83,7 @@ describe("TaskTracker", () => {
 
   it("orders active tasks by priority and keeps finished tasks as recent", async () => {
     const tracker = new TaskTracker();
-    const deferred = tracker.begin({ kind: "analysis", label: "deferred", priority: "deferred" });
+    tracker.begin({ kind: "analysis", label: "deferred", priority: "deferred" });
     const low = tracker.begin({ kind: "exif", label: "low", priority: "background" });
     tracker.begin({ kind: "hd-image", label: "high", priority: "urgent" });
     low.finish("cancelled");

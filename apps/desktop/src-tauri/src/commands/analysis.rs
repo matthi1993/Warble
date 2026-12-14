@@ -109,37 +109,44 @@ pub async fn analyze_photos(
         })
         .await?;
     }
-    let mut result = Vec::with_capacity(photos.len());
-    for (key, source) in photos {
+    // Every photo is queued at once: while one is in the models, the other
+    // workers already decode the next ones and write results.
+    let jobs = photos.into_iter().map(|(key, source)| {
         let cancel = request.token();
-        cancel.check()?;
-        if !analysis::is_enabled() {
-            return Err("photo analysis is disabled".into());
-        }
         let repo = repo.clone();
         let label = key.clone();
         let worker_app = app.clone();
-        let outcome = tasks::run(Priority::Deferred, None, move |_| {
-            cancel.check()?;
-            if let Some(id) = request_id {
-                let _ = worker_app.emit("background-task-workers", BackgroundTaskWorkers {
-                    request_id: id,
-                    delta: 1,
-                });
-            }
-            let result = analyze_photo(&repo, &key, &source, &cancel);
-            if let Some(id) = request_id {
-                let _ = worker_app.emit("background-task-workers", BackgroundTaskWorkers {
-                    request_id: id,
-                    delta: -1,
-                });
-            }
-            result
-        })
-        .await;
+        async move {
+            let outcome = tasks::run(Priority::Deferred, None, move |_| {
+                cancel.check()?;
+                if !analysis::is_enabled() {
+                    return Err("photo analysis is disabled".to_string());
+                }
+                if let Some(id) = request_id {
+                    let _ = worker_app.emit("background-task-workers", BackgroundTaskWorkers {
+                        request_id: id,
+                        delta: 1,
+                    });
+                }
+                let result = analyze_photo(&repo, &key, &source, &cancel);
+                if let Some(id) = request_id {
+                    let _ = worker_app.emit("background-task-workers", BackgroundTaskWorkers {
+                        request_id: id,
+                        delta: -1,
+                    });
+                }
+                result
+            })
+            .await;
+            (label, outcome)
+        }
+    });
+    let mut result = Vec::new();
+    for (label, outcome) in futures_util::future::join_all(jobs).await {
         match outcome {
             Ok(tags) => result.push(tags),
             Err(error) if request.token().is_cancelled() => return Err(error),
+            Err(_) if !analysis::is_enabled() => return Err("photo analysis is disabled".into()),
             Err(error) => eprintln!("photo analysis failed for {label}: {error}"),
         }
     }

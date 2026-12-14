@@ -162,18 +162,19 @@ describe("PhotoAnalysisPipeline", () => {
       { supported: true, ready: false, downloadBytes: 5 * 1024 * 1024 },
       [tagged("done.jpg")],
     );
-    pipeline.sync(photos("done.jpg", "clip.mov", "1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"));
+    const fresh = Array.from({ length: 17 }, (_, index) => `${index + 1}.jpg`);
+    pipeline.sync(photos("done.jpg", "clip.mov", ...fresh));
     pipeline.setEnabled(true);
     await settle();
     expect(batches).toHaveLength(0);
     downloads[0].resolve({ supported: true, ready: true, downloadBytes: 0 });
     await settle();
-    expect(batches[0].paths).toEqual(["1.jpg", "2.jpg", "3.jpg", "4.jpg"]);
+    expect(batches[0].paths).toEqual(fresh.slice(0, 16));
     // A photo that fails is left out of the result and not retried this session.
     batches[0].answer.resolve([tagged("1.jpg", ["person"]), tagged("2.jpg"), tagged("3.jpg")]);
     await settle();
-    expect(batches[1].paths).toEqual(["5.jpg"]);
-    batches[1].answer.resolve([tagged("5.jpg")]);
+    expect(batches[1].paths).toEqual(["17.jpg"]);
+    batches[1].answer.resolve([tagged("17.jpg")]);
     await settle();
     expect(tags.get("1.jpg")?.objects).toEqual(["person"]);
     expect(batches).toHaveLength(2);

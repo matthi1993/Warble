@@ -1,4 +1,6 @@
 import { DatePhotoIndex, type Folder, type Photo, type PhotoFilterMetadata } from "@warble/library";
+import { LibraryNavigationController } from "@app/shell/library-navigation-controller";
+import { LibraryPhotosController } from "@app/shell/library-photos-controller";
 import { PhotoListController, type PhotoPipeline } from "@app/shell/photo-list-controller";
 import { ShellState } from "@app/shell/shell-state";
 import { SidebarSectionsController } from "@app/shell/sidebar-sections-controller";
@@ -104,6 +106,44 @@ export function createShellFixture() {
   const sections = new SidebarSectionsController(state);
   const photoList = new PhotoListController(state, pipeline, dates, ratings);
   return { host, state, pipeline, dates, ratings, sections, photoList };
+}
+
+export function createLibraryFixture() {
+  const fixture = createShellFixture();
+  const allPhotos: Deferred<Photo[]>[] = [];
+  let indexedReads = 0;
+  const cached = new Map<string, PhotoFilterMetadata>();
+  const albumCalls: string[] = [];
+  const backend = {
+    getAllPhotos: () => {
+      const answer = new Deferred<Photo[]>();
+      allPhotos.push(answer);
+      return answer.promise;
+    },
+    getIndexedPhotoFilterMetadata: async () => {
+      indexedReads++;
+      return [...cached.values()];
+    },
+  };
+  const albums = {
+    load: async () => void albumCalls.push("load"),
+    refreshPhotos: async () => void albumCalls.push("refreshPhotos"),
+  };
+  const libraryPhotos = new LibraryPhotosController(
+    fixture.state, backend, fixture.pipeline, fixture.dates, fixture.photoList, albums,
+  );
+  const navigation = new LibraryNavigationController(
+    fixture.state, fixture.photoList, libraryPhotos, fixture.sections,
+  );
+  return {
+    ...fixture,
+    allPhotos,
+    indexedReads: () => indexedReads,
+    cached,
+    albumCalls,
+    libraryPhotos,
+    navigation,
+  };
 }
 
 /** Lets every promise chain that is ready to continue run to its next backend call. */

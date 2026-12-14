@@ -167,7 +167,7 @@ describe("FolderScanTasks", () => {
     const scans = new FolderScanTasks(tasks);
     scans.report(progress("queued", 7));
     expect(taskSnapshot(tasks).active).toMatchObject([
-      { kind: "folder", label: "Index folder images", priority: "background", status: "queued", target: "/root/trip" },
+      { kind: "folder", label: "Index folder images", priority: "urgent", status: "queued", target: "/root/trip" },
     ]);
     scans.report(progress("indexing", 7));
     expect(taskSnapshot(tasks).active[0].status).toBe("running");
@@ -185,6 +185,7 @@ describe("FolderScanTasks", () => {
     scans.report(progress("scanning", 2, "folderTree"));
     scans.report(progress("scanning", 3, "folderCheck"));
     expect(taskSnapshot(tasks).active.map((task) => task.label)).toEqual(["Scan folder structure", "Check for folder changes"]);
+    expect(taskSnapshot(tasks).active.map((task) => task.priority)).toEqual(["urgent", "background"]);
     scans.report({ ...progress("error", 2), message: "disk unplugged" });
     scans.report(progress("cancelled", 3));
     expect(taskSnapshot(tasks).recent.map((task) => task.status)).toEqual(["cancelled", "failed"]);

@@ -86,6 +86,26 @@ describe("ThumbnailWarmupPipeline", () => {
     expect(batches[1]).toEqual(["16.jpg", "17.jpg", "18.jpg", "19.jpg"]);
   });
 
+  it("generates nothing while background thumbnails are disabled and resumes when re-enabled", async () => {
+    const backend = new FakeImageBackend();
+    const warmed: string[] = [];
+    backend.warmThumbnails = async (paths) => {
+      warmed.push(...paths);
+      return { processed: paths.length, processedPaths: [...paths], generated: paths.length, limitReached: false, failedPaths: [] };
+    };
+    const pipeline = new ThumbnailWarmupPipeline(backend, new ImageRequests(backend), new TaskTracker());
+    pipeline.setEnabled(false);
+    pipeline.setMaxEntries(50_000);
+    pipeline.sync(["a.jpg", "b.jpg"]);
+    pipeline.invalidate(["a.jpg"]);
+    await nextMacrotask();
+    expect(warmed).toEqual([]);
+
+    pipeline.setEnabled(true);
+    await nextMacrotask();
+    expect(warmed).toEqual(["a.jpg", "b.jpg"]);
+  });
+
   it("stops at the backend limit and restarts after capacity or cache changes", async () => {
     const backend = new FakeImageBackend();
     const paths = Array.from({ length: 8 }, (_, index) => `${index}.jpg`);

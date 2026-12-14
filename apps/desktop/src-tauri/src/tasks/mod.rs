@@ -3,6 +3,11 @@
 //! The currently viewed image can jump ahead of ordinary thumbnail and metadata
 //! work. Requests are cancellable before or during processing so rapid
 //! navigation does not waste time decoding images the user has left behind.
+//!
+//! Thread 0 is a dedicated urgent lane on top of the configured worker count,
+//! so opening a photo never waits for a running thumbnail or background job.
+//! With two or more workers, the first one additionally stays free of
+//! background work so visible thumbnails are not stuck behind bulk jobs.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -145,11 +150,11 @@ impl TaskPool {
         let mut spawned = self.spawned_workers.lock().unwrap();
         let queue = self.queue.0.lock().unwrap();
         self.worker_count.store(count, Ordering::Release);
-        for index in *spawned..count {
+        for index in *spawned..=count {
             let worker = Arc::clone(self);
             std::thread::spawn(move || worker.run(index));
         }
-        *spawned = (*spawned).max(count);
+        *spawned = (*spawned).max(count + 1);
         drop(queue);
         self.queue.1.notify_all();
     }
@@ -241,16 +246,22 @@ impl TaskPool {
                 let mut queue = lock.lock().unwrap();
                 loop {
                     let worker_count = self.worker_count.load(Ordering::Acquire);
-                    let interactive_only = worker_count > 1 && worker_index == 0;
+                    let urgent_lane = worker_index == 0;
+                    let interactive_only = !urgent_lane && worker_count > 1 && worker_index == 1;
+                    let max_priority = if urgent_lane {
+                        Priority::Urgent
+                    } else if interactive_only {
+                        Priority::High
+                    } else {
+                        Priority::Deferred
+                    };
                     let higher_priority_active = queue.active[..4].iter().sum::<usize>();
                     let higher_priority_pending = queue.jobs
                         .iter()
                         .any(|job| job.priority < Priority::Deferred && !job.cancel.is_cancelled());
                     if let Some(index) = queue.jobs.iter().position(|job| {
-                        worker_index < worker_count
-                            && (job.cancel.is_cancelled()
-                                || !interactive_only
-                                || job.priority <= Priority::High)
+                        worker_index <= worker_count
+                            && (job.cancel.is_cancelled() || job.priority <= max_priority)
                             && (job.cancel.is_cancelled()
                                 || job.priority != Priority::Deferred
                                 || (higher_priority_active == 0 && !higher_priority_pending))
@@ -279,11 +290,32 @@ fn insert_job(queue: &mut VecDeque<Job>, job: Job) {
 
 #[cfg(test)]
 mod tests {
-    use super::Priority;
+    use super::{Priority, TaskPool};
+    use std::sync::mpsc;
+    use std::time::Duration;
 
     #[test]
     fn background_work_precedes_deferred_work() {
         assert!(Priority::Background < Priority::Deferred);
+    }
+
+    #[test]
+    fn urgent_work_runs_while_every_worker_is_busy() {
+        let pool = TaskPool::new();
+        pool.set_worker_count(1);
+        let (release, blocked) = mpsc::channel::<()>();
+        let (started_tx, started) = mpsc::channel();
+        pool.submit(Priority::Background, None, move |_| {
+            started_tx.send(()).unwrap();
+            let _ = blocked.recv();
+        });
+        started.recv_timeout(Duration::from_secs(5)).unwrap();
+
+        let (done_tx, done) = mpsc::channel();
+        pool.submit(Priority::Urgent, None, move |_| done_tx.send(()).unwrap());
+        let finished = done.recv_timeout(Duration::from_secs(5));
+        let _ = release.send(());
+        finished.expect("urgent job waited for background work");
     }
 }
 

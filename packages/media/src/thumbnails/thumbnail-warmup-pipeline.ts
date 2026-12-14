@@ -4,12 +4,14 @@ import type { ImageRequests } from "../requests/image-requests";
 import { VideoSources } from "../video/video-sources";
 
 const BATCH_SIZE = 16;
+const JOBS_PER_WORKER = 8;
 
 /**
  * Fills the configured on-disk thumbnail cache in the background. The backend
  * checks cache occupancy before decoding each missing thumbnail.
  */
 export class ThumbnailWarmupPipeline {
+  private enabled = true;
   private maxEntries = 0;
   private paths: readonly string[] = [];
   private readonly attempted = new Set<string>();
@@ -30,6 +32,13 @@ export class ThumbnailWarmupPipeline {
     if (maxEntries === this.maxEntries) return;
     this.maxEntries = Math.max(0, maxEntries);
     this.restart();
+  }
+
+  setEnabled(enabled: boolean): void {
+    if (enabled === this.enabled) return;
+    this.enabled = enabled;
+    if (enabled) this.restart();
+    else this.stop();
   }
 
   setWorkerCount(workerCount: number): void {
@@ -74,11 +83,11 @@ export class ThumbnailWarmupPipeline {
     this.attempted.clear();
     this.failed.clear();
     this.limitReached = false;
-    if (this.maxEntries > 0) this.schedule();
+    this.schedule();
   }
 
   private schedule(): void {
-    if (this.maxEntries === 0 || this.running || this.limitReached) return;
+    if (!this.enabled || this.maxEntries === 0 || this.running || this.limitReached) return;
     this.running = true;
     void this.run(this.generation);
   }
@@ -132,7 +141,7 @@ export class ThumbnailWarmupPipeline {
           status = "cancelled";
           break;
         }
-        const batch = pending.slice(0, BATCH_SIZE);
+        const batch = pending.slice(0, Math.max(BATCH_SIZE, this.workerCount * JOBS_PER_WORKER));
         const requestId = this.requests.nextRequestId();
         this.requestId = requestId;
         try {

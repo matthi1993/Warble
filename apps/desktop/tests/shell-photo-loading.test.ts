@@ -1,46 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Photo, PhotoFilterMetadata } from "@warble/library";
+import type { Photo } from "@warble/library";
 import { FolderSelectionController } from "@app/shell/folder-selection-controller";
-import { LibraryNavigationController } from "@app/shell/library-navigation-controller";
-import { LibraryPhotosController } from "@app/shell/library-photos-controller";
 import { PhotoViewController } from "@app/shell/photo-view-controller";
-import { createShellFixture, Deferred, folder, paths, photo, settle } from "./support/shell-fakes";
-
-function libraryFixture() {
-  const fixture = createShellFixture();
-  const allPhotos: Deferred<Photo[]>[] = [];
-  let indexedReads = 0;
-  const cached = new Map<string, PhotoFilterMetadata>();
-  const albumCalls: string[] = [];
-  const backend = {
-    getAllPhotos: () => {
-      const answer = new Deferred<Photo[]>();
-      allPhotos.push(answer);
-      return answer.promise;
-    },
-    getIndexedPhotoFilterMetadata: async () => {
-      indexedReads++;
-      return [...cached.values()];
-    },
-  };
-  const albums = {
-    load: async () => void albumCalls.push("load"),
-    refreshPhotos: async () => void albumCalls.push("refreshPhotos"),
-  };
-  const libraryPhotos = new LibraryPhotosController(
-    fixture.state, backend, fixture.pipeline, fixture.dates, fixture.photoList, albums,
-  );
-  const navigation = new LibraryNavigationController(fixture.state, fixture.photoList, libraryPhotos, fixture.sections);
-  return {
-    ...fixture,
-    allPhotos,
-    indexedReads: () => indexedReads,
-    cached,
-    albumCalls,
-    libraryPhotos,
-    navigation,
-  };
-}
+import {
+  createLibraryFixture, createShellFixture, Deferred, folder, paths, photo, settle,
+} from "./support/shell-fakes";
 describe("PhotoListController", () => {
   it("keeps hidden photos available while excluding them from the active list", () => {
     const { state, photoList } = createShellFixture();
@@ -191,7 +155,7 @@ describe("PhotoListController", () => {
 
 describe("LibraryPhotosController", () => {
   it("switches detail topics without changing the current photo grid", () => {
-    const { state, sections } = libraryFixture();
+    const { state, sections } = createLibraryFixture();
     const currentPhotos = [photo("/current.jpg")];
     state.change({ mode: "allPhotos", photos: currentPhotos });
 
@@ -204,7 +168,7 @@ describe("LibraryPhotosController", () => {
   });
 
   it("shows all photos and restores indexed capture dates in one read", async () => {
-    const { state, pipeline, allPhotos, indexedReads, cached, albumCalls, navigation } = libraryFixture();
+    const { state, pipeline, allPhotos, indexedReads, cached, albumCalls, navigation } = createLibraryFixture();
     const library = Array.from({ length: 300 }, (_, index) => photo(`/p${String(index).padStart(3, "0")}.jpg`));
     cached.set("/p299.jpg", { path: "/p299.jpg", dateTaken: "2020-01-01" });
     navigation.selectAllPhotos();
@@ -223,7 +187,7 @@ describe("LibraryPhotosController", () => {
   });
 
   it("ignores the answer of a refresh that was superseded", async () => {
-    const { state, allPhotos, libraryPhotos } = libraryFixture();
+    const { state, allPhotos, libraryPhotos } = createLibraryFixture();
     state.change({ mode: "allPhotos" });
     void libraryPhotos.refresh();
     void libraryPhotos.refresh();
@@ -236,7 +200,7 @@ describe("LibraryPhotosController", () => {
   });
 
   it("lists the photos of the selected capture date and loads the library when it is still empty", async () => {
-    const { state, allPhotos, navigation } = libraryFixture();
+    const { state, allPhotos, navigation } = createLibraryFixture();
     state.change({ imports: [folder("/root")] });
     navigation.selectDate("2024-05");
     expect(state.sidebarTopic).toBe("days");

@@ -20,19 +20,11 @@ export class PfThumbnailCard extends LitElement {
   filename = "";
 
   @property({ attribute: false })
-  extensions: string[] = [];
-
-  /** Distinct variants of this photo (`Foo.jpg`, `Foo (edit).jpg`); more than one shows a badge. */
-  @property({ type: Number })
-  variantCount = 1;
+  mediaLabels: string[] = [];
 
   @property({ type: Boolean })
   hidden = false;
   @property({ type: Boolean }) directHidden = false;
-
-  /** Photo analysis is on and has not looked at this photo yet. */
-  @property({ type: Boolean })
-  analysisPending = false;
 
   @property({ type: Boolean, reflect: true })
   selected = false;
@@ -129,18 +121,15 @@ export class PfThumbnailCard extends LitElement {
   }
 
   private renderBadge() {
-    const { extensions, variantCount } = this;
-    const showExtensions = extensions && extensions.length > 1;
-    const hasMotion = extensions.some((extension) =>
-      VIDEO_EXTENSIONS.some((video) => video === extension.toLowerCase()),
+    const { mediaLabels } = this;
+    const showExtensions =
+      mediaLabels.length > 1 || mediaLabels.some((label) => label.includes("+"));
+    const hasMotion = mediaLabels.some((label) =>
+      VIDEO_EXTENSIONS.some((video) => video.toUpperCase() === label.split("+")[0]),
     );
-    if (!showExtensions && variantCount <= 1 && !hasMotion) return null;
-    const variants = variantCount > 1 ? ` (${variantCount} variants)` : "";
-    return html`<div class="badge" title=${`Includes: ${extensions.join(", ")}${variants}`}>
-      ${showExtensions ? extensions.map((extension) => html`<span>${extension}</span>`) : null}
-      ${variantCount > 1
-        ? html`<span class="variants" title=${`${variantCount} variants`}>+${variantCount - 1}</span>`
-        : null}
+    if (!showExtensions && !hasMotion) return null;
+    return html`<div class="badge" title=${`Includes: ${mediaLabels.join(", ")}`}>
+      ${showExtensions ? mediaLabels.map((label) => html`<span>${label}</span>`) : null}
       ${hasMotion ? html`<span>${VideoSources.isVideo(this.path) ? "Video" : "Live"}</span>` : null}
     </div>`;
   }
@@ -163,16 +152,10 @@ export class PfThumbnailCard extends LitElement {
       >
         <div class="thumb">
           ${this.renderMedia()}
-          ${this.hidden || this.analysisPending
+          ${this.hidden
             ? html`<div class="indicators">
-                ${this.hidden
-                  ? html`<pf-icon class="hidden-indicator" name="eye-off" title="Hidden"
-                      aria-label="Hidden"></pf-icon>`
-                  : null}
-                ${this.analysisPending
-                  ? html`<span class="analysis-dot" role="img" title="Not analyzed yet"
-                      aria-label="Not analyzed yet"></span>`
-                  : null}
+                <pf-icon class="hidden-indicator" name="eye-off" title="Hidden"
+                  aria-label="Hidden"></pf-icon>
               </div>`
             : null}
           <div class="corner-overlays">${this.renderSourceWarning()}${this.renderBadge()}</div>

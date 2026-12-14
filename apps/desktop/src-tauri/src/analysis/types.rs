@@ -4,6 +4,8 @@ use base64::engine::general_purpose::STANDARD as BASE64;
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 
+pub use super::image_metrics::ImageMetrics;
+
 /// Bump when models, vocabularies or thresholds change so photos are analysed again.
 pub const ANALYSIS_VERSION: u32 = 1;
 
@@ -13,6 +15,9 @@ pub const FACES_VERSION: u32 = 2;
 /// Model ids start with these, so results survive a switch to another size of the same model.
 pub const OBJECT_MODEL_PREFIX: &str = "yolo";
 pub const SCENE_MODEL_PREFIX: &str = "clip";
+/// Recorded in `models` once the image metrics ran. Bump the suffix when their
+/// algorithm changes so photos get them again.
+pub const METRICS_MODEL_ID: &str = "metrics-v1";
 
 pub const KIND_OBJECT: &str = "object";
 pub const KIND_SCENE: &str = "scene";
@@ -20,19 +25,26 @@ pub const KIND_SCENE: &str = "scene";
 /// Minimum detection score for an object to become a filterable tag.
 pub const OBJECT_TAG_SCORE: f32 = 0.7;
 
-/// The independent analysis stages; also used as a set of stages.
+/// The independent analysis stages; also used as a set of stages. `metrics`
+/// needs no model and always runs along with the others.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Features {
     pub objects: bool,
     pub scenes: bool,
     pub faces: bool,
+    pub metrics: bool,
 }
 
 impl Features {
-    pub const ALL: Self = Self { objects: true, scenes: true, faces: true };
-    pub const NONE: Self = Self { objects: false, scenes: false, faces: false };
+    pub const ALL: Self = Self { objects: true, scenes: true, faces: true, metrics: true };
+    pub const NONE: Self = Self { objects: false, scenes: false, faces: false, metrics: false };
 
     pub fn any(self) -> bool {
+        self.objects || self.scenes || self.faces || self.metrics
+    }
+
+    /// Whether a stage that needs ONNX models is included.
+    pub fn any_model(self) -> bool {
         self.objects || self.scenes || self.faces
     }
 
@@ -42,11 +54,12 @@ impl Features {
             objects: self.objects && !done.objects,
             scenes: self.scenes && !done.scenes,
             faces: self.faces && !done.faces,
+            metrics: self.metrics && !done.metrics,
         }
     }
 
     pub fn names(self) -> Vec<&'static str> {
-        [(self.objects, "objects"), (self.scenes, "scenes"), (self.faces, "faces")]
+        [(self.objects, "objects"), (self.scenes, "scenes"), (self.faces, "faces"), (self.metrics, "metrics")]
             .into_iter()
             .filter_map(|(on, name)| on.then_some(name))
             .collect()
@@ -58,6 +71,7 @@ impl Features {
         for model in models {
             done.objects |= model.starts_with(OBJECT_MODEL_PREFIX);
             done.scenes |= model.starts_with(SCENE_MODEL_PREFIX);
+            done.metrics |= model == METRICS_MODEL_ID;
         }
         done
     }
@@ -75,6 +89,9 @@ pub struct PhotoAnalysis {
     /// L2-normalised CLIP image embedding: base64 of little-endian `f32`s.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub embedding: Option<String>,
+    /// Cheap pixel statistics; `None` until the metrics stage ran.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metrics: Option<ImageMetrics>,
     /// `None` until the face stage ran.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub faces: Option<FaceAnalysis>,
@@ -146,6 +163,7 @@ impl Default for PhotoAnalysis {
             objects: Vec::new(),
             scenes: Vec::new(),
             embedding: None,
+            metrics: None,
             faces: None,
         }
     }
@@ -263,9 +281,13 @@ mod tests {
     #[test]
     fn stages_are_derived_from_stored_models_and_face_version() {
         let mut analysis = PhotoAnalysis { models: vec!["yolo26n@abc".into()], ..PhotoAnalysis::default() };
-        assert_eq!(analysis.missing(Features::ALL), Features { objects: false, scenes: true, faces: true });
+        assert_eq!(
+            analysis.missing(Features::ALL),
+            Features { objects: false, scenes: true, faces: true, metrics: true }
+        );
         analysis.models.push("clip-vit-b32-q8@abc".into());
         analysis.faces = Some(FaceAnalysis::default());
+        analysis.models.push(METRICS_MODEL_ID.into());
         assert!(!analysis.missing(Features::ALL).any());
         analysis.faces = Some(FaceAnalysis { version: FACES_VERSION - 1, ..FaceAnalysis::default() });
         assert_eq!(analysis.tags("a.jpg".into()).missing_stages, ["faces"]);

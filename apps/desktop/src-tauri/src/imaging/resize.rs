@@ -2,7 +2,7 @@
 
 use std::num::NonZeroU32;
 
-use fast_image_resize::images::Image as FirImage;
+use fast_image_resize::images::{Image as FirImage, ImageRef};
 use fast_image_resize::{FilterType, PixelType, ResizeAlg, ResizeOptions, Resizer};
 use image::codecs::jpeg::JpegEncoder;
 use image::DynamicImage;
@@ -27,28 +27,37 @@ pub fn downscale_rgb_to_jpeg(
         (width, height)
     };
 
-    let pixels: Vec<u8> = if (out_w, out_h) == (width, height) {
-        rgb.to_vec()
-    } else {
-        let src = FirImage::from_vec_u8(
-            NonZeroU32::new(width).ok_or("zero src width")?.get(),
-            NonZeroU32::new(height).ok_or("zero src height")?.get(),
-            rgb.to_vec(),
-            PixelType::U8x3,
-        )
-        .map_err(|e| format!("fir src: {e}"))?;
-        let mut dst = FirImage::new(out_w, out_h, PixelType::U8x3);
-        Resizer::new()
-            .resize(
-                &src,
-                &mut dst,
-                &ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3)),
-            )
-            .map_err(|e| format!("fir resize: {e}"))?;
-        dst.into_vec()
-    };
-
+    if (out_w, out_h) == (width, height) {
+        return encode_jpeg(rgb, width, height, quality);
+    }
+    let pixels = resize_rgb(rgb, width, height, out_w, out_h)?;
     encode_jpeg(&pixels, out_w, out_h, quality)
+}
+
+/// Lanczos-resize RGB8 pixels to exactly `out_w` x `out_h`.
+pub fn resize_rgb(
+    rgb: &[u8],
+    width: u32,
+    height: u32,
+    out_w: u32,
+    out_h: u32,
+) -> Result<Vec<u8>, String> {
+    let src = ImageRef::new(
+        NonZeroU32::new(width).ok_or("zero src width")?.get(),
+        NonZeroU32::new(height).ok_or("zero src height")?.get(),
+        rgb,
+        PixelType::U8x3,
+    )
+    .map_err(|e| format!("fir src: {e}"))?;
+    let mut dst = FirImage::new(out_w, out_h, PixelType::U8x3);
+    Resizer::new()
+        .resize(
+            &src,
+            &mut dst,
+            &ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3)),
+        )
+        .map_err(|e| format!("fir resize: {e}"))?;
+    Ok(dst.into_vec())
 }
 
 /// Convert `img` to RGB8 and run it through `downscale_rgb_to_jpeg`.

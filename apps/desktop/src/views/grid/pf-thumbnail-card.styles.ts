@@ -48,12 +48,6 @@ export const thumbnailCardStyles = css`
     align-items: center;
     gap: 5px;
   }
-  .analysis-dot {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    background: #f58a1f;
-  }
   .hidden-indicator {
     width: 18px;
     height: 18px;
@@ -152,9 +146,5 @@ export const thumbnailCardStyles = css`
     padding: 1px 5px;
     border-radius: 999px;
     text-transform: uppercase;
-  }
-  .badge span.variants {
-    background: var(--pf-accent);
-    text-transform: none;
   }
 `;

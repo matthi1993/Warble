@@ -142,7 +142,7 @@ pub const RUNTIME: Option<Asset> = None;
 /// The runtime plus the models of the enabled stages.
 pub fn required_assets(features: Features) -> Vec<&'static Asset> {
     let mut assets: Vec<&'static Asset> = Vec::new();
-    if !features.any() {
+    if !features.any_model() {
         return assets;
     }
     assets.extend(RUNTIME.as_ref());

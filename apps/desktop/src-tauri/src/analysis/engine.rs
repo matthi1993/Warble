@@ -14,8 +14,10 @@ use super::assets::{self, Asset, RUNTIME};
 use super::faces::{self, FaceStage};
 use super::scenes::{self, GroupEmbeddings};
 use super::timing::Timings;
-use super::types::{Features, PhotoAnalysis, SceneTag, OBJECT_MODEL_PREFIX, SCENE_MODEL_PREFIX};
-use super::{clip, detector, AnalysisStatus};
+use super::types::{
+    Features, PhotoAnalysis, SceneTag, METRICS_MODEL_ID, OBJECT_MODEL_PREFIX, SCENE_MODEL_PREFIX,
+};
+use super::{clip, detector, label_cache, metrics, AnalysisStatus};
 use crate::tasks::CancelToken;
 
 static MODELS_DIR: OnceLock<PathBuf> = OnceLock::new();
@@ -25,7 +27,7 @@ static ENVIRONMENT: OnceLock<Result<Environment, String>> = OnceLock::new();
 static ENGINE: Mutex<Engine> = Mutex::new(Engine { objects: None, scenes: None, faces: None });
 /// Mirror the user settings so in-flight work cannot reload models after disabling.
 static ENABLED: AtomicBool = AtomicBool::new(false);
-/// Enabled stages as bits: objects 1, scenes 2, faces 4.
+/// Enabled stages as bits: objects 1, scenes 2, faces 4, metrics 8.
 static FEATURES: AtomicU8 = AtomicU8::new(0);
 
 /// Sessions of the enabled stages; a stage that is switched off is unloaded.
@@ -82,14 +84,17 @@ pub fn active_features() -> Features {
         return Features::NONE;
     }
     let bits = FEATURES.load(Ordering::Acquire);
-    Features { objects: bits & 1 != 0, scenes: bits & 2 != 0, faces: bits & 4 != 0 }
+    Features { objects: bits & 1 != 0, scenes: bits & 2 != 0, faces: bits & 4 != 0, metrics: bits & 8 != 0 }
 }
 
 /// Follow the user settings. Stages that are switched off free their model
 /// sessions (up to several hundred MB) on a helper thread, since a running
 /// inference holds the lock.
 pub fn configure(enabled: bool, features: Features) {
-    let bits = u8::from(features.objects) | u8::from(features.scenes) << 1 | u8::from(features.faces) << 2;
+    let bits = u8::from(features.objects)
+        | u8::from(features.scenes) << 1
+        | u8::from(features.faces) << 2
+        | u8::from(features.metrics) << 3;
     FEATURES.store(bits, Ordering::Release);
     ENABLED.store(enabled, Ordering::Release);
     std::thread::spawn(|| {
@@ -128,65 +133,92 @@ pub fn analyze(
     wanted: Features,
     timings: &mut Timings,
 ) -> Result<PhotoAnalysis, String> {
-    let mut engine = ENGINE.lock().map_err(|e| e.to_string())?;
+    let mut analysis = existing.unwrap_or_default();
+    let active = active_features();
+    // The metrics need no model, so they are measured before waiting for the
+    // engine: another photo can use the models in the meantime.
+    if wanted.metrics && active.metrics {
+        analysis.metrics = Some(timings.measure("metrics", || metrics::compute(rgb))?);
+        record_model(&mut analysis, METRICS_MODEL_ID, "metrics");
+    }
     // Stages switched off since the caller looked are skipped, not an error.
     let wanted = Features {
-        objects: wanted.objects && active_features().objects,
-        scenes: wanted.scenes && active_features().scenes,
-        faces: wanted.faces && active_features().faces,
+        objects: wanted.objects && active.objects,
+        scenes: wanted.scenes && active.scenes,
+        faces: wanted.faces && active.faces,
+        metrics: false,
     };
-    load_missing(&mut engine, wanted)?;
-    let Engine { objects, scenes, faces } = &mut *engine;
-    let mut analysis = existing.unwrap_or_default();
-
-    // The face stage does not depend on the others and its models are small,
-    // so it runs next to the heavier object and scene models.
-    let (main, face_run) = std::thread::scope(|scope| {
-        let face_job = faces.as_mut().filter(|_| wanted.faces).map(|stage| {
-            scope.spawn(move || {
-                let mut timings = Timings::default();
-                let result = faces::analyze(stage, rgb, &mut timings);
-                (result, timings)
-            })
-        });
-        let main = (|| -> Result<_, String> {
-            let found = match objects.as_mut().filter(|_| wanted.objects) {
-                Some(session) => Some(timings.measure("yolo", || detector::detect(session, rgb))?),
-                None => None,
-            };
-            let scene = match scenes.as_mut().filter(|_| wanted.scenes) {
-                Some(stage) => Some(timings.measure("clip", || -> Result<_, String> {
-                    let embedding = clip::image_embedding(&mut stage.vision, rgb)?;
-                    let tags: Vec<SceneTag> = stage.groups.iter().flat_map(|g| g.classify(&embedding)).collect();
-                    Ok((embedding, tags))
-                })?),
-                None => None,
-            };
-            Ok((found, scene))
-        })();
-        let face_run = face_job.map(|job| job.join().map_err(|_| "face analysis panicked".to_string()));
-        (main, face_run)
-    });
-
-    let (found, scene) = main?;
-    if let Some(objects) = found {
-        analysis.objects = objects;
-        record_model(&mut analysis, assets::DETECTOR_MODEL_ID, OBJECT_MODEL_PREFIX);
-    }
-    if let Some((embedding, tags)) = scene {
-        analysis.scenes = tags;
-        analysis.set_embedding(&embedding);
-        record_model(&mut analysis, assets::CLIP_MODEL_ID, SCENE_MODEL_PREFIX);
-    }
-    if let Some(run) = face_run {
-        let (result, face_timings) = run?;
-        timings.extend(face_timings);
-        analysis.faces = Some(result?);
-        record_model(&mut analysis, assets::FACE_DETECTOR_MODEL_ID, "yunet");
-        record_model(&mut analysis, assets::FACE_RECOGNIZER_MODEL_ID, "sface");
+    if wanted.any() {
+        let mut engine = ENGINE.lock().map_err(|e| e.to_string())?;
+        load_missing(&mut engine, wanted)?;
+        run_models(&mut engine, rgb, wanted, &mut analysis, timings)?;
     }
     analysis.analyzed_at = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     Ok(analysis)
+}
+
+type Job<'scope, T> = Option<std::thread::ScopedJoinHandle<'scope, (Result<T, String>, Timings)>>;
+
+fn collect<T>(job: Job<'_, T>, timings: &mut Timings) -> Result<Option<T>, String> {
+    let Some(job) = job else { return Ok(None) };
+    let (result, own) = job.join().map_err(|_| "photo analysis panicked".to_string())?;
+    timings.extend(own);
+    result.map(Some)
+}
+
+/// Run the model stages next to each other: they are independent, and each
+/// session only uses its share of the cores.
+fn run_models(
+    engine: &mut Engine,
+    rgb: &RgbImage,
+    wanted: Features,
+    analysis: &mut PhotoAnalysis,
+    timings: &mut Timings,
+) -> Result<(), String> {
+    let Engine { objects, scenes, faces } = engine;
+    let (found, scene, face_run) = std::thread::scope(|scope| {
+        let object_job = objects.as_mut().filter(|_| wanted.objects).map(|session| {
+            scope.spawn(move || {
+                let mut own = Timings::default();
+                (own.measure("yolo", || detector::detect(session, rgb)), own)
+            })
+        });
+        let scene_job = scenes.as_mut().filter(|_| wanted.scenes).map(|stage| {
+            scope.spawn(move || {
+                let mut own = Timings::default();
+                let result = own.measure("clip", || -> Result<_, String> {
+                    let embedding = clip::image_embedding(&mut stage.vision, rgb)?;
+                    let tags: Vec<SceneTag> = stage.groups.iter().flat_map(|g| g.classify(&embedding)).collect();
+                    Ok((embedding, tags))
+                });
+                (result, own)
+            })
+        });
+        let face_job = faces.as_mut().filter(|_| wanted.faces).map(|stage| {
+            scope.spawn(move || {
+                let mut own = Timings::default();
+                let result = faces::analyze(stage, rgb, &mut own);
+                (result, own)
+            })
+        });
+        (collect(object_job, timings), collect(scene_job, timings), collect(face_job, timings))
+    });
+
+    if let Some(objects) = found? {
+        analysis.objects = objects;
+        record_model(analysis, assets::DETECTOR_MODEL_ID, OBJECT_MODEL_PREFIX);
+    }
+    if let Some((embedding, tags)) = scene? {
+        analysis.scenes = tags;
+        analysis.set_embedding(&embedding);
+        record_model(analysis, assets::CLIP_MODEL_ID, SCENE_MODEL_PREFIX);
+    }
+    if let Some(result) = face_run? {
+        analysis.faces = Some(result);
+        record_model(analysis, assets::FACE_DETECTOR_MODEL_ID, "yunet");
+        record_model(analysis, assets::FACE_RECOGNIZER_MODEL_ID, "sface");
+    }
+    Ok(())
 }
 
 /// Record `model`, replacing an earlier model of the same family.
@@ -196,7 +228,7 @@ fn record_model(analysis: &mut PhotoAnalysis, model: &str, family: &str) {
 }
 
 fn load_missing(engine: &mut Engine, wanted: Features) -> Result<(), String> {
-    if !wanted.any() {
+    if !wanted.any_model() {
         return Ok(());
     }
     let dir = models_dir()?;
@@ -204,34 +236,45 @@ fn load_missing(engine: &mut Engine, wanted: Features) -> Result<(), String> {
         return Err("photo analysis models are not downloaded".into());
     }
     let environment = environment(dir)?;
-    let threads = std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(1, 4)).unwrap_or(2);
+    // The stages run side by side, and ONNX Runtime splits work evenly over its
+    // threads, so more threads than fast cores make every stage slower.
+    let budget = std::thread::available_parallelism().map(|n| (n.get() / 2).clamp(2, 8)).unwrap_or(4);
+    let heavy = (budget / 2).max(1);
     if wanted.objects && engine.objects.is_none() {
-        engine.objects = Some(session(environment, dir, &assets::DETECTOR, threads)?);
+        engine.objects = Some(session(environment, dir, &assets::DETECTOR, heavy)?);
     }
     if wanted.scenes && engine.scenes.is_none() {
-        engine.scenes = Some(load_scenes(environment, dir, threads)?);
+        engine.scenes = Some(load_scenes(environment, dir, heavy)?);
     }
     if wanted.faces && engine.faces.is_none() {
-        // Small models gain little from more threads.
-        let threads = (threads / 2).max(1);
         engine.faces = Some(FaceStage {
-            detector: session(environment, dir, &assets::FACE_DETECTOR, threads)?,
-            recognizer: session(environment, dir, &assets::FACE_RECOGNIZER, threads)?,
+            detector: session(environment, dir, &assets::FACE_DETECTOR, (budget / 4).max(1))?,
+            recognizer: session(environment, dir, &assets::FACE_RECOGNIZER, 1)?,
         });
     }
     Ok(())
 }
 
 fn load_scenes(environment: &Environment, dir: &Path, threads: usize) -> Result<SceneStage, String> {
-    let mut clip_text = session(environment, dir, &assets::CLIP_TEXT, threads)?;
-    let tokenizer = Tokenizer::from_file(assets::path_of(dir, &assets::CLIP_TOKENIZER))
-        .map_err(|e| format!("failed to load CLIP tokenizer: {e}"))?;
-    // Label embeddings only need the text encoder once; it is dropped afterwards.
-    let mut groups = Vec::with_capacity(scenes::GROUPS.len());
-    for group in scenes::GROUPS {
-        let embeddings = clip::text_embeddings(&mut clip_text, &tokenizer, &scenes::prompts(group))?;
-        groups.push(GroupEmbeddings::new(group, &embeddings));
-    }
+    let prompts: Vec<Vec<&str>> = scenes::GROUPS.iter().map(scenes::prompts).collect();
+    let cache = dir.join("scene-labels.json");
+    let key = label_cache::key(assets::CLIP_MODEL_ID, &prompts);
+    // Label embeddings only need the text encoder once per label set.
+    let embeddings = match label_cache::read(&cache, &key, &prompts) {
+        Some(embeddings) => embeddings,
+        None => {
+            let mut clip_text = session(environment, dir, &assets::CLIP_TEXT, threads)?;
+            let tokenizer = Tokenizer::from_file(assets::path_of(dir, &assets::CLIP_TOKENIZER))
+                .map_err(|e| format!("failed to load CLIP tokenizer: {e}"))?;
+            let embeddings = prompts
+                .iter()
+                .map(|group| clip::text_embeddings(&mut clip_text, &tokenizer, group))
+                .collect::<Result<Vec<_>, _>>()?;
+            label_cache::write(&cache, &key, &embeddings);
+            embeddings
+        }
+    };
+    let groups = scenes::GROUPS.iter().zip(&embeddings).map(|(group, rows)| GroupEmbeddings::new(group, rows)).collect();
     Ok(SceneStage { vision: session(environment, dir, &assets::CLIP_VISION, threads)?, groups })
 }
 

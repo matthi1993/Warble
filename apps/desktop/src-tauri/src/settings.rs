@@ -22,10 +22,10 @@ pub const DEFAULT_FULL_BITMAP_CACHE_MAX: usize = 1;
 
 pub fn default_parallel_workers() -> usize {
     if cfg!(target_os = "ios") {
-        1
-    } else {
-        2
+        return 1;
     }
+    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+    (cores / 2).clamp(2, 4)
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -33,6 +33,9 @@ pub fn default_parallel_workers() -> usize {
 pub struct CacheSettings {
     pub parallel_workers: usize,
     pub thumbnail_disk_max_entries: usize,
+    /// Pre-generate thumbnails for the whole library in the background. When
+    /// off, thumbnails are only rendered once they are visible.
+    pub background_thumbnails_enabled: bool,
     pub hd_image_disk_max_entries: usize,
     pub full_image_memory_max_entries: usize,
     pub full_image_bitmap_max_entries: usize,
@@ -54,6 +57,7 @@ impl CacheSettings {
             objects: self.analysis_objects_enabled,
             scenes: self.analysis_scenes_enabled,
             faces: self.analysis_faces_enabled,
+            metrics: true,
         }
     }
 }
@@ -63,6 +67,7 @@ impl Default for CacheSettings {
         Self {
             parallel_workers: default_parallel_workers(),
             thumbnail_disk_max_entries: DEFAULT_THUMB_CACHE_MAX,
+            background_thumbnails_enabled: true,
             hd_image_disk_max_entries: DEFAULT_HD_CACHE_MAX,
             full_image_memory_max_entries: DEFAULT_FULL_MEM_CACHE_MAX,
             full_image_bitmap_max_entries: DEFAULT_FULL_BITMAP_CACHE_MAX,

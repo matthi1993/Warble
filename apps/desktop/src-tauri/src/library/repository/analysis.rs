@@ -88,6 +88,37 @@ pub(super) fn migrate_to_v17(conn: &Connection) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Queryable image metrics next to the analysis row: `quality` ranks good
+/// photos, `dhash` and `layout` find similar-looking ones.
+pub(super) fn migrate_to_v18(conn: &Connection) -> Result<(), String> {
+    for (column, kind) in [
+        ("quality", "REAL"),
+        ("sharpness", "REAL"),
+        ("brightness", "REAL"),
+        ("contrast", "REAL"),
+        ("colorfulness", "REAL"),
+        ("dhash", "INTEGER"),
+        ("layout", "BLOB"),
+    ] {
+        let has_column: bool = conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('photo_analysis') WHERE name = ?1)",
+                params![column],
+                |row| row.get(0),
+            )
+            .map_err(|e| e.to_string())?;
+        if !has_column {
+            conn.execute_batch(&format!("ALTER TABLE photo_analysis ADD COLUMN {column} {kind};"))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS photo_analysis_quality ON photo_analysis (quality);
+         INSERT OR IGNORE INTO schema_version (version) VALUES (18);",
+    )
+    .map_err(|e| e.to_string())
+}
+
 impl LibraryRepository {
     pub fn set_photo_analysis(&self, path: &str, analysis: &PhotoAnalysis) -> Result<(), String> {
         self.with_transaction(|tx| Self::set_photo_analysis_tx(tx, path, analysis))
@@ -98,15 +129,24 @@ impl LibraryRepository {
         path: &str,
         analysis: &PhotoAnalysis,
     ) -> Result<(), String> {
+        let metrics = analysis.metrics.as_ref();
         tx.execute(
-            "INSERT INTO photo_analysis (path, version, analyzed_at, models, embedding, faces_version)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO photo_analysis (path, version, analyzed_at, models, embedding, faces_version,
+                                         quality, sharpness, brightness, contrast, colorfulness, dhash, layout)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
              ON CONFLICT(path) DO UPDATE SET
                 version = excluded.version,
                 analyzed_at = excluded.analyzed_at,
                 models = excluded.models,
                 embedding = excluded.embedding,
-                faces_version = excluded.faces_version",
+                faces_version = excluded.faces_version,
+                quality = excluded.quality,
+                sharpness = excluded.sharpness,
+                brightness = excluded.brightness,
+                contrast = excluded.contrast,
+                colorfulness = excluded.colorfulness,
+                dhash = excluded.dhash,
+                layout = excluded.layout",
             params![
                 path,
                 analysis.version,
@@ -114,6 +154,14 @@ impl LibraryRepository {
                 analysis.models.join(","),
                 analysis.embedding_bytes(),
                 analysis.faces.as_ref().map(|faces| faces.version),
+                metrics.map(|m| m.quality()),
+                metrics.map(|m| m.sharpness),
+                metrics.map(|m| m.brightness),
+                metrics.map(|m| m.contrast),
+                metrics.map(|m| m.colorfulness),
+                // SQLite integers are signed; the bits are kept as they are.
+                metrics.and_then(|m| m.dhash_bits()).map(|bits| bits as i64),
+                metrics.and_then(|m| m.layout_bytes()),
             ],
         )
         .map_err(|e| e.to_string())?;
@@ -186,7 +234,7 @@ impl LibraryRepository {
 
 #[cfg(test)]
 mod tests {
-    use crate::analysis::types::{DetectedObject, PhotoAnalysis, SceneTag};
+    use crate::analysis::types::{DetectedObject, ImageMetrics, PhotoAnalysis, SceneTag};
     use crate::library::LibraryRepository;
 
     #[test]
@@ -206,7 +254,19 @@ mod tests {
         assert_eq!(index.len(), 1);
         assert_eq!((index[0].objects.as_slice(), index[0].scenes.as_slice()), (&["dog".to_string()][..], &["beach".to_string()][..]));
         // No model ran for this analysis, so every stage is still to do.
-        assert_eq!(index[0].missing_stages, ["objects", "scenes", "faces"]);
+        assert_eq!(index[0].missing_stages, ["objects", "scenes", "faces", "metrics"]);
+
+        let mut measured = PhotoAnalysis::default();
+        measured.metrics = Some(ImageMetrics { sharpness: 120.0, dhash: "ff00000000000001".into(), ..ImageMetrics::default() });
+        repo.set_photo_analysis(&path, &measured).unwrap();
+        let (quality, hash): (f32, i64) = repo
+            .conn
+            .lock()
+            .unwrap()
+            .query_row("SELECT quality, dhash FROM photo_analysis WHERE path = ?1", [&path], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap();
+        assert!(quality > 0.0);
+        assert_eq!(hash as u64, 0xff00_0000_0000_0001);
 
         repo.set_photo_analysis(&path, &PhotoAnalysis::default()).unwrap();
         let index = repo.photo_tag_index().unwrap();

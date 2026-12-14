@@ -68,7 +68,7 @@ export class Shell {
     const state = (this.state = new ShellState(host));
     const photoData = new PhotoDataSync(editing.photoEdits, ratings, library.variants);
 
-    this.viewModel = new LibraryViewModel(state, dates, ratings, library.analysis);
+    this.viewModel = new LibraryViewModel(state, dates, ratings);
     this.sections = new SidebarSectionsController(state);
     this.panels = new PanelsController(state, environment);
     this.photoList = new PhotoListController(state, pipeline, dates, ratings);

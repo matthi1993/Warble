@@ -4,6 +4,7 @@ import type { SettingsBackend } from "../platform/settings-backend";
 export interface CacheSettings {
   parallel_workers: number;
   thumbnail_disk_max_entries: number;
+  background_thumbnails_enabled: boolean;
   hd_image_disk_max_entries: number;
   full_image_memory_max_entries: number;
   full_image_bitmap_max_entries: number;
@@ -29,6 +30,7 @@ export interface CacheUsage {
 export const SAFE_CACHE_DEFAULTS: CacheSettings = {
   parallel_workers: 1,
   thumbnail_disk_max_entries: 0,
+  background_thumbnails_enabled: true,
   hd_image_disk_max_entries: 0,
   full_image_memory_max_entries: 0,
   full_image_bitmap_max_entries: 1,

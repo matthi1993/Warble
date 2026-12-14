@@ -1,7 +1,7 @@
 import { LitElement, html, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { cameraOptions, lensOptions, variantCount, type Photo, type PhotoMonthGroup } from "@warble/library";
+import { cameraOptions, lensOptions, mediaBadgeLabels, type Photo, type PhotoMonthGroup } from "@warble/library";
 import { app } from "@app/composition/app";
 import "@warble/ui/controls/pf-month-scrubber";
 import "@warble/ui/controls/pf-slider";
@@ -51,7 +51,6 @@ export class PfPhotoGrid extends LitElement {
   private readonly grid = new PhotoGridController(this, {
     ratings: app.library.ratings,
     tags: app.library.tags,
-    analysis: app.library.analysis,
     storage: app.platform.storage,
     layout: this.layout,
   });
@@ -231,11 +230,9 @@ export class PfPhotoGrid extends LitElement {
             data-path=${photo.path}
             .path=${photo.path}
             .filename=${photo.filename}
-            .extensions=${photo.extensions ?? []}
-            .variantCount=${variantCount(photo)}
+            .mediaLabels=${mediaBadgeLabels(photo)}
             .hidden=${photo.hidden ?? false}
             .directHidden=${photo.directHidden ?? false}
-            .analysisPending=${this.grid.isAnalysisPending(photo.path)}
             .useHd=${this.virtual.cellSize >= 280}
             .hdRevision=${this.hdRevision}
             ?selected=${selection.isSelected(photo.path)}

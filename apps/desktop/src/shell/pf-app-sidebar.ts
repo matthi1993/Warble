@@ -60,7 +60,6 @@ export class PfAppSidebar extends LitElement {
       case "folders":
         return html`<pf-sidebar-folders
           .folders=${view.folders} .photoCounts=${view.folderPhotoCounts}
-          .unanalyzedFolders=${view.unanalyzedFolders}
           .syncDeviceNames=${view.folderSyncDeviceNames}
           .selectedId=${view.selectedFolderId}></pf-sidebar-folders>`;
       case "days":
@@ -78,7 +77,6 @@ export class PfAppSidebar extends LitElement {
       case "devices":
         return html`<pf-sidebar-devices .devices=${view.syncDevices}
           .folders=${view.folders} .photoCounts=${view.folderPhotoCounts}
-          .unanalyzedFolders=${view.unanalyzedFolders}
           .selectedId=${view.selectedFolderId}
           .error=${view.syncError}></pf-sidebar-devices>`;
       case "favorites":

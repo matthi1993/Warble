@@ -1,8 +1,11 @@
 import { Emitter, type Unsubscribe } from "@warble/core";
 import type { Photo } from "../photo/photo";
 
-/** The independent stages of photo analysis. */
+/** The independent analysis stages that can be switched on and off. */
 export type AnalysisStage = "objects" | "scenes" | "faces";
+
+/** A stage a photo can still be missing; the model-free metrics always run with analysis. */
+export type PendingStage = AnalysisStage | "metrics";
 
 /** Which analysis stages are switched on. */
 export type AnalysisFeatures = Readonly<Record<AnalysisStage, boolean>>;
@@ -14,7 +17,7 @@ export interface PhotoTags {
   /** Scene and photo-type tags such as "beach" or "portrait". */
   readonly scenes: readonly string[];
   /** Stages this photo has not been through yet; absent when it is complete. */
-  readonly missingStages?: readonly AnalysisStage[];
+  readonly missingStages?: readonly PendingStage[];
 }
 
 export interface PhotoTagEntry extends PhotoTags {

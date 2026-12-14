@@ -6,6 +6,7 @@ import {
   availableFormats,
   availableVariants,
   fileForSelection,
+  mediaBadgeLabels,
   photoMediaTypes,
   primarySelection,
   variantCount,
@@ -50,6 +51,21 @@ describe("variants", () => {
     expect(photoMediaTypes({ path: "/a/clip.MOV", filename: "clip" })).toEqual(new Set(["movie"]));
     expect(variantCount(photo)).toBe(5);
     expect(variantCount({ path: "/a/solo.jpg", filename: "solo" })).toBe(1);
+  });
+
+  it("formats media badges with additional files grouped by extension", () => {
+    expect(mediaBadgeLabels(photo)).toEqual(["JPG+4", "RAF"]);
+    expect(mediaBadgeLabels({ path: "/a/solo.jpg", filename: "solo", extensions: ["jpg"] })).toEqual(["JPG"]);
+    expect(mediaBadgeLabels({
+      path: "/a/group.jpg",
+      filename: "group",
+      extensions: ["jpg", "raw"],
+      files: [
+        { path: "/a/group.jpg", extension: "jpg", variant: "base" },
+        { path: "/a/group (edit).jpeg", extension: "jpeg", variant: "edit" },
+        { path: "/a/group.raw", extension: "raw", variant: "base" },
+      ],
+    })).toEqual(["JPG+1", "RAW"]);
   });
 });
 

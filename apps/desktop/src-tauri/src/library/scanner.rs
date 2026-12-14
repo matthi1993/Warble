@@ -20,6 +20,12 @@ enum ScanKind {
     FolderCheck,
 }
 
+impl ScanKind {
+    fn lane(self) -> usize {
+        usize::from(self == Self::FolderCheck)
+    }
+}
+
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScanProgress {
@@ -59,11 +65,28 @@ struct PhotoIndexUpdate {
 #[derive(Default)]
 struct ScanQueue {
     jobs: VecDeque<ScanJob>,
-    active: Option<ScanJob>,
-    worker_running: bool,
+    // Interactive tree/image scans and startup change checks run independently.
+    active: [Option<ScanJob>; 2],
+    worker_running: [bool; 2],
     root_generations: HashMap<String, u64>,
     job_generations: HashMap<String, u64>,
+    root_revisions: HashMap<String, u64>,
     next_job_id: u64,
+}
+
+impl ScanQueue {
+    fn next_index(&self, lane: usize) -> Option<usize> {
+        self.jobs.iter().position(|job| {
+            job.kind.lane() == lane
+                && (lane == 0
+                    || (!self.active[0]
+                        .as_ref()
+                        .is_some_and(|active| active.root_id == job.root_id)
+                        && !self.jobs.iter().any(|queued| {
+                            queued.kind.lane() == 0 && queued.root_id == job.root_id
+                        })))
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -76,6 +99,7 @@ struct ScanJob {
     root_path: PathBuf,
     root_generation: u64,
     job_generation: u64,
+    root_revision: u64,
     recursive: bool,
     prune_missing: bool,
 }
@@ -119,6 +143,7 @@ impl ScanCoordinator {
             };
             let cancelled = remove_queued_root_jobs(&mut queue.jobs, &root_id);
             let root_generation = increment(&mut queue.root_generations, &root_id);
+            increment(&mut queue.root_revisions, &root_id);
             let job_generation = next_job_generation(&mut queue, ScanKind::FolderTree, &folder_key);
             let job = new_job(
                 &mut queue,
@@ -226,10 +251,7 @@ impl ScanCoordinator {
                         && (queued.prune_missing || !recursive)
                 };
                 if queue.jobs.iter().any(|queued| covers_request(queued))
-                    || queue
-                        .active
-                        .as_ref()
-                        .is_some_and(|active| covers_request(active))
+                    || queue.active.iter().flatten().any(covers_request)
                 {
                     return;
                 }
@@ -237,6 +259,9 @@ impl ScanCoordinator {
             let cancelled = remove_queued_job(&mut queue.jobs, kind, &folder_key);
             let root_generation = *queue.root_generations.entry(root_id.clone()).or_default();
             let job_generation = next_job_generation(&mut queue, kind, &folder_key);
+            if kind != ScanKind::FolderCheck {
+                increment(&mut queue.root_revisions, &root_id);
+            }
             let job = new_job(
                 &mut queue,
                 kind,
@@ -273,43 +298,49 @@ impl ScanCoordinator {
     }
 
     fn start_worker(self: &Arc<Self>, app: &AppHandle, job: ScanJob) {
-        let start_worker = {
-            let mut queue = match self.queue.lock() {
-                Ok(queue) => queue,
-                Err(_) => return,
-            };
-            let start_worker = !queue.worker_running;
-            if start_worker {
-                queue.worker_running = true;
-            }
-            start_worker
-        };
         if job.kind != ScanKind::FolderCheck {
             self.mark_folder_scanning(app, &job.folder_key, true);
         }
         emit_progress(app, progress(&job, "queued", None));
-        if start_worker {
-            let coordinator = Arc::clone(self);
-            let app = app.clone();
-            tauri::async_runtime::spawn_blocking(move || coordinator.run(app));
+        self.start_workers(app);
+    }
+
+    fn start_workers(self: &Arc<Self>, app: &AppHandle) {
+        let mut queue = self.queue.lock().expect("scan queue lock poisoned");
+        // Keep startup change checks off the interactive scan lane. Neither
+        // lane uses the image pool, so scans and HD opens cannot queue behind
+        // thumbnail decoding or each other.
+        for lane in 0..2 {
+            if !queue.worker_running[lane] && queue.next_index(lane).is_some() {
+                queue.worker_running[lane] = true;
+                let coordinator = Arc::clone(self);
+                let app = app.clone();
+                tauri::async_runtime::spawn_blocking(move || coordinator.run(app, lane));
+            }
         }
     }
 
-    fn run(self: Arc<Self>, app: AppHandle) {
+    fn run(self: Arc<Self>, app: AppHandle, lane: usize) {
         loop {
             let job = {
                 let mut queue = match self.queue.lock() {
                     Ok(queue) => queue,
                     Err(_) => return,
                 };
-                match queue.jobs.pop_front() {
-                    Some(job) => {
-                        queue.active = Some(job.clone());
+                match queue.next_index(lane) {
+                    Some(index) => {
+                        let mut job = queue.jobs.remove(index).unwrap();
+                        job.root_revision = queue
+                            .root_revisions
+                            .get(&job.root_id)
+                            .copied()
+                            .unwrap_or(0);
+                        queue.active[lane] = Some(job.clone());
                         job
                     }
                     None => {
-                        queue.active = None;
-                        queue.worker_running = false;
+                        queue.active[lane] = None;
+                        queue.worker_running[lane] = false;
                         return;
                     }
                 }
@@ -327,9 +358,29 @@ impl ScanCoordinator {
                 emit_progress(&app, progress(&job, "cancelled", None));
             }
             self.finish_job(&app, &job);
-            if let Ok(mut queue) = self.queue.lock() {
-                queue.active = None;
+            let retry = {
+                let mut queue = self.queue.lock().expect("scan queue lock poisoned");
+                queue.active[lane] = None;
+                // A check snapshots the whole root. If interactive work
+                // overtook it, retry later instead of restoring stale data
+                // over the newly scanned folders or images.
+                if job.kind == ScanKind::FolderCheck
+                    && is_current_generation(&queue, &job)
+                    && !is_current_in_queue(&queue, &job)
+                {
+                    queue.next_job_id = queue.next_job_id.saturating_add(1);
+                    let mut retry = job.clone();
+                    retry.job_id = queue.next_job_id;
+                    queue.jobs.push_back(retry.clone());
+                    Some(retry)
+                } else {
+                    None
+                }
+            };
+            if let Some(retry) = retry {
+                emit_progress(&app, progress(&retry, "queued", None));
             }
+            self.start_workers(&app);
         }
     }
 
@@ -341,6 +392,9 @@ impl ScanCoordinator {
     }
 
     fn finish_job(&self, app: &AppHandle, job: &ScanJob) {
+        if job.kind == ScanKind::FolderCheck {
+            return;
+        }
         let queue = match self.queue.lock() {
             Ok(queue) => queue,
             Err(_) => return,
@@ -678,6 +732,7 @@ fn new_job(
     prune_missing: bool,
 ) -> ScanJob {
     queue.next_job_id = queue.next_job_id.saturating_add(1);
+    let root_revision = queue.root_revisions.get(&root_id).copied().unwrap_or(0);
     ScanJob {
         job_id: queue.next_job_id,
         kind,
@@ -687,6 +742,7 @@ fn new_job(
         root_path,
         root_generation,
         job_generation,
+        root_revision,
         recursive,
         prune_missing,
     }
@@ -709,6 +765,12 @@ fn generation_key(kind: ScanKind, folder_key: &str) -> String {
 }
 
 fn is_current_in_queue(queue: &ScanQueue, job: &ScanJob) -> bool {
+    is_current_generation(queue, job)
+        && (job.kind != ScanKind::FolderCheck
+            || queue.root_revisions.get(&job.root_id).copied().unwrap_or(0) == job.root_revision)
+}
+
+fn is_current_generation(queue: &ScanQueue, job: &ScanJob) -> bool {
     queue
         .root_generations
         .get(&job.root_id)
@@ -779,3 +841,6 @@ fn progress(job: &ScanJob, phase: &'static str, message: Option<String>) -> Scan
         message,
     }
 }
+
+#[cfg(test)]
+mod tests;

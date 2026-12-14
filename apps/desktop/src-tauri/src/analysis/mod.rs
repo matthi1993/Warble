@@ -1,12 +1,14 @@
 //! Offline photo analysis: object detection (YOLO), scene tags plus image
 //! embeddings (CLIP) and faces (YuNet, SFace), each stage switchable on its
-//! own, run through ONNX Runtime.
+//! own, run through ONNX Runtime. Cheap image metrics (sharpness, exposure,
+//! colour, similarity hashes) need no model and run with every analysis.
 //!
 //! Models and the runtime library are downloaded once into the app's local
 //! data directory (see [`assets`]); inference itself never touches the
 //! network. Sessions are created lazily on first use and kept until analysis
 //! is disabled.
 
+mod image_metrics;
 pub mod timing;
 pub mod types;
 
@@ -22,6 +24,10 @@ mod engine;
 mod face_align;
 #[cfg(desktop)]
 mod faces;
+#[cfg(desktop)]
+mod label_cache;
+#[cfg(desktop)]
+mod metrics;
 #[cfg(desktop)]
 mod preprocess;
 #[cfg(desktop)]
