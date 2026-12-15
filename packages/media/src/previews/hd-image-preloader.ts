@@ -51,7 +51,7 @@ export class HdImagePreloader {
 
   private async preload({ path, abort }: RunningPreload): Promise<void> {
     try {
-      await this.images.load(path, { signal: abort.signal, priority: "background" });
+      await this.images.load(path, { signal: abort.signal, priority: "preload" });
     } catch (error) {
       if (!abort.signal.aborted) {
         this.failed.add(path);

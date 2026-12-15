@@ -108,6 +108,32 @@ describe("SlideshowController", () => {
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
+  it("advances after a grace period when the preload never finishes", async () => {
+    const { slideshow, events, preloads } = createSlideshow([photo("a"), photo("b")]);
+    slideshow.start();
+    await vi.advanceTimersByTimeAsync(5000 + 9999);
+    expect(events.navigations).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(events.navigations).toEqual([1]);
+    expect(preloads[0].signal.aborted).toBe(false);
+  });
+
+  it("skips a slide that fails to load and stops only after the last one", async () => {
+    const { slideshow, events, overlay, show } = createSlideshow([photo("a"), photo("b"), photo("c")]);
+    slideshow.start();
+    slideshow.imageFailed("a.jpg");
+    expect(slideshow.presenting).toBe(true);
+    expect(events.navigations).toEqual([1]);
+    expect(overlay.calls).toEqual(["capture"]);
+
+    show(1);
+    slideshow.imageFailed("b.jpg");
+    expect(events.navigations).toEqual([1, 2]);
+    show(2);
+    slideshow.imageFailed("c.jpg");
+    expect(slideshow.presenting).toBe(false);
+  });
+
   it("a manual step cancels the pending advance and restarts the timer on the new slide", async () => {
     const { slideshow, navigation, events, overlay, preloads, show } = createSlideshow([photo("a"), photo("b"), photo("c")]);
     slideshow.start();
@@ -139,8 +165,15 @@ describe("SlideshowController", () => {
 
     const reloaded = createSlideshow([photo("a"), photo("b")]);
     reloaded.slideshow.start();
+    reloaded.stage.sequence.photos = [photo("a"), photo("b"), photo("c")];
     reloaded.slideshow.photosChanged(true, false);
     expect(reloaded.slideshow.presenting).toBe(false);
+
+    const refreshed = createSlideshow([photo("a"), photo("b")]);
+    refreshed.slideshow.start();
+    refreshed.stage.sequence.photos = [photo("a"), photo("b")];
+    refreshed.slideshow.photosChanged(true, false);
+    expect(refreshed.slideshow.presenting).toBe(true);
   });
 
   it("plays a video slide to its end instead of timing it, and reveals the next slide instantly when asked to", async () => {

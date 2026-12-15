@@ -6,6 +6,7 @@ export { DisposableBag, type Disposable } from "./disposable";
 export { isCancellation } from "./cancellation";
 export { BusyState, type BusyListener } from "./busy-state";
 export {
+  PRIORITY_ORDER,
   TaskTracker,
   type BeginTaskOptions,
   type FinishedTaskStatus,

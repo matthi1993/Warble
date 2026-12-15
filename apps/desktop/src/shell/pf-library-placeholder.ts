@@ -51,10 +51,13 @@ export class PfLibraryPlaceholder extends LitElement {
       <div class="empty-content-header">
         <h1>${this.heading}</h1>
         ${this.showSubfolderToggle
-          ? html`<label class="include-subfolders-toggle" title="Show photos from all nested subfolders of the selected folder">
-              <input type="checkbox" .checked=${this.includeSubfolders} @change=${this.toggleIncludeSubfolders} />
-              Include subfolders
-            </label>`
+          ? html`<wa-switch
+              class="include-subfolders-toggle"
+              size="small"
+              .checked=${this.includeSubfolders}
+              title="Show photos from all nested subfolders of the selected folder"
+              @change=${this.toggleIncludeSubfolders}
+            >Include subfolders</wa-switch>`
           : null}
       </div>
       <p>${this.message}</p>

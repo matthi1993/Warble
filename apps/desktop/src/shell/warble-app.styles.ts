@@ -21,6 +21,19 @@ export const warbleAppStyles = css`
     font-family: var(--pf-font-sans);
     font-size: var(--pf-text-base);
   }
+  .titlebar-drag { display: none; }
+  :host(.mac-titlebar:not(.window-fullscreen):not(.fs-fullview)) {
+    --pf-titlebar-inset: 28px;
+    position: relative;
+    padding-top: var(--pf-titlebar-inset);
+  }
+  :host(.mac-titlebar:not(.window-fullscreen):not(.fs-fullview)) .titlebar-drag {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: var(--pf-titlebar-inset);
+    z-index: 60;
+  }
   :host(.sidebar-collapsed) {
     grid-template-columns: 0 minmax(0, 1fr) 304px;
   }

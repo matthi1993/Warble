@@ -78,21 +78,16 @@ export const photoGridStyles = css`
     gap: var(--pf-space-2);
     margin-left: auto;
     min-width: 150px;
+    color: var(--pf-text-subtle);
   }
+  .size-controls pf-icon:first-child { font-size: 0.8rem; }
+  .size-controls pf-icon:last-child { font-size: 1.1rem; }
   .subfolder-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--pf-space-2);
     flex: 0 0 auto;
     color: var(--pf-text-muted);
     font-size: var(--pf-text-xs);
-    cursor: pointer;
-    user-select: none;
-  }
-  .subfolder-toggle input {
-    margin: 0;
-    accent-color: var(--pf-accent);
-    cursor: pointer;
+    --width: 2rem;
+    --height: 1.1rem;
   }
   .folder-title {
     margin: 0;
@@ -106,14 +101,6 @@ export const photoGridStyles = css`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .grid-header .label {
-    font-family: var(--pf-font-serif);
-    font-size: var(--pf-text-xs);
-    color: var(--pf-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    flex: 0 0 auto;
   }
   .grid-header pf-slider {
     flex: 0 1 110px;

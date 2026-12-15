@@ -25,7 +25,7 @@ describe("HdImagePreloader", () => {
     preloader.update("current", upcoming, true);
     for (const [index, path] of ["first", "second", "third"].entries()) {
       expect(backend.fetches.length).toBe(index + 1);
-      expect(backend.fetches[index]).toMatchObject({ path, priority: "background" });
+      expect(backend.fetches[index]).toMatchObject({ path, priority: "preload" });
       deliver(index);
       await nextMacrotask();
     }
@@ -83,7 +83,7 @@ describe("HdImagePreloader", () => {
   it("HD lookahead keeps all three upcoming previews and protects the open bitmap from eviction", async () => {
     const { backend, cache, preloader, deliver } = hdPreloader();
     const loadExtra = async (index: number): Promise<void> => {
-      const extra = cache.load(`extra-${index}`, { priority: "background" });
+      const extra = cache.load(`extra-${index}`, { priority: "preload" });
       deliver(backend.fetches.length - 1);
       await extra;
     };

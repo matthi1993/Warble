@@ -35,15 +35,38 @@ export class PhotoChangesController {
   async catalogChanged(change: PhotoCatalogChange): Promise<void> {
     const state = this.state;
     if (!state.selectedFolderId && state.mode === "folders") return;
+    if (change.kind === "photo-delete") {
+      this.removeLocally(change);
+      void this.reconcile(change, false);
+      return;
+    }
+    await this.reconcile(change, true);
+  }
+
+  private async reconcile(change: PhotoCatalogChange, reselect: boolean): Promise<void> {
     try {
       await this.backend.refreshPhotoParent(change.photoPath);
       void this.counts.refresh();
       await this.reloadCurrentList();
-      if (change.kind === "photo-delete") this.selectNeighbour(change.previousIndex);
-      else this.reselect(change);
+      if (reselect) this.reselect(change);
     } catch (error) {
       console.error("Failed to refresh after changing photo files", error);
     }
+  }
+
+  private removeLocally({ photoPath, memberPaths, previousIndex }: PhotoCatalogChange): void {
+    const state = this.state;
+    const removed = new Set([photoPath, ...memberPaths]);
+    const keep = (photo: Photo) =>
+      !removed.has(photo.path) && !photo.files?.some((file) => removed.has(file.path));
+    this.pipeline.invalidate([...removed]);
+    state.change({
+      photos: state.photos.filter(keep),
+      sourcePhotos: state.sourcePhotos.filter(keep),
+      libraryPhotos: state.libraryPhotos.filter(keep),
+      gridSelectionPaths: state.gridSelectionPaths.filter((path) => !removed.has(path)),
+    });
+    this.selectNeighbour(previousIndex);
   }
 
   metadataSaved({ paths, dateTaken }: SavedMetadata): void {

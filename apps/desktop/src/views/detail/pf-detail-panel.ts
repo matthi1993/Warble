@@ -3,6 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { COLOR_LABELS, LABEL_COLORS, LABEL_DISPLAY_NAMES, type Photo } from "@warble/library";
 import { VideoSources } from "@warble/media";
 import { app } from "@app/composition/app";
+import { APP_ICON_URL } from "@app/shell/app-icon";
 import { currentSelection } from "@app/views/full-view/variant-selector";
 import "@warble/ui/controls/pf-icon-button";
 import "@viewer/image-canvas";
@@ -67,8 +68,10 @@ export class PfDetailPanel extends LitElement {
 
   private renderEmpty(): TemplateResult {
     return html`
-      <div class="image-wrap">
-        <pf-image-canvas .path=${null} fit="contain" background="transparent"></pf-image-canvas>
+      <div class="empty-state">
+        <img src=${APP_ICON_URL} alt="" />
+        <strong>Select a photo</strong>
+        <span>Select an image in the grid to view its metadata.</span>
       </div>
     `;
   }

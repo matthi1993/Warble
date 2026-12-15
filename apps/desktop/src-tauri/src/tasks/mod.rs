@@ -4,10 +4,15 @@
 //! work. Requests are cancellable before or during processing so rapid
 //! navigation does not waste time decoding images the user has left behind.
 //!
-//! Thread 0 is a dedicated urgent lane on top of the configured worker count,
-//! so opening a photo never waits for a running thumbnail or background job.
-//! With two or more workers, the first one additionally stays free of
-//! background work so visible thumbnails are not stuck behind bulk jobs.
+//! Priorities, highest first: `Urgent` (the open photo), `High` (visible
+//! thumbnails), `Preload` (HD images and slideshow frames the user is about to
+//! see), `Normal`, `Background` (bulk thumbnails, metadata) and `Deferred`
+//! (photo analysis, which only runs while nothing else is queued or running).
+//!
+//! Running jobs cannot be interrupted, so urgency is guaranteed by capacity:
+//! `RESERVED_LANES` are threads on top of the configured worker count that
+//! only accept interactive work. Bulk jobs can therefore never occupy every
+//! thread, however few parallel workers are configured.
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -18,22 +23,24 @@ use std::sync::{Arc, Condvar, Mutex, OnceLock};
 pub enum Priority {
     Urgent,
     High,
+    Preload,
     Normal,
     Background,
     Deferred,
 }
 
 impl Priority {
+    const COUNT: usize = Self::Deferred as usize + 1;
+
     fn index(self) -> usize {
-        match self {
-            Self::Urgent => 0,
-            Self::High => 1,
-            Self::Normal => 2,
-            Self::Background => 3,
-            Self::Deferred => 4,
-        }
+        self as usize
     }
 }
+
+/// Dedicated threads beyond the configured worker count. Lane `i` only runs
+/// jobs up to the priority at position `i`; opening a photo never waits for a
+/// running job, and preloads never wait behind bulk work.
+const RESERVED_LANES: [Priority; 2] = [Priority::Urgent, Priority::Preload];
 
 #[derive(Clone)]
 pub struct CancelToken(Arc<AtomicBool>);
@@ -90,7 +97,7 @@ pub struct TaskPool {
 #[derive(Default)]
 struct QueueState {
     jobs: VecDeque<Job>,
-    active: [usize; 5],
+    active: [usize; Priority::COUNT],
 }
 
 pub struct RequestGuard {
@@ -147,14 +154,15 @@ impl TaskPool {
 
     pub fn set_worker_count(self: &Arc<Self>, count: usize) {
         let count = count.clamp(1, 16);
+        let total = RESERVED_LANES.len() + count;
         let mut spawned = self.spawned_workers.lock().unwrap();
         let queue = self.queue.0.lock().unwrap();
         self.worker_count.store(count, Ordering::Release);
-        for index in *spawned..=count {
+        for index in *spawned..total {
             let worker = Arc::clone(self);
             std::thread::spawn(move || worker.run(index));
         }
-        *spawned = (*spawned).max(count + 1);
+        *spawned = (*spawned).max(total);
         drop(queue);
         self.queue.1.notify_all();
     }
@@ -239,33 +247,26 @@ impl TaskPool {
         wake.notify_all();
     }
 
+    /// The lowest priority this thread may start, or `None` while it is
+    /// switched off because fewer workers are configured.
+    fn ceiling(&self, worker_index: usize) -> Option<Priority> {
+        if let Some(&lane) = RESERVED_LANES.get(worker_index) {
+            return Some(lane);
+        }
+        let enabled = RESERVED_LANES.len() + self.worker_count.load(Ordering::Acquire);
+        (worker_index < enabled).then_some(Priority::Deferred)
+    }
+
     fn run(&self, worker_index: usize) {
         let (lock, wake) = &*self.queue;
         loop {
             let job = {
                 let mut queue = lock.lock().unwrap();
                 loop {
-                    let worker_count = self.worker_count.load(Ordering::Acquire);
-                    let urgent_lane = worker_index == 0;
-                    let interactive_only = !urgent_lane && worker_count > 1 && worker_index == 1;
-                    let max_priority = if urgent_lane {
-                        Priority::Urgent
-                    } else if interactive_only {
-                        Priority::High
-                    } else {
-                        Priority::Deferred
-                    };
-                    let higher_priority_active = queue.active[..4].iter().sum::<usize>();
-                    let higher_priority_pending = queue.jobs
-                        .iter()
-                        .any(|job| job.priority < Priority::Deferred && !job.cancel.is_cancelled());
-                    if let Some(index) = queue.jobs.iter().position(|job| {
-                        worker_index <= worker_count
-                            && (job.cancel.is_cancelled() || job.priority <= max_priority)
-                            && (job.cancel.is_cancelled()
-                                || job.priority != Priority::Deferred
-                                || (higher_priority_active == 0 && !higher_priority_pending))
-                    }) {
+                    let next = self
+                        .ceiling(worker_index)
+                        .and_then(|ceiling| queue.next_job(ceiling));
+                    if let Some(index) = next {
                         let job = queue.jobs.remove(index).unwrap();
                         queue.active[job.priority.index()] += 1;
                         break job;
@@ -277,6 +278,24 @@ impl TaskPool {
             lock.lock().unwrap().active[job.priority.index()] -= 1;
             wake.notify_all();
         }
+    }
+}
+
+impl QueueState {
+    /// Position of the next job a thread with this ceiling may start. Cancelled
+    /// jobs are taken by anyone so they leave the queue at once. Deferred jobs
+    /// additionally wait until no other live job is queued or running.
+    fn next_job(&self, ceiling: Priority) -> Option<usize> {
+        let deferred_blocked = self.active[..Priority::Deferred.index()].iter().sum::<usize>() > 0
+            || self
+                .jobs
+                .iter()
+                .any(|job| job.priority < Priority::Deferred && !job.cancel.is_cancelled());
+        self.jobs.iter().position(|job| {
+            job.cancel.is_cancelled()
+                || (job.priority <= ceiling
+                    && (job.priority != Priority::Deferred || !deferred_blocked))
+        })
     }
 }
 
@@ -295,12 +314,21 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn background_work_precedes_deferred_work() {
-        assert!(Priority::Background < Priority::Deferred);
+    fn priorities_run_from_urgent_to_deferred() {
+        let order = [
+            Priority::Urgent,
+            Priority::High,
+            Priority::Preload,
+            Priority::Normal,
+            Priority::Background,
+            Priority::Deferred,
+        ];
+        assert!(order.windows(2).all(|pair| pair[0] < pair[1]));
     }
 
-    #[test]
-    fn urgent_work_runs_while_every_worker_is_busy() {
+    /// Occupies the only configured worker, then checks that `priority` work
+    /// still runs immediately.
+    fn runs_while_worker_is_busy(priority: Priority) -> bool {
         let pool = TaskPool::new();
         pool.set_worker_count(1);
         let (release, blocked) = mpsc::channel::<()>();
@@ -312,10 +340,26 @@ mod tests {
         started.recv_timeout(Duration::from_secs(5)).unwrap();
 
         let (done_tx, done) = mpsc::channel();
-        pool.submit(Priority::Urgent, None, move |_| done_tx.send(()).unwrap());
-        let finished = done.recv_timeout(Duration::from_secs(5));
+        pool.submit(priority, None, move |_| done_tx.send(()).unwrap());
+        let finished = done.recv_timeout(Duration::from_secs(2)).is_ok();
         let _ = release.send(());
-        finished.expect("urgent job waited for background work");
+        finished
+    }
+
+    #[test]
+    fn urgent_work_runs_while_every_worker_is_busy() {
+        assert!(runs_while_worker_is_busy(Priority::Urgent));
+    }
+
+    #[test]
+    fn preloads_run_while_bulk_work_occupies_every_worker() {
+        assert!(runs_while_worker_is_busy(Priority::Preload));
+    }
+
+    #[test]
+    fn bulk_work_does_not_use_the_reserved_lanes() {
+        assert!(!runs_while_worker_is_busy(Priority::Background));
+        assert!(!runs_while_worker_is_busy(Priority::Deferred));
     }
 }
 

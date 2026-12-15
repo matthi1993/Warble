@@ -12,6 +12,18 @@ import type { StageModel } from "./stage-model";
 import type { UpdateHost } from "./update-host";
 
 const MAX_CUSTOM_DURATION_SECONDS = 86400;
+/** How long a slide that is due waits for its preload before the slideshow advances regardless. */
+const PRELOAD_GRACE_MS = 10_000;
+
+async function settleWithin(work: Promise<unknown>, milliseconds: number): Promise<void> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<void>((resolve) => void (timeout = setTimeout(resolve, milliseconds)));
+  try {
+    await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 export interface SlideshowServices {
   readonly settings: Pick<SlideshowSettingsStore, "load" | "save">;
@@ -31,6 +43,8 @@ export class SlideshowController {
   /** Bumped whenever the pending advance becomes obsolete, so a late timer or preload does nothing. */
   private generation = 0;
   private preloadAbort: AbortController | null = null;
+  /** The photos the presentation runs over, to tell a real list change from a refresh of the same photos. */
+  private slidePaths: readonly string[] = [];
   /** The slide being navigated to; the overlay stays up until that slide reports ready. */
   private transitionPath: string | null = null;
 
@@ -78,6 +92,7 @@ export class SlideshowController {
   start(): void {
     if (this.presenting || !this.stage.currentPhoto) return;
     this.stage.presenting = true;
+    this.slidePaths = this.stage.photos.map((photo) => photo.path);
     this.controls.hide();
     if (!this.stage.activeVideoPath && this.view.imageReady()) this.scheduleNextSlide();
   }
@@ -111,7 +126,8 @@ export class SlideshowController {
     if (!this.presenting) return;
     const photo = this.stage.currentPhoto;
     const shownPath = photo ? this.stage.slidePath(photo) : null;
-    if (listChanged || (indexChanged && this.transitionPath !== shownPath)) this.stop();
+    const slidesChanged = listChanged && !this.showsSameSlides();
+    if (slidesChanged || (indexChanged && this.transitionPath !== shownPath)) this.stop();
   }
 
   imageReady(path: string): void {
@@ -121,7 +137,7 @@ export class SlideshowController {
   }
 
   imageFailed(path: string): void {
-    if (this.presenting && path === this.stage.editTarget) this.stop();
+    if (this.presenting && path === this.stage.editTarget) this.skipSlide();
   }
 
   videoPlaying(path: string): void {
@@ -129,17 +145,11 @@ export class SlideshowController {
   }
 
   videoEnded(path: string): void {
-    if (!this.presenting || path !== this.stage.activeVideoPath) return;
-    const next = this.stage.photos[this.stage.index + 1];
-    if (!next) {
-      this.stop();
-      return;
-    }
-    this.advanceTo(this.stage.slidePath(next));
+    if (this.presenting && path === this.stage.activeVideoPath) this.skipSlide();
   }
 
   videoFailed(path: string): void {
-    if (this.presenting && path === this.stage.activeVideoPath) this.stop();
+    if (this.presenting && path === this.stage.activeVideoPath) this.skipSlide();
   }
 
   private scheduleNextSlide(): void {
@@ -164,7 +174,7 @@ export class SlideshowController {
     const preload = abort ? this.preload(path, abort.signal) : Promise.resolve();
     this.timer = setTimeout(async () => {
       this.timer = null;
-      await preload;
+      await settleWithin(preload, PRELOAD_GRACE_MS);
       const obsolete = !this.presenting || this.generation !== generation || this.preloadAbort !== abort;
       if (obsolete || abort?.signal.aborted) return;
       this.preloadAbort = null;
@@ -174,10 +184,26 @@ export class SlideshowController {
 
   private async preload(path: string, signal: AbortSignal): Promise<void> {
     try {
-      await this.services.hdImages.load(path, { signal, priority: "background" });
+      await this.services.hdImages.load(path, { signal, priority: "preload" });
     } catch (error) {
       if (!signal.aborted) console.warn("Slideshow preload failed", error);
     }
+  }
+
+  /** Moves on from a slide that ended or cannot be shown; the presentation ends after the last one. */
+  private skipSlide(): void {
+    const next = this.stage.photos[this.stage.index + 1];
+    if (!next) {
+      this.stop();
+      return;
+    }
+    this.cancelPendingAdvance();
+    this.advanceTo(this.stage.slidePath(next));
+  }
+
+  private showsSameSlides(): boolean {
+    const { photos } = this.stage;
+    return photos.length === this.slidePaths.length && photos.every((photo, i) => photo.path === this.slidePaths[i]);
   }
 
   private advanceTo(path: string): void {

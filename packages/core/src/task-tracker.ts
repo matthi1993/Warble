@@ -1,6 +1,6 @@
 import type { Unsubscribe } from "./emitter";
 
-export type TaskPriority = "urgent" | "high" | "normal" | "background" | "deferred";
+export type TaskPriority = "urgent" | "high" | "preload" | "normal" | "background" | "deferred";
 export type TaskStatus = "queued" | "running" | "completed" | "cancelled" | "failed";
 export type FinishedTaskStatus = "completed" | "cancelled" | "failed";
 
@@ -38,12 +38,14 @@ export interface TaskHandle {
 
 export type TaskListener = (active: readonly TaskRecord[], recent: readonly TaskRecord[]) => void;
 
-const PRIORITY_ORDER: Record<TaskPriority, number> = {
+/** Lower ranks are scheduled first; mirrors `Priority` in the Rust task pool. */
+export const PRIORITY_ORDER: Record<TaskPriority, number> = {
   urgent: 0,
   high: 1,
-  normal: 2,
-  background: 3,
-  deferred: 4,
+  preload: 2,
+  normal: 3,
+  background: 4,
+  deferred: 5,
 };
 
 export class TaskTracker {

@@ -5,6 +5,7 @@ import { cameraOptions, lensOptions, mediaBadgeLabels, type Photo, type PhotoMon
 import { app } from "@app/composition/app";
 import "@warble/ui/controls/pf-month-scrubber";
 import "@warble/ui/controls/pf-slider";
+import "@warble/ui/icons/pf-icon";
 import { GridColumnsController } from "./grid-columns-controller";
 import { GridLayoutController } from "./grid-layout-controller";
 import type { PhotoLocation } from "./grid-months-controller";
@@ -154,13 +155,16 @@ export class PfPhotoGrid extends LitElement {
           <span class="count">${count} photos${this.filterMetadataLoading ? " · Reading camera info…" : ""}</span>
         </div>
         ${this.showSubfolderToggle
-          ? html`<label class="subfolder-toggle" title="Show photos from all nested subfolders of the selected folder">
-              <input type="checkbox" .checked=${this.includeSubfolders} @change=${this.toggleIncludeSubfolders} />
-              Include subfolders
-            </label>`
+          ? html`<wa-switch
+              class="subfolder-toggle"
+              size="small"
+              .checked=${this.includeSubfolders}
+              title="Show photos from all nested subfolders of the selected folder"
+              @change=${this.toggleIncludeSubfolders}
+            >Include subfolders</wa-switch>`
           : null}
         <div class="size-controls">
-          <span class="label">Size</span>
+          <pf-icon name="grid" aria-hidden="true"></pf-icon>
           <pf-slider
             min=${GridColumnsController.MIN}
             max=${GridColumnsController.MAX}
@@ -170,6 +174,7 @@ export class PfPhotoGrid extends LitElement {
             .label=${"Thumbnails per row"}
             @change=${(event: CustomEvent<number>) => columns.setFromSlider(event.detail)}
           ></pf-slider>
+          <pf-icon name="image" aria-hidden="true"></pf-icon>
         </div>
       </div>
       <pf-photo-filter-panel

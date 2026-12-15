@@ -14,6 +14,32 @@ export const detailPanelStyles = css`
     min-height: 0;
     height: min(34vh, 260px);
   }
+  .empty-state {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: var(--pf-space-2);
+    padding: var(--pf-space-5);
+    color: var(--pf-text-muted);
+    text-align: center;
+  }
+  .empty-state img {
+    width: 64px;
+    height: 64px;
+    margin-bottom: var(--pf-space-2);
+    opacity: .85;
+  }
+  .empty-state strong {
+    color: var(--pf-text);
+    font-size: var(--pf-text-base);
+  }
+  .empty-state span {
+    max-width: 220px;
+    font-size: var(--pf-text-sm);
+    line-height: 1.5;
+  }
   pf-image-canvas, pf-video-view {
     width: 100%;
     height: 100%;

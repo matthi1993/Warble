@@ -47,6 +47,7 @@ export class WarbleApp extends LitElement {
     window.addEventListener("pointerup", this.onDragEnd, { capture: true });
     window.addEventListener("pointercancel", this.onDragCancel, { capture: true });
     window.addEventListener("keydown", this.onKeyDown);
+    this.classList.toggle("mac-titlebar", this.shell.environment.isMacDesktop);
     void this.shell.start();
   }
 
@@ -68,6 +69,7 @@ export class WarbleApp extends LitElement {
   private syncHostClasses(changes: ShellChanges): void {
     const state = this.shell.state;
     const fullViewOpen = state.fullViewIndex !== null;
+    if (changes.has("windowFullscreen")) this.classList.toggle("window-fullscreen", state.windowFullscreen);
     if (changes.has("detailOpen")) this.classList.toggle("detail-open", state.detailOpen);
     if (changes.has("mobileSidebarOpen")) this.classList.toggle("mobile-sidebar-open", state.mobileSidebarOpen);
     if (changes.has("sidebarCollapsed")) this.classList.toggle("sidebar-collapsed", state.sidebarCollapsed);
@@ -209,6 +211,7 @@ export class WarbleApp extends LitElement {
     const { shell } = this;
     const state = shell.state;
     return html`
+      <div class="titlebar-drag" data-tauri-drag-region></div>
       <div class="mobile-backdrop" @click=${() => shell.panels.closeMobileSidebar()}></div>
       <div class="detail-backdrop" @click=${() => shell.panels.closeDetail()}></div>
       ${this.renderSidebar()}

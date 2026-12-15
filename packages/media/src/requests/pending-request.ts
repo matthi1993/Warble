@@ -1,12 +1,4 @@
-import type { TaskHandle, TaskPriority } from "@warble/core";
-
-const PRIORITY_RANK: Record<TaskPriority, number> = {
-  urgent: 0,
-  high: 1,
-  normal: 2,
-  background: 3,
-  deferred: 4,
-};
+import { PRIORITY_ORDER, type TaskHandle, type TaskPriority } from "@warble/core";
 
 export class PendingRequest<T> {
   result!: Promise<T>;
@@ -49,7 +41,7 @@ export class PendingRequest<T> {
   }
 
   adoptHighestConsumerPriority(): boolean {
-    const highest = [...this.consumers.values()].sort((a, b) => PRIORITY_RANK[a] - PRIORITY_RANK[b])[0];
+    const highest = [...this.consumers.values()].sort((a, b) => PRIORITY_ORDER[a] - PRIORITY_ORDER[b])[0];
     if (!highest || highest === this.currentPriority) return false;
     this.currentPriority = highest;
     return true;

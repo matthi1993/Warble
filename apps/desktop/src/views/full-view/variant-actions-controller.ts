@@ -194,7 +194,8 @@ export class VariantActionsController {
       await this.paintBusyState();
       await this.services.photoEdits.flushAll();
       await this.services.library.trashPhotoGroup(photo.path);
-      await this.reloadStores();
+      void this.reloadStores().catch((error) =>
+        console.error("Failed to reload stores after deleting photo", error));
       await this.catalogChanged("photo-delete", photo);
     } catch (error) {
       this.report("Failed to delete photo", "Failed to delete photo", "Delete Photo", error);

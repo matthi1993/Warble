@@ -73,18 +73,10 @@ export const libraryPlaceholderStyles = css`
     letter-spacing: -0.01em;
   }
   .include-subfolders-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--pf-space-2);
     flex: 0 0 auto;
     color: var(--pf-text-muted);
     font-size: var(--pf-text-xs);
-    cursor: pointer;
-    user-select: none;
-  }
-  .include-subfolders-toggle input {
-    margin: 0;
-    accent-color: var(--pf-accent);
-    cursor: pointer;
+    --width: 2rem;
+    --height: 1.1rem;
   }
 `;

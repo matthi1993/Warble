@@ -169,6 +169,6 @@ export class HdImageCache {
   }
 
   private labelFor(priority: TaskPriority): string {
-    return priority === "background" ? "Preloading HD preview" : "Opening HD image";
+    return priority === "preload" ? "Preloading HD preview" : "Opening HD image";
   }
 }

@@ -16,7 +16,9 @@
         "title": "Warble",
         "width": 1440,
         "height": 900,
-        "maximized": true
+        "maximized": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true
       }
     ],
     "security": {
@@ -36,6 +38,14 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "macOS": {
+      "dmg": {
+        "background": "dmg/background.png",
+        "windowSize": { "width": 660, "height": 400 },
+        "appPosition": { "x": 165, "y": 215 },
+        "applicationFolderPosition": { "x": 495, "y": 215 }
+      }
+    }
   }
 }

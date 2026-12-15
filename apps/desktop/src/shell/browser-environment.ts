@@ -4,6 +4,11 @@ export class BrowserEnvironment {
     return /iPad/i.test(userAgent) || (/Macintosh/i.test(userAgent) && (navigator.maxTouchPoints ?? 0) > 1);
   }
 
+  /** macOS draws the window controls over the page (overlay title bar), so the page leaves room for them. */
+  get isMacDesktop(): boolean {
+    return /Macintosh/i.test(this.userAgent) && !this.isIPad;
+  }
+
   get isNarrowScreen(): boolean {
     return window.matchMedia("(max-width: 700px)").matches;
   }

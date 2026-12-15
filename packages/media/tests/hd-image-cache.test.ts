@@ -39,11 +39,11 @@ describe("HdImageCache", () => {
     const { backend, decoder, cache } = hdImageCache();
     const backgroundAbort = new AbortController();
     const visibleAbort = new AbortController();
-    const background = cache.load("first", { priority: "background", signal: backgroundAbort.signal });
+    const background = cache.load("first", { priority: "preload", signal: backgroundAbort.signal });
     const visible = cache.load("first", { signal: visibleAbort.signal });
     visibleAbort.abort();
     await expect(visible).rejects.toMatchObject({ name: "AbortError" });
-    expect(backend.priorities.map((change) => change.priority)).toEqual(["urgent", "background"]);
+    expect(backend.priorities.map((change) => change.priority)).toEqual(["urgent", "preload"]);
     expect(backend.cancelled).toEqual([]);
 
     const replacement = cache.load("first");
